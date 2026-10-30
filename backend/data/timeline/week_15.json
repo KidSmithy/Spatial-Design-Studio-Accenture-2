@@ -1,0 +1,47 @@
+{
+  "week": 15,
+  "date": "2026-01-14",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-01-14T12:09:20",
+      "frame_url": "/media/frames/cam1_20260114_120920.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 95.0,
+        "surface_scraped_percent": 90.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "Extensive ground excavation, foundation footings, concrete piers, soil stockpiles, and heavy equipment cover the majority of the active construction footprint."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-01-14T12:09:40",
+      "frame_url": "/media/frames/cam2_20260114_120940.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 95.0,
+        "surface_scraped_percent": 90.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "The active construction site visible beyond the perimeter roadway shows extensive ground stripping, excavation, and drilled foundation piers with heavy machinery active across the bare dirt. No boxed or protected root-contained trees are visible within the construction zone."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "CONCURRENT_AGREEMENT",
+    "included_cameras": [
+      "cam1",
+      "cam2"
+    ],
+    "excluded_cameras": [],
+    "clearance_percent": 95.0,
+    "clearance_min_pct": 95.0,
+    "clearance_max_pct": 95.0,
+    "spread_pct": 0.0,
+    "reasoning": "Both Camera 1 and Camera 2 provided unobstructed views of the active site, allowing both readings to be included with equal weight. Each camera recorded a clearance of 95.0%, resulting in a spread of 0.0% that falls well within the 15.0% dispute threshold. This complete alignment between the valid observations directly supports the verdict of CONCURRENT_AGREEMENT."
+  }
+}

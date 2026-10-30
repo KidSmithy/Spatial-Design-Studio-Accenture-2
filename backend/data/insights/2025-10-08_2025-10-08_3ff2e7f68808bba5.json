@@ -1,0 +1,17 @@
+{
+  "headline": "For the period of 2025-10-08, site clearance remained at 65.0% with boxed trees rising to 1, based on a single camera evaluation.",
+  "summary": "During Week 1 on 2025-10-08, overall clearance stood at 65.0%, showing a change of +0.0 from before the period. At the end of the period, the scraped surface area was measured at 60.0%. Boxed trees increased from 0 to 1 as Camera 1 recorded a central oak encircled in a root-protection containment wrap. Only Camera 1 was counted for this milestone because Camera 2 had no recorded footage at the target time, resulting in a SINGLE_SOURCE verdict.",
+  "key_findings": [
+    "Clearance was 65.0% on 2025-10-08, unchanged (+0.0) from before the period.",
+    "Surface scraped was measured at 60.0% at the end of the milestone on 2025-10-08.",
+    "Boxed trees rose from 0 to 1 on 2025-10-08.",
+    "Only one camera was counted for the milestone on 2025-10-08 because Camera 2 was outside recorded footage."
+  ],
+  "recommendations": [
+    "Check Camera 2 operational hours and recording coverage to ensure availability during the noon sampling window."
+  ],
+  "caveats": [
+    "The milestone was evaluated using only one camera (SINGLE_SOURCE), preventing comparison across multiple perspectives.",
+    "Data is derived from a single weekly snapshot near 12:00 rather than continuous monitoring."
+  ]
+}

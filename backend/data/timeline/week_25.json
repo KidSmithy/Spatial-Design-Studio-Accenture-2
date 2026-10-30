@@ -1,0 +1,47 @@
+{
+  "week": 25,
+  "date": "2026-03-25",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-03-25T12:04:33",
+      "frame_url": "/media/frames/cam1_20260325_120433.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 95.0,
+        "surface_scraped_percent": 95.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "The construction site is extensively cleared and scraped, featuring poured foundation slabs, vertical columns, formwork, and operating heavy equipment. Trees on site are surrounded by perimeter protection fencing rather than tree root boxes."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-03-25T11:59:34",
+      "frame_url": "/media/frames/cam2_20260325_115934.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 95.0,
+        "surface_scraped_percent": 90.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "An active building foundation site is visible with a large yellow mobile crane, elevated formwork and concrete columns, rebar installations, and graded earth within the fenced perimeter."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "CONCURRENT_AGREEMENT",
+    "included_cameras": [
+      "cam1",
+      "cam2"
+    ],
+    "excluded_cameras": [],
+    "clearance_percent": 95.0,
+    "clearance_min_pct": 95.0,
+    "clearance_max_pct": 95.0,
+    "spread_pct": 0.0,
+    "reasoning": "Both Camera 1 and Camera 2 provided unobstructed views of the site, meaning both readings were included with equal weight. With both cameras reporting clearance of 95.0%, the resulting mean clearance is 95.0% with a spread of 0.0%, which is well within the 15.0% dispute threshold. Consequently, the project rules arrive at a verdict of CONCURRENT_AGREEMENT."
+  }
+}

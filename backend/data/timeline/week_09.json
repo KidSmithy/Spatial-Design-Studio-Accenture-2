@@ -1,0 +1,47 @@
+{
+  "week": 9,
+  "date": "2025-12-03",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2025-12-03T12:09:34",
+      "frame_url": "/media/frames/cam1_20251203_120934.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 95.0,
+        "surface_scraped_percent": 95.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "The frame shows a large stepped excavation pit with multiple heavy construction machines operating across stripped, bare earth, while preserved trees remain enclosed by silt fencing."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2025-12-03T11:54:35",
+      "frame_url": "/media/frames/cam2_20251203_115435.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 90.0,
+        "surface_scraped_percent": 75.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "The central construction lot is cleared within the perimeter fencing, featuring an excavated dirt basin with heavy drilling and crane equipment, while the western section holds a cleared slab and staging area."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "CONCURRENT_AGREEMENT",
+    "included_cameras": [
+      "cam1",
+      "cam2"
+    ],
+    "excluded_cameras": [],
+    "clearance_percent": 92.5,
+    "clearance_min_pct": 90.0,
+    "clearance_max_pct": 95.0,
+    "spread_pct": 5.0,
+    "reasoning": "Both Camera 1 and Camera 2 provided unobstructed views of the site, allowing both readings to be included with equal weight. The difference between the readings of 90.0% and 95.0% resulted in a spread of 5.0%, which remains below the 15.0% dispute threshold and produces a mean clearance of 92.5%. Because the camera readings fall within this allowable tolerance, the determined verdict is CONCURRENT_AGREEMENT."
+  }
+}

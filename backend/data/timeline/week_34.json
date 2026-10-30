@@ -1,0 +1,52 @@
+{
+  "week": 34,
+  "date": "2026-05-27",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-05-27T12:09:31",
+      "frame_url": "/media/frames/cam1_20260527_120931.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 100.0,
+        "surface_scraped_percent": 100.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "The entire active construction site in view is fully cleared with exposed scraped ground, concrete foundations, and multi-story structural framing underway. No trees with protective root boxes are visible within the site."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-05-27T11:59:40",
+      "frame_url": "/media/frames/cam2_20260527_115940.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 95.0,
+        "surface_scraped_percent": 75.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": true,
+        "evidence": "A multi-story building structure and crane are active in the construction area, with extensive cleared and graded ground visible beyond heavy tree canopy occluding the foreground."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "OCCLUDED",
+        "detail": "A multi-story building structure and crane are active in the construction area, with extensive cleared and graded ground visible beyond heavy tree canopy occluding the foreground."
+      }
+    ],
+    "clearance_percent": 100.0,
+    "clearance_min_pct": 100.0,
+    "clearance_max_pct": 100.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 was excluded from the calculation because its evidence confirms an obstructed view occluded by heavy tree canopy. This left Camera 1 as the only valid, unobstructed measurement of 100.0% clearance across the site. Under the project rules, relying on a solitary eligible camera results in the verdict of SINGLE_SOURCE."
+  }
+}

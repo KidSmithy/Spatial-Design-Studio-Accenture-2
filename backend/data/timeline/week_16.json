@@ -1,0 +1,47 @@
+{
+  "week": 16,
+  "date": "2026-01-21",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-01-21T12:09:34",
+      "frame_url": "/media/frames/cam1_20260121_120934.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 90.0,
+        "surface_scraped_percent": 90.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "Extensive earthwork and deep foundation work are underway across the excavated dirt site, featuring exposed piers, rebar cages, and active heavy equipment including excavators and a telehandler. A preserved grove of trees remains encircled by protective fencing in the background, but no root-boxed trees are present."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-01-21T12:09:34",
+      "frame_url": "/media/frames/cam2_20260121_120934.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 75.0,
+        "surface_scraped_percent": 70.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "The construction site is visible across the roadway, featuring deep foundation excavations, concrete pads, and active heavy earthmoving equipment. Mature trees and vegetated slopes remain preserved along the perimeter and central berms, with no boxed trees observed."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "CONCURRENT_AGREEMENT",
+    "included_cameras": [
+      "cam1",
+      "cam2"
+    ],
+    "excluded_cameras": [],
+    "clearance_percent": 82.5,
+    "clearance_min_pct": 75.0,
+    "clearance_max_pct": 90.0,
+    "spread_pct": 15.0,
+    "reasoning": "Both Camera 1 and Camera 2 provided unobstructed views of the site, allowing both readings to be included with equal weight. The resulting clearance measurements of 90.0% and 75.0% produce a spread of 15.0%, which does not exceed the dispute threshold of 15.0% and yields a mean clearance of 82.5%. Therefore, the project rules conclude a verdict of CONCURRENT_AGREEMENT."
+  }
+}

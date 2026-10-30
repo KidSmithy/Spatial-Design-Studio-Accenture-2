@@ -1,0 +1,52 @@
+{
+  "week": 26,
+  "date": "2026-04-01",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-04-01T11:54:29",
+      "frame_url": "/media/frames/cam1_20260401_115429.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 95.0,
+        "surface_scraped_percent": 90.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "Extensive concrete foundation slabs, vertical steel columns, formwork, and graded dirt staging areas occupy the construction site, with an operating mobile crane and heavy equipment visible."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-04-01T11:54:36",
+      "frame_url": "/media/frames/cam2_20260401_115436.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 100.0,
+        "surface_scraped_percent": 45.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": true,
+        "evidence": "Active multi-story structural construction with suspended deck framing, concrete slabs, and a mobile crane is visible across the cleared site. Large foreground tree canopies obscure more than a quarter of the site ground area, and no boxed trees are observed."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "OCCLUDED",
+        "detail": "Active multi-story structural construction with suspended deck framing, concrete slabs, and a mobile crane is visible across the cleared site. Large foreground tree canopies obscure more than a quarter of the site ground area, and no boxed trees are observed."
+      }
+    ],
+    "clearance_percent": 95.0,
+    "clearance_min_pct": 95.0,
+    "clearance_max_pct": 95.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 is excluded from the evaluation because its own evidence confirms an obstructed view where tree canopies obscured the ground area. With Camera 1 remaining as the only unobstructed observation, the clearance measurement relies entirely on this lone reading of 95.0%. Therefore, the project rules yield a verdict of SINGLE_SOURCE since only one camera could be counted."
+  }
+}

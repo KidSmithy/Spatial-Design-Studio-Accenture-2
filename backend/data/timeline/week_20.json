@@ -1,0 +1,52 @@
+{
+  "week": 20,
+  "date": "2026-02-18",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-02-18T11:59:30",
+      "frame_url": "/media/frames/cam1_20260218_115930.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 90.0,
+        "surface_scraped_percent": 90.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "Active foundation work, concrete pours, vertical columns, and extensive excavation cover the construction area, with a protected tree stand retained in the center."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-02-18T11:59:42",
+      "frame_url": "/media/frames/cam2_20260218_115942.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 95.0,
+        "surface_scraped_percent": 95.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": true,
+        "evidence": "A large yellow crane, active foundation framing, and stripped earth are visible in the background construction zone, which is substantially occluded along the perimeter by mature tree canopies."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "OCCLUDED",
+        "detail": "A large yellow crane, active foundation framing, and stripped earth are visible in the background construction zone, which is substantially occluded along the perimeter by mature tree canopies."
+      }
+    ],
+    "clearance_percent": 90.0,
+    "clearance_min_pct": 90.0,
+    "clearance_max_pct": 90.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 was excluded because its own evidence confirmed an obstructed view with substantial occlusion from tree canopies, leaving Camera 1 as the only eligible record. With only a single camera providing an unobstructed measurement of 90.0% clearance, the verdict determined by the project rules is SINGLE_SOURCE."
+  }
+}

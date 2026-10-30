@@ -1,0 +1,52 @@
+{
+  "week": 33,
+  "date": "2026-05-20",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-05-20T12:09:30",
+      "frame_url": "/media/frames/cam1_20260520_120930.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 100.0,
+        "surface_scraped_percent": 95.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "The active construction zone shows a concrete structure under construction surrounded by stripped and graded dirt with rebar grid installations, cranes, and heavy machinery, with no tree protection boxes visible."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-05-20T11:54:30",
+      "frame_url": "/media/frames/cam2_20260520_115430.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 85.0,
+        "surface_scraped_percent": 65.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": true,
+        "evidence": "Substantial timber and concrete framing structures are under active construction alongside cleared dirt staging areas and a large crawler crane. Dense foreground tree canopies obscure a significant portion of the lower site perimeter and ground level."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "OCCLUDED",
+        "detail": "Substantial timber and concrete framing structures are under active construction alongside cleared dirt staging areas and a large crawler crane. Dense foreground tree canopies obscure a significant portion of the lower site perimeter and ground level."
+      }
+    ],
+    "clearance_percent": 100.0,
+    "clearance_min_pct": 100.0,
+    "clearance_max_pct": 100.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 was excluded because its evidence confirmed an obstructed view of the ground level caused by dense tree canopies. Consequently, only Camera 1 was counted with a clearance measurement of 100.0%, directly resulting in the SINGLE_SOURCE verdict under the project rules."
+  }
+}

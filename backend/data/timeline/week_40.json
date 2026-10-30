@@ -1,0 +1,52 @@
+{
+  "week": 40,
+  "date": "2026-07-08",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-07-08T12:14:34",
+      "frame_url": "/media/frames/cam1_20260708_121434.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 90.0,
+        "surface_scraped_percent": 85.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "A multi-story building framework with concrete slabs, columns, and mass timber beams is under active construction across the cleared footprint. The surrounding perimeter ground is mostly stripped and graded dirt, with existing mature trees standing unboxed to the right."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-07-08T12:14:42",
+      "frame_url": "/media/frames/cam2_20260708_121442.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 90.0,
+        "surface_scraped_percent": 45.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": true,
+        "evidence": "A large timber-framed building under roof installation and a lattice-boom crawler crane occupy the site, while extensive foreground tree canopies obscure more than a quarter of the lower ground area."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "OCCLUDED",
+        "detail": "A large timber-framed building under roof installation and a lattice-boom crawler crane occupy the site, while extensive foreground tree canopies obscure more than a quarter of the lower ground area."
+      }
+    ],
+    "clearance_percent": 90.0,
+    "clearance_min_pct": 90.0,
+    "clearance_max_pct": 90.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 was excluded from the calculation because its evidence confirmed an obstructed view of the ground caused by tree canopies. Consequently, Camera 1 was the only qualifying sensor, yielding a mean clearance of 90.0% with a spread of 0.0%. Because only a single camera could be counted under the rules, the verdict is SINGLE_SOURCE."
+  }
+}

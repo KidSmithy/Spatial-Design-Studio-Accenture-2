@@ -1,0 +1,47 @@
+{
+  "week": 18,
+  "date": "2026-02-04",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-02-04T12:09:34",
+      "frame_url": "/media/frames/cam1_20260204_120934.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 95.0,
+        "surface_scraped_percent": 90.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "The construction site is widely cleared and stripped of original vegetation, showing bare exposed earth, foundation piers, concrete footings, and active construction equipment across nearly the entire working area."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-02-04T11:54:39",
+      "frame_url": "/media/frames/cam2_20260204_115439.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 100.0,
+        "surface_scraped_percent": 100.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "The central construction area is fully cleared and graded, featuring active foundation work, concrete slabs, excavation, and a large yellow crawler crane. Surrounding mature trees line the perimeter of the pit without occluding the primary work zone."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "CONCURRENT_AGREEMENT",
+    "included_cameras": [
+      "cam1",
+      "cam2"
+    ],
+    "excluded_cameras": [],
+    "clearance_percent": 97.5,
+    "clearance_min_pct": 95.0,
+    "clearance_max_pct": 100.0,
+    "spread_pct": 5.0,
+    "reasoning": "Both Camera 1 and Camera 2 had unobstructed views of the site, allowing both readings to be included with equal weight. With clearance measurements of 95.0% and 100.0%, the resulting spread of 5.0% is below the 15.0% dispute threshold and yields a mean clearance of 97.5%. Therefore, the project rules confirm the verdict of CONCURRENT_AGREEMENT."
+  }
+}

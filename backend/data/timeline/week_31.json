@@ -1,0 +1,52 @@
+{
+  "week": 31,
+  "date": "2026-05-06",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-05-06T12:04:32",
+      "frame_url": "/media/frames/cam1_20260506_120432.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 100.0,
+        "surface_scraped_percent": 100.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "A multi-story concrete and structural steel building is under active construction with upper deck reinforcement installation, alongside mobile cranes and graded earth throughout the construction zone."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-05-06T12:14:31",
+      "frame_url": "/media/frames/cam2_20260506_121431.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 100.0,
+        "surface_scraped_percent": 90.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": true,
+        "evidence": "A multi-story reinforced concrete building frame is actively under construction over cleared and graded ground, while heavy foliage in the foreground and rain droplets on the lens obstruct large portions of the site."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "OCCLUDED",
+        "detail": "A multi-story reinforced concrete building frame is actively under construction over cleared and graded ground, while heavy foliage in the foreground and rain droplets on the lens obstruct large portions of the site."
+      }
+    ],
+    "clearance_percent": 100.0,
+    "clearance_min_pct": 100.0,
+    "clearance_max_pct": 100.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 is excluded because its evidence shows an obstructed view due to heavy foliage and rain droplets on the lens. This leaves Camera 1 as the only valid camera counted, reporting a clearance of 100.0%. With only one unobstructed reading available, the verdict of SINGLE_SOURCE follows directly from the project rules."
+  }
+}

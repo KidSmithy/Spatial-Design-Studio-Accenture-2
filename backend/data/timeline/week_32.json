@@ -1,0 +1,52 @@
+{
+  "week": 32,
+  "date": "2026-05-13",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-05-13T12:09:30",
+      "frame_url": "/media/frames/cam1_20260513_120930.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 100.0,
+        "surface_scraped_percent": 95.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "A multi-story concrete structure is under active construction across the main site area, surrounded by cleared and stripped ground with mobile and crawler cranes operating."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-05-13T11:59:35",
+      "frame_url": "/media/frames/cam2_20260513_115935.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 95.0,
+        "surface_scraped_percent": 90.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": true,
+        "evidence": "Extensive mature tree canopies in the foreground obscure over a quarter of the lower ground area. Visible active site shows steel and concrete structural erection, crane operations, and stripped, cleared staging ground."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "OCCLUDED",
+        "detail": "Extensive mature tree canopies in the foreground obscure over a quarter of the lower ground area. Visible active site shows steel and concrete structural erection, crane operations, and stripped, cleared staging ground."
+      }
+    ],
+    "clearance_percent": 100.0,
+    "clearance_min_pct": 100.0,
+    "clearance_max_pct": 100.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 was excluded from the calculation because its own evidence confirmed an obstructed view of the ground. This left Camera 1 as the only valid camera counted, providing a clearance reading of 100.0% with a spread of 0.0%. Because only one camera contributed data, the verdict is determined as SINGLE_SOURCE."
+  }
+}

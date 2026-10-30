@@ -1,0 +1,36 @@
+"""
+Cuts a short, browser-playable clip of one camera at a calendar date's reference time. No model call.
+Used by the clip endpoint and by the chat assistant, so both show exactly the same footage.
+"""
+from fastapi.concurrency import run_in_threadpool
+
+from backend.config import settings
+from backend.models.schemas import ClipResponse
+from backend.services.calendar_service import calendar_service
+from backend.services.footage_service import footage_service
+from backend.services.video_clock import NoFootageError
+from backend.services.video_service import video_service
+
+
+class UnknownCamera(ValueError):
+    """The camera id is not one of the configured cameras."""
+
+
+async def make_clip(date_text: str, camera_id: str) -> ClipResponse:
+    """Raises ValueError (bad date), UnknownCamera, or NoFootageError (that camera has nothing near the reference time)."""
+    day = calendar_service.parse_date(date_text)
+    camera = next((c for c in settings.CAMERAS if c.id == camera_id), None)
+    if camera is None:
+        raise UnknownCamera(f"Unknown camera {camera_id!r}. Cameras: {[c.id for c in settings.CAMERAS]}")
+
+    located, missing = await footage_service.locate_all(day)
+    if camera_id not in located:
+        raise NoFootageError(missing.get(camera_id, f"{camera.label} has no footage near the reference time on {day}"))
+
+    found = located[camera_id]
+    clip = await run_in_threadpool(video_service.slice_clip, camera, found.frame, found.timestamp)
+    return ClipResponse(
+        date=day.isoformat(), camera_id=camera.id, camera_label=camera.label,
+        timestamp=found.timestamp.isoformat(), frame_url=clip["keyframe_url"], video_url=clip["video_url"],
+        duration_seconds=clip["duration_seconds"], resolution=clip["resolution"],
+    )

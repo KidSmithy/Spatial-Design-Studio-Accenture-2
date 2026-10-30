@@ -1,0 +1,52 @@
+{
+  "week": 4,
+  "date": "2025-10-29",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2025-10-29T12:14:29",
+      "frame_url": "/media/frames/cam1_20251029_121429.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 80.0,
+        "surface_scraped_percent": 75.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "Multiple excavators and bulldozers operate across a large excavated basin on the left and extensive cleared, scraped dirt in the center and right, leaving only residual paved parking and a central grove of trees."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2025-10-29T12:09:44",
+      "frame_url": "/media/frames/cam2_20251029_120944.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 90.0,
+        "surface_scraped_percent": 85.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": true,
+        "evidence": "The active construction site is visible in the upper background with earthwork machinery and exposed stripped soil. Extensive foreground tree canopies and roadway obscure more than a quarter of the view towards the site."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "OCCLUDED",
+        "detail": "The active construction site is visible in the upper background with earthwork machinery and exposed stripped soil. Extensive foreground tree canopies and roadway obscure more than a quarter of the view towards the site."
+      }
+    ],
+    "clearance_percent": 80.0,
+    "clearance_min_pct": 80.0,
+    "clearance_max_pct": 80.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 was excluded from the calculation because its evidence showed an obstructed view, leaving Camera 1 as the only eligible input. With only one camera counted, the site clearance relies entirely on Camera 1's reading of 80.0% with a spread of 0.0%. Under the project rules, relying on exactly one valid camera directly yields the verdict of SINGLE_SOURCE."
+  }
+}

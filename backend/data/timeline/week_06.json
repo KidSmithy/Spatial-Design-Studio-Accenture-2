@@ -1,0 +1,47 @@
+{
+  "week": 6,
+  "date": "2025-11-12",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2025-11-12T11:49:31",
+      "frame_url": "/media/frames/cam1_20251112_114931.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 75.0,
+        "surface_scraped_percent": 70.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "The frame shows extensive excavation and grading of an open civil construction site with large stepped cut slopes and earthmoving equipment operating. Untouched or partially cleared paved areas and tree groves remain along the upper-center and sides of the parcel."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2025-11-12T11:49:38",
+      "frame_url": "/media/frames/cam2_20251112_114938.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 100.0,
+        "surface_scraped_percent": 90.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "The central excavation pit and surrounding work area are fully cleared of original vegetation and structures, with extensive soil stripping, grading, and earthwork machinery visible."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "DISPUTE",
+    "included_cameras": [
+      "cam1",
+      "cam2"
+    ],
+    "excluded_cameras": [],
+    "clearance_percent": 87.5,
+    "clearance_min_pct": 75.0,
+    "clearance_max_pct": 100.0,
+    "spread_pct": 25.0,
+    "reasoning": "Both Camera 1 and Camera 2 provided unobstructed views of the site, yielding valid clearance measurements of 75.0% and 100.0% that were each counted with equal weight. The resulting clearance range produces a spread of 25.0%, which exceeds the project's dispute threshold of 15.0%. Consequently, the measurements trigger a verdict of DISPUTE."
+  }
+}

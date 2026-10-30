@@ -1,0 +1,52 @@
+{
+  "week": 36,
+  "date": "2026-06-10",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-06-10T11:54:34",
+      "frame_url": "/media/frames/cam1_20260610_115434.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 100.0,
+        "surface_scraped_percent": 95.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "The active construction zone shows multistory concrete structural work and widespread ground disturbance with cleared, bare, and graded soil throughout the building footprint and surrounding work staging areas."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-06-10T11:49:31",
+      "frame_url": "/media/frames/cam2_20260610_114931.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 95.0,
+        "surface_scraped_percent": 80.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": true,
+        "evidence": "A multi-story timber and concrete structure with an active crawler crane is under construction in the center, though the lower half of the site and ground area is heavily obscured by dense foreground tree canopies."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "OCCLUDED",
+        "detail": "A multi-story timber and concrete structure with an active crawler crane is under construction in the center, though the lower half of the site and ground area is heavily obscured by dense foreground tree canopies."
+      }
+    ],
+    "clearance_percent": 100.0,
+    "clearance_min_pct": 100.0,
+    "clearance_max_pct": 100.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 was excluded from the assessment because its view of the ground area was heavily obscured by dense foreground tree canopies. As a result, Camera 1 was the only valid camera counted, providing a single clearance measurement of 100.0%. With only one unobstructed camera reading available, the project rules dictate a verdict of SINGLE_SOURCE."
+  }
+}

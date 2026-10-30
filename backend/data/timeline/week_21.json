@@ -1,0 +1,47 @@
+{
+  "week": 21,
+  "date": "2026-02-25",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-02-25T11:54:30",
+      "frame_url": "/media/frames/cam1_20260225_115430.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 85.0,
+        "surface_scraped_percent": 85.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "Active foundation and structural work is visible across most of the ground, showing extensive concrete slab pours, column footings, rebar, and scraped earth, while a central cluster of preserved trees remains within protective fencing."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-02-25T11:59:33",
+      "frame_url": "/media/frames/cam2_20260225_115933.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 100.0,
+        "surface_scraped_percent": 100.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "The active construction zone is fully cleared and graded, featuring an excavated pit with concrete foundation slabs, a tall crane, heavy equipment, and workers. Surrounding trees line the perimeter outside the active pit without root containment boxes."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "CONCURRENT_AGREEMENT",
+    "included_cameras": [
+      "cam1",
+      "cam2"
+    ],
+    "excluded_cameras": [],
+    "clearance_percent": 92.5,
+    "clearance_min_pct": 85.0,
+    "clearance_max_pct": 100.0,
+    "spread_pct": 15.0,
+    "reasoning": "Both Camera 1 and Camera 2 captured unobstructed views of the active construction zone, allowing both clearance readings of 85.0% and 100.0% to be counted with equal weight. The resulting clearance spread of 15.0% does not exceed the dispute threshold of 15.0%, yielding an agreed mean clearance of 92.5%. Therefore, the project rules confirm the verdict of CONCURRENT_AGREEMENT."
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "week": 50,
+  "date": "2026-09-16",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-09-16T12:14:33",
+      "frame_url": "/media/frames/cam1_20260916_121433.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 100.0,
+        "surface_scraped_percent": 100.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "The entire visible construction site is fully cleared with graded ground and structural construction underway on the multi-story building. No boxed trees are observed, and there is no significant canopy occlusion blocking the active site."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-09-16T12:09:34",
+      "frame_url": "/media/frames/cam2_20260916_120934.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 45.0,
+        "surface_scraped_percent": 20.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": true,
+        "evidence": "Substantial timber and steel building structures with partial roofing are underway, while dense foreground tree canopies obscure more than a quarter of the ground surface."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "OCCLUDED",
+        "detail": "Substantial timber and steel building structures with partial roofing are underway, while dense foreground tree canopies obscure more than a quarter of the ground surface."
+      }
+    ],
+    "clearance_percent": 100.0,
+    "clearance_min_pct": 100.0,
+    "clearance_max_pct": 100.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 was excluded because its evidence confirmed an obstructed view caused by dense tree canopies obscuring the ground surface. Consequently, only Camera 1 met the criteria to be counted with an unobstructed view of the site. With only one valid camera remaining to determine the mean clearance of 100.0%, the verdict is SINGLE_SOURCE according to the project rules."
+  }
+}

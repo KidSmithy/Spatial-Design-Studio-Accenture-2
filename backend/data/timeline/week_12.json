@@ -1,0 +1,47 @@
+{
+  "week": 12,
+  "date": "2025-12-24",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2025-12-24T12:09:29",
+      "frame_url": "/media/frames/cam1_20251224_120929.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 88.0,
+        "surface_scraped_percent": 82.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "The frame shows extensive earthmoving, foundation excavation, and drilling operations across the site, with most ground stripped and cleared except for a protected grove of trees surrounded by green fencing in the center."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2025-12-24T12:09:33",
+      "frame_url": "/media/frames/cam2_20251224_120933.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 100.0,
+        "surface_scraped_percent": 100.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "The central construction footprint is fully cleared and excavated to bare soil and rock, with visible rebar, trenching, heavy excavators, and drilling equipment operating in the pit."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "CONCURRENT_AGREEMENT",
+    "included_cameras": [
+      "cam1",
+      "cam2"
+    ],
+    "excluded_cameras": [],
+    "clearance_percent": 94.0,
+    "clearance_min_pct": 88.0,
+    "clearance_max_pct": 100.0,
+    "spread_pct": 12.0,
+    "reasoning": "Both Camera 1 and Camera 2 captured unobstructed views of the site, so both readings of 88.0% and 100.0% clearance were included with equal weight. The difference between the two measurements produced a spread of 12.0%, which is below the 15.0% dispute threshold and results in a mean clearance of 94.0%. Because the cameras are in close alignment within the allowable threshold, the verdict follows as CONCURRENT_AGREEMENT."
+  }
+}

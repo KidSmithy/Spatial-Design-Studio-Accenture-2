@@ -1,0 +1,47 @@
+{
+  "week": 7,
+  "date": "2025-11-19",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2025-11-19T12:14:25",
+      "frame_url": "/media/frames/cam1_20251119_121425.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 90.0,
+        "surface_scraped_percent": 88.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "Extensive stepped excavation and earthmoving are underway across the site with mobile cranes, drill rigs, and earthmoving equipment actively operating on stripped dirt surfaces. A cluster of mature trees remains protected behind a dark perimeter fence within the upper central portion of the site."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2025-11-19T12:14:33",
+      "frame_url": "/media/frames/cam2_20251119_121433.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 90.0,
+        "surface_scraped_percent": 85.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "The active construction area in the middle ground is extensively cleared and excavated, with drilling equipment, a crane, and loaders operating on stripped soil and subbase. Preserved tree clusters stand between cleared parcels, and no boxed root protection is visible."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "CONCURRENT_AGREEMENT",
+    "included_cameras": [
+      "cam1",
+      "cam2"
+    ],
+    "excluded_cameras": [],
+    "clearance_percent": 90.0,
+    "clearance_min_pct": 90.0,
+    "clearance_max_pct": 90.0,
+    "spread_pct": 0.0,
+    "reasoning": "Both Camera 1 and Camera 2 provided unobstructed views of the site with each reporting a clearance measurement of 90.0%. Because the resulting spread of 0.0% is well within the 15.0% dispute threshold, both cameras agree completely on the site conditions. Consequently, the project rules determine a verdict of CONCURRENT_AGREEMENT."
+  }
+}

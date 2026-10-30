@@ -1,0 +1,52 @@
+{
+  "week": 49,
+  "date": "2026-09-09",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-09-09T12:14:34",
+      "frame_url": "/media/frames/cam1_20260909_121434.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 95.0,
+        "surface_scraped_percent": 90.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "A large multi-story building structure with yellow sheathing and roof decking covers most of the site, surrounded by stripped and cleared dirt construction ground with machinery."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-09-09T12:09:34",
+      "frame_url": "/media/frames/cam2_20260909_120934.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 100.0,
+        "surface_scraped_percent": 100.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": true,
+        "evidence": "Mature tree canopies obscure roughly a third of the ground across the site. Visible ground in the construction and staging zones has been fully cleared and stripped, with advanced vertical framing and roofing underway."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "OCCLUDED",
+        "detail": "Mature tree canopies obscure roughly a third of the ground across the site. Visible ground in the construction and staging zones has been fully cleared and stripped, with advanced vertical framing and roofing underway."
+      }
+    ],
+    "clearance_percent": 95.0,
+    "clearance_min_pct": 95.0,
+    "clearance_max_pct": 95.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 was excluded because its evidence confirmed an obstructed view of the ground, leaving Camera 1 as the sole valid reading. With only Camera 1 counted at 95.0% clearance, there was no second reading to calculate a multi-camera spread. As a result, the evaluation relies on a single camera, yielding the SINGLE_SOURCE verdict."
+  }
+}

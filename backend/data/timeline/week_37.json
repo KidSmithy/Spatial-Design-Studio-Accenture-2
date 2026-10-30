@@ -1,0 +1,52 @@
+{
+  "week": 37,
+  "date": "2026-06-17",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-06-17T11:54:34",
+      "frame_url": "/media/frames/cam1_20260617_115434.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 100.0,
+        "surface_scraped_percent": 100.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "The entire construction footprint within view has been cleared and graded, occupied by a multi-story concrete structure under assembly, cranes, and earthmoving equipment. No boxed or containerized trees are visible within the site perimeter."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-06-17T11:49:35",
+      "frame_url": "/media/frames/cam2_20260617_114935.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 90.0,
+        "surface_scraped_percent": 85.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": true,
+        "evidence": "Timber framing and concrete slab construction are clearly active with a large crawler crane on site, but dense mature tree canopies in the foreground occlude more than a quarter of the ground surface."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "OCCLUDED",
+        "detail": "Timber framing and concrete slab construction are clearly active with a large crawler crane on site, but dense mature tree canopies in the foreground occlude more than a quarter of the ground surface."
+      }
+    ],
+    "clearance_percent": 100.0,
+    "clearance_min_pct": 100.0,
+    "clearance_max_pct": 100.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 was excluded because its evidence confirmed an obstructed view from dense mature tree canopies occluding the ground surface. This leaves Camera 1 as the only valid observation, recording 100.0% clearance. Because only one camera met the criteria to be counted, the SINGLE_SOURCE verdict follows directly under the project rules."
+  }
+}

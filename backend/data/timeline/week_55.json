@@ -1,0 +1,52 @@
+{
+  "week": 55,
+  "date": "2026-10-21",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-10-21T12:09:32",
+      "frame_url": "/media/frames/cam1_20261021_120932.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 90.0,
+        "surface_scraped_percent": 85.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "A multi-story structure with yellow wall sheathing and roof decking dominates the frame, surrounded by cleared and scraped dirt staging areas with construction equipment and materials. Preserved mature trees stand along the right perimeter without root containment boxes."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-10-21T12:09:35",
+      "frame_url": "/media/frames/cam2_20261021_120935.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 100.0,
+        "surface_scraped_percent": 30.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": true,
+        "evidence": "A construction site is visible in the upper background with a teal-framed structure, equipment, and cleared ground. Extensive foreground trees and roadway cover most of the view, heavily occluding the site ground level."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "OCCLUDED",
+        "detail": "A construction site is visible in the upper background with a teal-framed structure, equipment, and cleared ground. Extensive foreground trees and roadway cover most of the view, heavily occluding the site ground level."
+      }
+    ],
+    "clearance_percent": 90.0,
+    "clearance_min_pct": 90.0,
+    "clearance_max_pct": 90.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 is excluded from the calculation because its own evidence confirms the ground level was obstructed by extensive foreground trees and roadway. With Camera 1 serving as the only unobstructed observation, its readings of 90.0% clearance and 85.0% surface scraped stand alone. Consequently, the determination relies on only one counted camera, resulting in the SINGLE_SOURCE verdict under project rules."
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "week": 52,
+  "date": "2026-09-30",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-09-30T12:09:42",
+      "frame_url": "/media/frames/cam1_20260930_120942.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 100.0,
+        "surface_scraped_percent": 95.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "A large building structure with yellow sheathing and roofing is under construction, surrounded by fully cleared and stripped ground occupied by construction vehicles and staging. Mature trees visible on the right boundary lack protective boxes and do not obscure a significant portion of the active ground."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-09-30T12:09:41",
+      "frame_url": "/media/frames/cam2_20260930_120941.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 75.0,
+        "surface_scraped_percent": 35.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": true,
+        "evidence": "Multiple building structures under active framing and roofing occupy the cleared site, while dense rows of retained mature trees occlude substantial portions of the ground surface."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "OCCLUDED",
+        "detail": "Multiple building structures under active framing and roofing occupy the cleared site, while dense rows of retained mature trees occlude substantial portions of the ground surface."
+      }
+    ],
+    "clearance_percent": 100.0,
+    "clearance_min_pct": 100.0,
+    "clearance_max_pct": 100.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 was excluded because its evidence showed an obstructed view, leaving Camera 1 as the sole valid observation. Because only one camera was counted, no comparison could be evaluated against the 15.0% dispute threshold. Therefore, the single valid reading of 100.0% clearance resulted in the SINGLE_SOURCE verdict under project rules."
+  }
+}

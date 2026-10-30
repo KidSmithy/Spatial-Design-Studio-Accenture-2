@@ -1,0 +1,52 @@
+{
+  "week": 53,
+  "date": "2026-10-07",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-10-07T12:04:33",
+      "frame_url": "/media/frames/cam1_20261007_120433.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 100.0,
+        "surface_scraped_percent": 90.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "A multi-story commercial structure is actively under construction with framed facades, roofing panels, and a mobile crane on site. The visible ground area surrounding the building is fully cleared and graded earth with construction materials, equipment staging, and no boxed trees present."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-10-07T12:14:32",
+      "frame_url": "/media/frames/cam2_20261007_121432.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 65.0,
+        "surface_scraped_percent": 55.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": true,
+        "evidence": "Extensive mature tree canopies obscure a significant portion of the ground in the foreground and midground. Visible cleared and scraped areas include the active building footprints, concrete slabs, and exposed dirt staging areas between the preserved trees."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "OCCLUDED",
+        "detail": "Extensive mature tree canopies obscure a significant portion of the ground in the foreground and midground. Visible cleared and scraped areas include the active building footprints, concrete slabs, and exposed dirt staging areas between the preserved trees."
+      }
+    ],
+    "clearance_percent": 100.0,
+    "clearance_min_pct": 100.0,
+    "clearance_max_pct": 100.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 was excluded from the calculation because its evidence demonstrated an obstructed view of the ground due to extensive mature tree canopies. Consequently, Camera 1 was the only valid camera counted, leaving a single reading with a mean clearance of 100.0% and a spread of 0.0%. Because only one camera source was eligible, the project rules determined the SINGLE_SOURCE verdict."
+  }
+}

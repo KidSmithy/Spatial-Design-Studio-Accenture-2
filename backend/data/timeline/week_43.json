@@ -1,0 +1,52 @@
+{
+  "week": 43,
+  "date": "2026-07-29",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-07-29T12:14:32",
+      "frame_url": "/media/frames/cam1_20260729_121432.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 95.0,
+        "surface_scraped_percent": 90.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "A multi-story building with mass timber and concrete framing is under construction, surrounded by heavily graded and cleared ground with staging equipment, with no boxed trees observed."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-07-29T12:04:37",
+      "frame_url": "/media/frames/cam2_20260729_120437.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 85.0,
+        "surface_scraped_percent": 35.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": true,
+        "evidence": "Substantial foreground tree canopies obscure more than a quarter of the lower ground area. Within the visible site, large timber structures are under construction, with surrounding ground areas cleared, graded, or utilized for staging."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "OCCLUDED",
+        "detail": "Substantial foreground tree canopies obscure more than a quarter of the lower ground area. Within the visible site, large timber structures are under construction, with surrounding ground areas cleared, graded, or utilized for staging."
+      }
+    ],
+    "clearance_percent": 95.0,
+    "clearance_min_pct": 95.0,
+    "clearance_max_pct": 95.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 was excluded from consideration because its evidence confirmed an obstructed view of the ground caused by foreground tree canopies. Consequently, Camera 1 was the only eligible source remaining, providing an unobstructed clearance reading of 95.0%. This leaves a single valid measurement, directly leading to the SINGLE_SOURCE verdict under the project rules."
+  }
+}

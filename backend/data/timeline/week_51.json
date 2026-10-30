@@ -1,0 +1,52 @@
+{
+  "week": 51,
+  "date": "2026-09-23",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-09-23T12:09:34",
+      "frame_url": "/media/frames/cam1_20260923_120934.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 100.0,
+        "surface_scraped_percent": 100.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "The frame shows an active construction site with a large multi-story structure under advanced construction, with surrounding ground areas cleared and scraped for staging, access, and equipment operation. Existing trees along the perimeter remain unboxed."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-09-23T12:09:37",
+      "frame_url": "/media/frames/cam2_20260923_120937.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 70.0,
+        "surface_scraped_percent": 30.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": true,
+        "evidence": "Extensive mature tree canopies obscure more than a quarter of the ground surface across the foreground and midground of the construction site, where multi-story building frames, roofing, and bare dirt staging areas are visible."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "OCCLUDED",
+        "detail": "Extensive mature tree canopies obscure more than a quarter of the ground surface across the foreground and midground of the construction site, where multi-story building frames, roofing, and bare dirt staging areas are visible."
+      }
+    ],
+    "clearance_percent": 100.0,
+    "clearance_min_pct": 100.0,
+    "clearance_max_pct": 100.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 was excluded from the calculation because its evidence confirmed an obstructed view of the ground. With only Camera 1 counted, its 100.0% clearance measurement was the sole valid reading evaluated. Relying on this single eligible reading directly results in the SINGLE_SOURCE verdict under the project rules."
+  }
+}

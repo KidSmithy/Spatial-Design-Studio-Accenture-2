@@ -1,0 +1,52 @@
+{
+  "week": 19,
+  "date": "2026-02-11",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-02-11T12:04:34",
+      "frame_url": "/media/frames/cam1_20260211_120434.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 85.0,
+        "surface_scraped_percent": 80.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "Extensive ground excavation, foundation works, concrete columns, retaining structures, a concrete pump truck, and mobile crane are visible across most of the construction yard, with fenced tree stands preserved in the central background."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-02-11T11:54:36",
+      "frame_url": "/media/frames/cam2_20260211_115436.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 100.0,
+        "surface_scraped_percent": 100.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": true,
+        "evidence": "The active construction zone beyond the fence and tree line is fully cleared and excavated with active foundation work and crane operations. A dense belt of foreground trees significantly occludes the lower portion and perimeter of the site."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "OCCLUDED",
+        "detail": "The active construction zone beyond the fence and tree line is fully cleared and excavated with active foundation work and crane operations. A dense belt of foreground trees significantly occludes the lower portion and perimeter of the site."
+      }
+    ],
+    "clearance_percent": 85.0,
+    "clearance_min_pct": 85.0,
+    "clearance_max_pct": 85.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 was excluded because its evidence confirmed an obstructed view caused by a dense belt of foreground trees, leaving Camera 1 as the only valid observation. With only Camera 1 evaluated at an 85.0% clearance and a spread of 0.0%, the evaluation relies on a single camera, resulting in the SINGLE_SOURCE verdict."
+  }
+}

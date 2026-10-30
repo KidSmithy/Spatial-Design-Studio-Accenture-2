@@ -1,0 +1,52 @@
+{
+  "week": 44,
+  "date": "2026-08-05",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-08-05T12:09:33",
+      "frame_url": "/media/frames/cam1_20260805_120933.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 100.0,
+        "surface_scraped_percent": 100.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "A multi-story building structure with framing and roofing is actively under construction, with all original vegetation and ground cleared and scraped across the active site area."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-08-05T12:09:30",
+      "frame_url": "/media/frames/cam2_20260805_120930.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 90.0,
+        "surface_scraped_percent": 65.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": true,
+        "evidence": "The construction site with ongoing building erection is visible behind perimeter fencing, though extensive mature tree canopies heavily occlude the ground plane. Visible ground areas within the active site appear cleared and largely stripped or graded for construction."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "OCCLUDED",
+        "detail": "The construction site with ongoing building erection is visible behind perimeter fencing, though extensive mature tree canopies heavily occlude the ground plane. Visible ground areas within the active site appear cleared and largely stripped or graded for construction."
+      }
+    ],
+    "clearance_percent": 100.0,
+    "clearance_min_pct": 100.0,
+    "clearance_max_pct": 100.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 was excluded from the calculation because its own evidence documented an obstructed view where mature tree canopies heavily occluded the ground plane. This left Camera 1 as the only valid observation source with an unobstructed view of the site. Consequently, the project rules determined a SINGLE_SOURCE verdict from the single remaining eligible camera reading."
+  }
+}

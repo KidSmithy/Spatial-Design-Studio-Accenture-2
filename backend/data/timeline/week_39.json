@@ -1,0 +1,52 @@
+{
+  "week": 39,
+  "date": "2026-07-01",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-07-01T12:09:30",
+      "frame_url": "/media/frames/cam1_20260701_120930.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 95.0,
+        "surface_scraped_percent": 85.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "The site is actively under construction with multi-story concrete framing, cranes, and heavy equipment, surrounded by cleared and stripped ground with no boxed trees visible."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-07-01T12:14:41",
+      "frame_url": "/media/frames/cam2_20260701_121441.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 80.0,
+        "surface_scraped_percent": 30.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": true,
+        "evidence": "A large mass-timber pavilion roof structure is under construction with an adjacent crawler crane on cleared ground. Dense mature tree canopies in the foreground and around the perimeter occlude more than a quarter of the ground surface."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "OCCLUDED",
+        "detail": "A large mass-timber pavilion roof structure is under construction with an adjacent crawler crane on cleared ground. Dense mature tree canopies in the foreground and around the perimeter occlude more than a quarter of the ground surface."
+      }
+    ],
+    "clearance_percent": 95.0,
+    "clearance_min_pct": 95.0,
+    "clearance_max_pct": 95.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 was excluded from the assessment because its view was obstructed by mature tree canopies occluding the ground surface. With Camera 1 as the only valid, unobstructed camera showing a clearance of 95.0%, the evaluation relies on only one measurement. Consequently, the determination follows the SINGLE_SOURCE verdict under the project rules."
+  }
+}

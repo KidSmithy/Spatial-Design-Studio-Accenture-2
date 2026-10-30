@@ -1,0 +1,328 @@
+"""
+ADK agents for the insights narrative and the chat assistant. Same rules as adk_arbiter.py: every
+call goes through an ADK agent and Runner, failures raise AdkRunError (or the google.genai error),
+and nothing is swallowed.
+
+This is a separate module because the chat tools read the timeline, insights and clip services, and
+those services import adk_arbiter. Keeping the tools here avoids a circular import.
+
+Both agents may only use facts they are given or fetch through tools. They do not look at video.
+"""
+import hashlib
+import json
+import logging
+from pathlib import Path
+from typing import Any, Dict, List, Tuple
+
+from google.adk.agents import LlmAgent
+from google.adk.runners import Runner
+from google.adk.sessions import InMemorySessionService
+from google.genai import types
+from pydantic import ValidationError
+
+from backend.agents.adk_arbiter import APP_NAME, USER_ID, AdkRunError
+from backend.config import settings
+from backend.models.schemas import ChatAttachment, InsightsNarrative, InsightsResponse
+from backend.services.calendar_service import calendar_service
+from backend.services.clip_service import make_clip
+from backend.services.insights_service import EVENT_TYPES, insights_service
+from backend.services.timeline_service import timeline_service
+from backend.services.video_clock import NoFootageError
+
+logger = logging.getLogger(__name__)
+
+NARRATIVE_DIR = Path(settings.DATA_DIR) / "insights"
+MAX_EVENTS_IN_TOOL = 30
+
+DATA_LIMITS = (
+    "Each camera is sampled once per week, at the frame nearest 12:00. A week's value is one noon "
+    "snapshot per camera, not a continuous record. Readings from a camera whose view was obstructed "
+    "or did not show the site are left out of the average."
+)
+
+
+# ---- facts ----------------------------------------------------------------------------------
+
+def facts_for_narrative(data: InsightsResponse) -> str:
+    s = data.stats
+    lines = [
+        f"Period: {data.label} ({data.start} to {data.end})",
+        f"Weekly milestones in the period: {s.milestones}",
+        f"Clearance: {s.start_clearance_percent}% before the period, {s.end_clearance_percent}% at its end "
+        f"(change {s.clearance_change:+}). Surface scraped at the end: {s.end_surface_scraped_pct}%. "
+        f"Boxed trees (highest seen so far): {s.trees_boxed}.",
+        f"Milestones where cameras disagreed (DISPUTE): {s.disputes}. Milestones with only one counted camera "
+        f"(SINGLE_SOURCE): {s.single_source_milestones}. Camera views left out as obstructed or not showing the site: "
+        f"{s.occluded_readings}. Average spread between cameras: {s.average_spread_pct} points.",
+        "",
+        "Milestones:",
+    ]
+    for m in data.milestones:
+        change = "n/a" if m.change_from_previous is None else f"{m.change_from_previous:+}"
+        lines.append(f"- Week {m.week} ({m.date}): clearance {m.clearance_percent}% (change {change}), verdict {m.verdict}.")
+        lines.append(f"  Arbiter reasoning: {m.reasoning}")
+        for f in m.frames:
+            state = "counted" if f.included else "left out"
+            lines.append(f"  {f.camera_label} [{state}] at {f.timestamp}: {f.evidence}")
+    lines.append("")
+    if data.events:
+        lines.append("Events detected by rules on consecutive milestones:")
+        for e in data.events:
+            lines.append(f"- [{e.severity}] {e.date} {e.type}: {e.title}")
+    else:
+        lines.append("No events were detected by the rules in this period.")
+    lines += ["", f"Data limits: {DATA_LIMITS}"]
+    return "\n".join(lines)
+
+
+# ---- chat tools -----------------------------------------------------------------------------
+# Plain async functions. ADK reads their signatures and docstrings. They return dicts and report
+# expected problems as {"error": ...} so the model can explain them instead of the request failing.
+# Parameters have no default values: the Gemini API does not accept them in function declarations.
+
+def _brief_event(e) -> Dict[str, Any]:
+    return {"date": e.date, "week": e.week, "type": e.type, "severity": e.severity, "title": e.title, "camera_id": e.camera_id}
+
+
+async def get_project_overview() -> dict:
+    """Overall project figures: latest clearance, surface scraped, boxed trees, how often the cameras agreed, camera coverage and the date range of the footage."""
+    return {
+        **timeline_service.get_kpis().model_dump(),
+        "field_notes": {
+            "perspective_agreement_percent": (
+                "Share of milestones with two or more counted cameras whose verdict is CONCURRENT_AGREEMENT. "
+                "It does not cover weeks with a single counted camera."
+            ),
+            "overall_clearance_percent": "Equal-weight mean of the counted cameras at the latest milestone.",
+            "total_trees_boxed": "Highest boxed-tree count seen in any counted frame so far, not a site survey.",
+        },
+    }
+
+
+async def get_period_summary(start_date: str, end_date: str) -> dict:
+    """Summary of a period: clearance at the start and end, change, disputes, obstructed views, the weekly milestones with the stored reasoning, and the events detected.
+
+    Args:
+        start_date: First day of the period, YYYY-MM-DD.
+        end_date: Last day of the period, YYYY-MM-DD.
+    """
+    try:
+        start, end = calendar_service.parse_date(start_date), calendar_service.parse_date(end_date)
+        data = insights_service.build(start, end)
+    except ValueError as exc:
+        return {"error": str(exc)}
+    few = len(data.milestones) <= 8
+    return {
+        "label": data.label,
+        "stats": data.stats.model_dump(),
+        "milestones": [
+            {"week": m.week, "date": m.date, "clearance_percent": m.clearance_percent,
+             "change_from_previous": m.change_from_previous, "verdict": m.verdict,
+             **({"reasoning": m.reasoning} if few else {})}
+            for m in data.milestones
+        ],
+        "events": [_brief_event(e) for e in data.events[:MAX_EVENTS_IN_TOOL]],
+        "events_truncated": len(data.events) > MAX_EVENTS_IN_TOOL,
+    }
+
+
+async def get_milestone_details(date_or_week: str) -> dict:
+    """Full detail of one weekly milestone: clearance, verdict, arbiter reasoning and each camera's reading with its evidence.
+
+    Args:
+        date_or_week: A date YYYY-MM-DD (the nearest milestone on or before it is used) or a week number such as "26".
+    """
+    m = insights_service.find_milestone(date_or_week)
+    if m is None:
+        return {"error": f"No milestone matches {date_or_week!r}. Use a date inside the footage range or a week number."}
+    return m.model_dump()
+
+
+async def list_events(event_type: str, start_date: str, end_date: str) -> dict:
+    """List events detected over the timeline, optionally filtered. Use it to answer questions like "which weeks had disputes" or "when did clearance drop".
+
+    Args:
+        event_type: One of PROGRESS, REGRESSION, DISPUTE, OCCLUSION, TREES_BOXED, CAMERA_ONLINE, CAMERA_OFFLINE, or ALL.
+        start_date: Only events on or after this date (YYYY-MM-DD), or an empty string for no limit.
+        end_date: Only events on or before this date (YYYY-MM-DD), or an empty string for no limit.
+    """
+    kind = event_type.strip().upper()
+    if kind != "ALL" and kind not in EVENT_TYPES:
+        return {"error": f"Unknown event type {event_type!r}. Use one of {list(EVENT_TYPES)} or ALL."}
+    try:
+        start = calendar_service.parse_date(start_date) if start_date.strip() else None
+        end = calendar_service.parse_date(end_date) if end_date.strip() else None
+    except ValueError as exc:
+        return {"error": str(exc)}
+    found = insights_service.events(None if kind == "ALL" else kind, start, end)
+    return {
+        "count": len(found),
+        "events": [_brief_event(e) for e in found[:MAX_EVENTS_IN_TOOL]],
+        "truncated": len(found) > MAX_EVENTS_IN_TOOL,
+    }
+
+
+async def show_evidence(date: str, camera_id: str, include_clip: bool) -> dict:
+    """Show the user a camera image, or a short playable video clip, from a weekly milestone. Call it whenever the user asks to see, watch or check footage.
+
+    Args:
+        date: Milestone date YYYY-MM-DD (use a date from the timeline).
+        camera_id: The camera id, for example cam1 or cam2.
+        include_clip: True to also cut a short video clip, false for the still image only.
+    """
+    milestone = insights_service.find_milestone(date)
+    if milestone is None:
+        return {"error": f"No milestone on or before {date}."}
+    camera = next((c for c in milestone.cameras if c.camera_id == camera_id), None)
+    if camera is None or camera.status != "ACTIVE":
+        return {"error": f"{camera_id} has no footage at the {milestone.date} milestone."}
+
+    video_url = None
+    if include_clip:
+        try:
+            clip = await make_clip(milestone.date, camera_id)
+            video_url = clip.video_url
+        except (NoFootageError, ValueError) as exc:
+            return {"error": f"Could not cut a clip: {exc}"}
+
+    caption = f"{camera.camera_label}, week {milestone.week} ({milestone.date})"
+    attachment = ChatAttachment(
+        kind="clip" if video_url else "frame", date=milestone.date, camera_id=camera_id,
+        camera_label=camera.camera_label, timestamp=camera.timestamp, frame_url=camera.frame_url,
+        video_url=video_url, caption=caption,
+    )
+    return {
+        "shown_to_user": caption,
+        "evidence_text": camera.evidence,
+        "counted_in_average": camera.included,
+        "attachment": attachment.model_dump(),
+    }
+
+
+# ---- agents ---------------------------------------------------------------------------------
+
+class Assistants:
+    def __init__(self):
+        self._sessions = InMemorySessionService()
+
+        self.analyst = LlmAgent(
+            name="InsightsAnalyst",
+            model=settings.GEMINI_MODEL,
+            instruction=(
+                "You write a briefing for a construction site manager about one period of a civil site "
+                "clearance project. Use only the facts you are given. Quote dates and numbers exactly as "
+                "supplied and never invent a figure, cause or event. When the facts show only routine "
+                "weeks, say so plainly. Where the data limits affect a finding (a single counted camera, "
+                "an obstructed view, one noon snapshot per week), say that in the caveats. A change in "
+                "clearance can come from real work or from a different part of the site being in view; "
+                "do not claim which unless the supplied text says so. Use plain, direct language."
+            ),
+            output_schema=InsightsNarrative,
+        )
+        self.assistant = LlmAgent(
+            name="SiteAssistant",
+            model=settings.GEMINI_MODEL,
+            instruction=(
+                "You are the assistant inside a civil site clearance dashboard. Answer questions about "
+                "the project's progress, camera agreement, obstructions and specific weeks.\n"
+                "Rules:\n"
+                "- Get every figure, date and claim from the tools. Call a tool before answering any "
+                "question about the site; do not answer from memory.\n"
+                "- The data is one noon snapshot per camera per week with a stored reasoning for each "
+                "week. You cannot watch video yourself. Say so if asked what happened between weeks or "
+                "at another time of day, and offer the nearest milestone instead.\n"
+                "- When the user asks to see, watch or check footage, call show_evidence. Use "
+                "include_clip=true for a video and false for a still image. The user sees it under your reply.\n"
+                "- Months and weeks: convert them to dates yourself (a month runs from its first to its "
+                "last day) and call get_period_summary. Week numbers go to get_milestone_details.\n"
+                "- Mention dates in YYYY-MM-DD form so the user can find them. Keep answers short: a "
+                "direct answer first, then the few facts that support it. Use plain sentences and "
+                "bullets; do not use markdown headings.\n"
+                "- When you explain why two cameras differ or why a number changed, say what the stored "
+                "evidence text states and mark any further reason as a possibility (\"may reflect\"). "
+                "Do not present a cause as fact unless the data says so.\n"
+                "- If a tool returns an error, tell the user what went wrong and what they can ask instead."
+            ),
+            tools=[get_project_overview, get_period_summary, get_milestone_details, list_events, show_evidence],
+        )
+        self._runners = {
+            a.name: Runner(app_name=APP_NAME, agent=a, session_service=self._sessions)
+            for a in (self.analyst, self.assistant)
+        }
+
+    # ---- narrative ----
+
+    @staticmethod
+    def _cache_path(data: InsightsResponse, facts: str) -> Path:
+        digest = hashlib.sha256((settings.GEMINI_MODEL + facts).encode("utf-8")).hexdigest()[:16]
+        return NARRATIVE_DIR / f"{data.start}_{data.end}_{digest}.json"
+
+    async def narrate(self, data: InsightsResponse, refresh: bool) -> InsightsNarrative:
+        """The AI briefing for a period. Stored by the exact facts it was written from, so it is reused until they change."""
+        facts = facts_for_narrative(data)
+        path = self._cache_path(data, facts)
+        if path.exists() and not refresh:
+            try:
+                return InsightsNarrative.model_validate_json(path.read_text(encoding="utf-8"))
+            except ValidationError:
+                logger.warning("Ignoring unreadable narrative cache %s", path)
+
+        runner = self._runners[self.analyst.name]
+        session = await self._sessions.create_session(app_name=APP_NAME, user_id=USER_ID)
+        message = types.Content(role="user", parts=[types.Part.from_text(text=facts)])
+        final_text = None
+        async for event in runner.run_async(user_id=USER_ID, session_id=session.id, new_message=message):
+            if event.error_code or event.error_message:
+                raise AdkRunError(
+                    f"{self.analyst.name} failed: {event.error_code}: {event.error_message}", error_code=event.error_code
+                )
+            if event.is_final_response() and event.content and event.content.parts:
+                text = event.content.parts[0].text
+                if text:
+                    final_text = text
+        if not final_text:
+            raise AdkRunError(f"{self.analyst.name} returned no final response")
+        try:
+            narrative = InsightsNarrative.model_validate_json(final_text)
+        except ValidationError as exc:
+            raise AdkRunError(
+                f"{self.analyst.name} returned output that does not match InsightsNarrative: {exc}. Raw: {final_text[:500]}"
+            ) from exc
+
+        NARRATIVE_DIR.mkdir(parents=True, exist_ok=True)
+        temp = path.with_suffix(".tmp")
+        temp.write_text(narrative.model_dump_json(indent=2), encoding="utf-8")
+        temp.replace(path)
+        return narrative
+
+    # ---- chat ----
+
+    async def chat(self, session_id: str, message: str) -> Tuple[str, List[ChatAttachment]]:
+        """One conversational turn. The session keeps earlier turns, so follow-up questions work."""
+        runner = self._runners[self.assistant.name]
+        session = await self._sessions.get_session(app_name=APP_NAME, user_id=USER_ID, session_id=session_id)
+        if session is None:
+            session = await self._sessions.create_session(app_name=APP_NAME, user_id=USER_ID, session_id=session_id)
+
+        content = types.Content(role="user", parts=[types.Part.from_text(text=message)])
+        reply_parts: List[str] = []
+        attachments: List[ChatAttachment] = []
+        async for event in runner.run_async(user_id=USER_ID, session_id=session.id, new_message=content):
+            if event.error_code or event.error_message:
+                raise AdkRunError(
+                    f"{self.assistant.name} failed: {event.error_code}: {event.error_message}", error_code=event.error_code
+                )
+            for response in event.get_function_responses():
+                payload = response.response
+                if isinstance(payload, dict) and isinstance(payload.get("attachment"), dict):
+                    attachments.append(ChatAttachment.model_validate(payload["attachment"]))
+            if event.is_final_response() and event.content and event.content.parts:
+                reply_parts = [p.text for p in event.content.parts if p.text]
+
+        reply = "".join(reply_parts).strip()
+        if not reply:
+            raise AdkRunError(f"{self.assistant.name} returned no reply")
+        return reply, attachments
+
+
+assistants = Assistants()

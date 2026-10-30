@@ -1,0 +1,52 @@
+{
+  "week": 45,
+  "date": "2026-08-12",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-08-12T12:14:32",
+      "frame_url": "/media/frames/cam1_20260812_121432.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 100.0,
+        "surface_scraped_percent": 90.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "An active building construction site is clearly visible with extensive framing, roof installation, and cranes. The surrounding site ground consists mostly of scraped soil and construction staging areas, with no protective tree boxes observed."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-08-12T12:09:35",
+      "frame_url": "/media/frames/cam2_20260812_120935.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 90.0,
+        "surface_scraped_percent": 80.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": true,
+        "evidence": "Extensive mature tree canopies obscure large sections of the site ground in the foreground and midground. The visible ground within the site footprint is largely cleared and leveled with concrete slabs, staging areas, and ongoing structural erection."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "OCCLUDED",
+        "detail": "Extensive mature tree canopies obscure large sections of the site ground in the foreground and midground. The visible ground within the site footprint is largely cleared and leveled with concrete slabs, staging areas, and ongoing structural erection."
+      }
+    ],
+    "clearance_percent": 100.0,
+    "clearance_min_pct": 100.0,
+    "clearance_max_pct": 100.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 was excluded from the evaluation because its evidence confirmed an obstructed view with mature tree canopies obscuring the site ground. Consequently, Camera 1 was the only eligible camera counted, providing a single valid clearance reading of 100.0%. Relying exclusively on this sole camera leads directly to the SINGLE_SOURCE verdict under the project rules."
+  }
+}

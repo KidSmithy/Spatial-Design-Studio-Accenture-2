@@ -1,0 +1,52 @@
+{
+  "week": 42,
+  "date": "2026-07-22",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-07-22T12:09:33",
+      "frame_url": "/media/frames/cam1_20260722_120933.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 100.0,
+        "surface_scraped_percent": 100.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "The frame shows a concrete and timber structure actively under construction with a crawler crane operating nearby. The surrounding visible ground area within the construction site footprint is completely cleared and stripped of original vegetation, with no boxed trees visible."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-07-22T12:04:41",
+      "frame_url": "/media/frames/cam2_20260722_120441.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 85.0,
+        "surface_scraped_percent": 50.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": true,
+        "evidence": "Large building construction with complex roof structures and concrete cores is visible, but extensive tree canopies across the foreground and midground heavily occlude the ground surface. Visible open site areas are cleared and scraped dirt, and no boxed trees are observed."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "OCCLUDED",
+        "detail": "Large building construction with complex roof structures and concrete cores is visible, but extensive tree canopies across the foreground and midground heavily occlude the ground surface. Visible open site areas are cleared and scraped dirt, and no boxed trees are observed."
+      }
+    ],
+    "clearance_percent": 100.0,
+    "clearance_min_pct": 100.0,
+    "clearance_max_pct": 100.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 was excluded because its evidence confirms that extensive tree canopies heavily occluded the ground surface, resulting in an obstructed view. This leaves Camera 1 as the only valid observation, yielding an unobstructed clearance reading of 100.0%. Because only one camera was eligible to be counted, the verdict is determined as SINGLE_SOURCE."
+  }
+}

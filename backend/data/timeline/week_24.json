@@ -1,0 +1,52 @@
+{
+  "week": 24,
+  "date": "2026-03-18",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-03-18T11:49:28",
+      "frame_url": "/media/frames/cam1_20260318_114928.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 95.0,
+        "surface_scraped_percent": 90.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "Extensive ground stripping, grading, and slab/column construction are visible across the site, with a large mobile crane operating on bare earth."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-03-18T11:54:36",
+      "frame_url": "/media/frames/cam2_20260318_115436.jpg",
+      "measurement": {
+        "site_in_view": false,
+        "clearance_percent": 0.0,
+        "surface_scraped_percent": 0.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "The frame shows an existing roadway, a concrete utility enclosure with service hatches, retaining walls, and surrounding landscaping, with no construction site in view."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "SITE_NOT_IN_VIEW",
+        "detail": "The frame shows an existing roadway, a concrete utility enclosure with service hatches, retaining walls, and surrounding landscaping, with no construction site in view."
+      }
+    ],
+    "clearance_percent": 95.0,
+    "clearance_min_pct": 95.0,
+    "clearance_max_pct": 95.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 was excluded because its evidence confirmed that the construction site was not in view, leaving Camera 1 as the sole valid reading. Consequently, only Camera 1 met the criteria to be counted, yielding a single source of data with 95.0% clearance. Because only one camera was eligible, the verdict naturally resulted in SINGLE_SOURCE under the project rules."
+  }
+}

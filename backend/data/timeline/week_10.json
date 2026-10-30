@@ -1,0 +1,47 @@
+{
+  "week": 10,
+  "date": "2025-12-10",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2025-12-10T11:54:30",
+      "frame_url": "/media/frames/cam1_20251210_115430.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 85.0,
+        "surface_scraped_percent": 80.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "Extensive ground excavation, stepped trenches, and stripped soil cover most of the site with an active drilling rig and construction vehicles present. An isolated island of mature trees remains protected by fencing near the center."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2025-12-10T12:14:40",
+      "frame_url": "/media/frames/cam2_20251210_121440.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 100.0,
+        "surface_scraped_percent": 100.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "The visible construction area consists entirely of excavated and graded earth with deep foundation trenches, an active drilling rig, and a crawler crane. No tree protection boxes are visible around the adjacent perimeter trees."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "CONCURRENT_AGREEMENT",
+    "included_cameras": [
+      "cam1",
+      "cam2"
+    ],
+    "excluded_cameras": [],
+    "clearance_percent": 92.5,
+    "clearance_min_pct": 85.0,
+    "clearance_max_pct": 100.0,
+    "spread_pct": 15.0,
+    "reasoning": "Both Camera 1 and Camera 2 provided unobstructed views of the site, allowing their clearance readings of 85.0% and 100.0% to be weighted equally. With a spread of 15.0% between the cameras, the variation does not exceed the dispute threshold of 15.0%. Consequently, the resulting mean clearance of 92.5% confirms the verdict of CONCURRENT_AGREEMENT."
+  }
+}

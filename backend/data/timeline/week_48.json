@@ -1,0 +1,52 @@
+{
+  "week": 48,
+  "date": "2026-09-02",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-09-02T12:09:30",
+      "frame_url": "/media/frames/cam1_20260902_120930.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 95.0,
+        "surface_scraped_percent": 85.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "A multi-story commercial building under active construction occupies the site with roofing and exterior sheathing being installed. The surrounding ground is extensively cleared, graded dirt and staging areas, with undisturbed trees visible only along the peripheral edges."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-09-02T12:09:31",
+      "frame_url": "/media/frames/cam2_20260902_120931.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 75.0,
+        "surface_scraped_percent": 65.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": true,
+        "evidence": "Extensive mature tree canopies obscure more than a quarter of the ground surface across the site. The unoccluded site ground is cleared and scraped for building construction, material staging, and crane activity."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "OCCLUDED",
+        "detail": "Extensive mature tree canopies obscure more than a quarter of the ground surface across the site. The unoccluded site ground is cleared and scraped for building construction, material staging, and crane activity."
+      }
+    ],
+    "clearance_percent": 95.0,
+    "clearance_min_pct": 95.0,
+    "clearance_max_pct": 95.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 is excluded from consideration because its view of the ground was obstructed, leaving Camera 1 as the sole valid measurement. With only Camera 1 counted at a clearance of 95.0%, the site assessment relies on a single reporting device. Therefore, the verdict follows as SINGLE_SOURCE in accordance with the project rules."
+  }
+}

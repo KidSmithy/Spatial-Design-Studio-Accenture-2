@@ -1,0 +1,52 @@
+{
+  "week": 17,
+  "date": "2026-01-28",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-01-28T12:09:15",
+      "frame_url": "/media/frames/cam1_20260128_120915.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 95.0,
+        "surface_scraped_percent": 90.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "The frame clearly shows an active construction site with extensive cleared and scraped earth, multiple concrete drilled shaft piers, an excavated foundation pit on the left, and heavy machinery operating throughout."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-01-28T11:59:43",
+      "frame_url": "/media/frames/cam2_20260128_115943.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 95.0,
+        "surface_scraped_percent": 90.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": true,
+        "evidence": "An active excavation and pier installation site is visible in the clearing, surrounded and partially obscured by dense tree canopies, with earthmoving machinery, exposed cut earth, and concrete foundation columns visible."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "OCCLUDED",
+        "detail": "An active excavation and pier installation site is visible in the clearing, surrounded and partially obscured by dense tree canopies, with earthmoving machinery, exposed cut earth, and concrete foundation columns visible."
+      }
+    ],
+    "clearance_percent": 95.0,
+    "clearance_min_pct": 95.0,
+    "clearance_max_pct": 95.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 was excluded because its evidence reported an obstructed view due to being partially obscured by dense tree canopies. Consequently, Camera 1 was the only eligible camera counted, providing a single clearance reading of 95.0% and surface scraped reading of 90.0%. Because only one valid camera source remained, the project rules resulted in a SINGLE_SOURCE verdict."
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "week": 13,
+  "date": "2025-12-31",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2025-12-31T11:59:27",
+      "frame_url": "/media/frames/cam1_20251231_115927.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 85.0,
+        "surface_scraped_percent": 85.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "Active construction site shows widespread cleared and excavated ground, stepped cuts, multiple earthmoving vehicles, concrete mixing trucks, and drilling rigs, with a preserved tree grove remaining in the center."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2025-12-31T12:09:33",
+      "frame_url": "/media/frames/cam2_20251231_120933.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 90.0,
+        "surface_scraped_percent": 85.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": true,
+        "evidence": "Active construction works with exposed earth, excavators, and a tall drilling rig are visible in the central site area. Dense tree canopies in the foreground and around the perimeter occlude more than a quarter of the site view."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "OCCLUDED",
+        "detail": "Active construction works with exposed earth, excavators, and a tall drilling rig are visible in the central site area. Dense tree canopies in the foreground and around the perimeter occlude more than a quarter of the site view."
+      }
+    ],
+    "clearance_percent": 85.0,
+    "clearance_min_pct": 85.0,
+    "clearance_max_pct": 85.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 was excluded from consideration because its own evidence confirmed an obstructed view of the site. With only Camera 1 eligible to be counted, providing a single clearance reading of 85.0%, the evaluation relies on just one camera. Consequently, the project rules determine the verdict to be SINGLE_SOURCE."
+  }
+}

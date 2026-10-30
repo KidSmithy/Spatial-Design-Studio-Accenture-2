@@ -1,0 +1,47 @@
+{
+  "week": 11,
+  "date": "2025-12-17",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2025-12-17T12:04:30",
+      "frame_url": "/media/frames/cam1_20251217_120430.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 90.0,
+        "surface_scraped_percent": 88.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "Extensive earthmoving, grading, and foundation drilling operations are visible across the site, with heavy machinery actively operating on stripped dirt while a central cluster of preserved trees remains protected inside silt/construction fencing."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2025-12-17T12:09:35",
+      "frame_url": "/media/frames/cam2_20251217_120935.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 100.0,
+        "surface_scraped_percent": 95.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "The central enclosed construction footprint is entirely cleared and scraped down to exposed soil, featuring ongoing earthwork, grading, and a tall yellow mobile crane/piling rig. Surrounding mature trees line the fenced perimeter but do not substantially obscure the open construction ground."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "CONCURRENT_AGREEMENT",
+    "included_cameras": [
+      "cam1",
+      "cam2"
+    ],
+    "excluded_cameras": [],
+    "clearance_percent": 95.0,
+    "clearance_min_pct": 90.0,
+    "clearance_max_pct": 100.0,
+    "spread_pct": 10.0,
+    "reasoning": "Both Camera 1 and Camera 2 had unobstructed footage of the site, meaning both readings were included with equal weight. The resulting clearance measurements of 90.0% and 100.0% yield a spread of 10.0%, which remains below the 15.0% dispute threshold with a 95.0% mean. Consequently, the criteria for CONCURRENT_AGREEMENT are satisfied according to the project rules."
+  }
+}

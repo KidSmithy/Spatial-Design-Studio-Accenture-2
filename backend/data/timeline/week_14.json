@@ -1,0 +1,52 @@
+{
+  "week": 14,
+  "date": "2026-01-07",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-01-07T12:09:30",
+      "frame_url": "/media/frames/cam1_20260107_120930.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 90.0,
+        "surface_scraped_percent": 85.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "Extensive exposed earth across the active construction site shows scraped ground, drilled piers, foundation work, and heavy equipment, with only a fenced central stand of preserved trees remaining uncleared."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-01-07T12:09:37",
+      "frame_url": "/media/frames/cam2_20260107_120937.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 90.0,
+        "surface_scraped_percent": 85.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": true,
+        "evidence": "Active earthwork and foundation construction is visible across the exposed ground, featuring pier cages, trenches, and heavy equipment. Extensive tree canopies in the foreground obscure over a quarter of the site view."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "OCCLUDED",
+        "detail": "Active earthwork and foundation construction is visible across the exposed ground, featuring pier cages, trenches, and heavy equipment. Extensive tree canopies in the foreground obscure over a quarter of the site view."
+      }
+    ],
+    "clearance_percent": 90.0,
+    "clearance_min_pct": 90.0,
+    "clearance_max_pct": 90.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 was excluded from the calculation because its evidence confirmed an obstructed view caused by foreground tree canopies. This left Camera 1 as the only qualified observation, resulting in a mean clearance of 90.0% and a spread of 0.0%. With only one valid camera meeting the inclusion criteria, the determination appropriately results in a SINGLE_SOURCE verdict."
+  }
+}

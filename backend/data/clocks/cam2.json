@@ -1,0 +1,774 @@
+{
+  "camera_id": "cam2",
+  "video_path": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\video2.mp4",
+  "frame_count": 57361,
+  "fps": 30.00000102149112,
+  "time_format": "%Y/%m/%d %H:%M:%S",
+  "probes": [
+    {
+      "frame": 0,
+      "timestamp": "2025-10-24T08:04:01",
+      "text": "2025/10/24 08:04:01",
+      "verified": true
+    },
+    {
+      "frame": 659,
+      "timestamp": "2025-10-29T12:09:44",
+      "text": "2025/10/29 12:09:44",
+      "verified": true
+    },
+    {
+      "frame": 804,
+      "timestamp": "2025-10-30T15:14:30",
+      "text": "2025/10/30 15:14:30",
+      "verified": false
+    },
+    {
+      "frame": 1601,
+      "timestamp": "2025-11-05T12:14:40",
+      "text": "2025/11/05 12:14:40",
+      "verified": true
+    },
+    {
+      "frame": 1720,
+      "timestamp": "2025-11-06T09:04:38",
+      "text": "2025/11/06 09:04:38",
+      "verified": false
+    },
+    {
+      "frame": 2678,
+      "timestamp": "2025-11-12T10:24:40",
+      "text": "2025/11/12 10:24:40",
+      "verified": false
+    },
+    {
+      "frame": 2688,
+      "timestamp": "2025-11-12T11:14:45",
+      "text": "2025/11/12 11:14:45",
+      "verified": false
+    },
+    {
+      "frame": 2693,
+      "timestamp": "2025-11-12T11:39:44",
+      "text": "2025/11/12 11:39:44",
+      "verified": false
+    },
+    {
+      "frame": 2695,
+      "timestamp": "2025-11-12T11:49:38",
+      "text": "2025/11/12 11:49:38",
+      "verified": true
+    },
+    {
+      "frame": 3236,
+      "timestamp": "2025-11-15T17:44:38",
+      "text": "2025/11/15 17:44:38",
+      "verified": false
+    },
+    {
+      "frame": 3771,
+      "timestamp": "2025-11-19T12:14:33",
+      "text": "2025/11/19 12:14:33",
+      "verified": true
+    },
+    {
+      "frame": 3773,
+      "timestamp": "2025-11-19T12:24:33",
+      "text": "2025/11/19 12:24:33",
+      "verified": false
+    },
+    {
+      "frame": 3778,
+      "timestamp": "2025-11-19T12:49:37",
+      "text": "2025/11/19 12:49:37",
+      "verified": false
+    },
+    {
+      "frame": 3789,
+      "timestamp": "2025-11-19T13:44:36",
+      "text": "2025/11/19 13:44:36",
+      "verified": false
+    },
+    {
+      "frame": 4869,
+      "timestamp": "2025-11-26T12:09:33",
+      "text": "2025/11/26 12:09:33",
+      "verified": true
+    },
+    {
+      "frame": 4871,
+      "timestamp": "2025-11-26T12:19:33",
+      "text": "2025/11/26 12:19:33",
+      "verified": false
+    },
+    {
+      "frame": 5963,
+      "timestamp": "2025-12-03T11:44:35",
+      "text": "2025/12/03 11:44:35",
+      "verified": false
+    },
+    {
+      "frame": 5965,
+      "timestamp": "2025-12-03T11:54:35",
+      "text": "2025/12/03 11:54:35",
+      "verified": true
+    },
+    {
+      "frame": 6491,
+      "timestamp": "2025-12-06T17:09:46",
+      "text": "2025/12/06 17:09:46",
+      "verified": false
+    },
+    {
+      "frame": 6741,
+      "timestamp": "2025-12-08T13:59:41",
+      "text": "2025/12/08 13:59:41",
+      "verified": false
+    },
+    {
+      "frame": 6983,
+      "timestamp": "2025-12-10T12:14:40",
+      "text": "2025/12/10 12:14:40",
+      "verified": true
+    },
+    {
+      "frame": 6986,
+      "timestamp": "2025-12-10T12:29:39",
+      "text": "2025/12/10 12:29:39",
+      "verified": false
+    },
+    {
+      "frame": 6991,
+      "timestamp": "2025-12-10T12:54:39",
+      "text": "2025/12/10 12:54:39",
+      "verified": false
+    },
+    {
+      "frame": 7000,
+      "timestamp": "2025-12-10T13:39:38",
+      "text": "2025/12/10 13:39:38",
+      "verified": false
+    },
+    {
+      "frame": 7018,
+      "timestamp": "2025-12-10T15:09:35",
+      "text": "2025/12/10 15:09:35",
+      "verified": false
+    },
+    {
+      "frame": 7059,
+      "timestamp": "2025-12-10T18:34:36",
+      "text": "2025/12/10 18:34:36",
+      "verified": false
+    },
+    {
+      "frame": 7573,
+      "timestamp": "2025-12-14T09:09:34",
+      "text": "2025/12/14 09:09:34",
+      "verified": false
+    },
+    {
+      "frame": 8080,
+      "timestamp": "2025-12-17T12:09:35",
+      "text": "2025/12/17 12:09:35",
+      "verified": true
+    },
+    {
+      "frame": 8082,
+      "timestamp": "2025-12-17T12:19:35",
+      "text": "2025/12/17 12:19:35",
+      "verified": false
+    },
+    {
+      "frame": 8088,
+      "timestamp": "2025-12-17T12:49:35",
+      "text": "2025/12/17  12:49:35",
+      "verified": false
+    },
+    {
+      "frame": 8112,
+      "timestamp": "2025-12-17T15:49:43",
+      "text": "2025/12/17 15:49:43",
+      "verified": false
+    },
+    {
+      "frame": 8641,
+      "timestamp": "2025-12-21T08:04:38",
+      "text": "2025/12/21 08:04:38",
+      "verified": false
+    },
+    {
+      "frame": 9161,
+      "timestamp": "2025-12-24T12:09:33",
+      "text": "2025/12/24 12:09:33",
+      "verified": true
+    },
+    {
+      "frame": 9164,
+      "timestamp": "2025-12-24T12:24:33",
+      "text": "2025/12/24 12:24:33",
+      "verified": false
+    },
+    {
+      "frame": 9171,
+      "timestamp": "2025-12-24T12:59:33",
+      "text": "2025/12/24 12:59:33",
+      "verified": false
+    },
+    {
+      "frame": 9184,
+      "timestamp": "2025-12-24T14:04:33",
+      "text": "2025/12/24 14:04:33",
+      "verified": false
+    },
+    {
+      "frame": 9723,
+      "timestamp": "2025-12-28T06:39:32",
+      "text": "2025/12/28 06:39:32",
+      "verified": false
+    },
+    {
+      "frame": 10260,
+      "timestamp": "2025-12-31T12:09:33",
+      "text": "2025/12/31 12:09:33",
+      "verified": true
+    },
+    {
+      "frame": 10263,
+      "timestamp": "2025-12-31T12:24:33",
+      "text": "2025/12/31 12:24:33",
+      "verified": false
+    },
+    {
+      "frame": 10268,
+      "timestamp": "2025-12-31T12:49:37",
+      "text": "2025/12/31 12:49:37",
+      "verified": false
+    },
+    {
+      "frame": 11357,
+      "timestamp": "2026-01-07T12:09:37",
+      "text": "2026/01/07 12:09:37",
+      "verified": true
+    },
+    {
+      "frame": 11360,
+      "timestamp": "2026-01-07T12:24:31",
+      "text": "2026/01/07 12:24:31",
+      "verified": false
+    },
+    {
+      "frame": 12452,
+      "timestamp": "2026-01-14T12:09:40",
+      "text": "2026/01/14 12:09:40",
+      "verified": true
+    },
+    {
+      "frame": 12455,
+      "timestamp": "2026-01-14T12:24:45",
+      "text": "2026/01/14 12:24:45",
+      "verified": false
+    },
+    {
+      "frame": 13550,
+      "timestamp": "2026-01-21T12:09:34",
+      "text": "2026/01/21 12:09:34",
+      "verified": true
+    },
+    {
+      "frame": 14647,
+      "timestamp": "2026-01-28T11:59:43",
+      "text": "2026/01/28 11:59:43",
+      "verified": true
+    },
+    {
+      "frame": 15745,
+      "timestamp": "2026-02-04T11:54:39",
+      "text": "2026/02/04 11:54:39",
+      "verified": true
+    },
+    {
+      "frame": 16844,
+      "timestamp": "2026-02-11T11:54:36",
+      "text": "2026/02/11 11:54:36",
+      "verified": true
+    },
+    {
+      "frame": 17943,
+      "timestamp": "2026-02-18T11:59:42",
+      "text": "2026/02/18 11:59:42",
+      "verified": true
+    },
+    {
+      "frame": 19041,
+      "timestamp": "2026-02-25T11:59:33",
+      "text": "2026/02/25 11:59:33",
+      "verified": true
+    },
+    {
+      "frame": 19826,
+      "timestamp": "2026-03-02T11:59:31",
+      "text": "2026/03/02 11:59:31",
+      "verified": true
+    },
+    {
+      "frame": 20139,
+      "timestamp": "2026-03-04T11:54:43",
+      "text": "2026/03/04 11:54:43",
+      "verified": true
+    },
+    {
+      "frame": 21238,
+      "timestamp": "2026-03-11T11:54:37",
+      "text": "2026/03/11  11:54:37",
+      "verified": true
+    },
+    {
+      "frame": 22337,
+      "timestamp": "2026-03-18T11:54:36",
+      "text": "2026/03/18 11:54:36",
+      "verified": true
+    },
+    {
+      "frame": 23435,
+      "timestamp": "2026-03-25T11:59:34",
+      "text": "2026/03/25 11:59:34",
+      "verified": true
+    },
+    {
+      "frame": 24533,
+      "timestamp": "2026-04-01T11:54:36",
+      "text": "2026/04/01 11:54:36",
+      "verified": true
+    },
+    {
+      "frame": 25631,
+      "timestamp": "2026-04-08T11:54:35",
+      "text": "2026/04/08 11:54:35",
+      "verified": true
+    },
+    {
+      "frame": 26729,
+      "timestamp": "2026-04-15T11:54:35",
+      "text": "2026/04/15 11:54:35",
+      "verified": true
+    },
+    {
+      "frame": 27827,
+      "timestamp": "2026-04-22T11:49:37",
+      "text": "2026/04/22 11:49:37",
+      "verified": true
+    },
+    {
+      "frame": 28925,
+      "timestamp": "2026-04-29T11:59:31",
+      "text": "2026/04/29 11:59:31",
+      "verified": true
+    },
+    {
+      "frame": 30024,
+      "timestamp": "2026-05-06T12:14:31",
+      "text": "2026/05/06 12:14:31",
+      "verified": true
+    },
+    {
+      "frame": 31120,
+      "timestamp": "2026-05-13T11:59:35",
+      "text": "2026/05/13 11:59:35",
+      "verified": true
+    },
+    {
+      "frame": 32218,
+      "timestamp": "2026-05-20T11:54:30",
+      "text": "2026/05/20 11:54:30",
+      "verified": true
+    },
+    {
+      "frame": 33317,
+      "timestamp": "2026-05-27T11:59:40",
+      "text": "2026/05/27 11:59:40",
+      "verified": true
+    },
+    {
+      "frame": 34415,
+      "timestamp": "2026-06-03T11:54:31",
+      "text": "2026/06/03 11:54:31",
+      "verified": true
+    },
+    {
+      "frame": 35513,
+      "timestamp": "2026-06-10T11:49:31",
+      "text": "2026/06/10 11:49:31",
+      "verified": true
+    },
+    {
+      "frame": 36612,
+      "timestamp": "2026-06-17T11:49:35",
+      "text": "2026/06/17 11:49:35",
+      "verified": true
+    },
+    {
+      "frame": 37711,
+      "timestamp": "2026-06-24T11:49:37",
+      "text": "2026/06/24 11:49:37",
+      "verified": true
+    },
+    {
+      "frame": 38257,
+      "timestamp": "2026-06-27T18:14:33",
+      "text": "2026/06/27 18:14:33",
+      "verified": false
+    },
+    {
+      "frame": 38801,
+      "timestamp": "2026-07-01T12:14:41",
+      "text": "2026/07/01 12:14:41",
+      "verified": true
+    },
+    {
+      "frame": 38804,
+      "timestamp": "2026-07-01T12:29:40",
+      "text": "2026/07/01 12:29:40",
+      "verified": false
+    },
+    {
+      "frame": 38810,
+      "timestamp": "2026-07-01T12:59:40",
+      "text": "2026/07/01 12:59:40",
+      "verified": false
+    },
+    {
+      "frame": 39899,
+      "timestamp": "2026-07-08T12:14:42",
+      "text": "2026/07/08 12:14:42",
+      "verified": true
+    },
+    {
+      "frame": 39902,
+      "timestamp": "2026-07-08T12:29:42",
+      "text": "2026/07/08 12:29:42",
+      "verified": false
+    },
+    {
+      "frame": 40997,
+      "timestamp": "2026-07-15T12:09:32",
+      "text": "2026/07/15 12:09:32",
+      "verified": true
+    },
+    {
+      "frame": 42094,
+      "timestamp": "2026-07-22T12:04:41",
+      "text": "2026/07/22 12:04:41",
+      "verified": true
+    },
+    {
+      "frame": 43192,
+      "timestamp": "2026-07-29T12:04:37",
+      "text": "2026/07/29 12:04:37",
+      "verified": true
+    },
+    {
+      "frame": 43736,
+      "timestamp": "2026-08-02T06:39:32",
+      "text": "2026/08/02 06:39:32",
+      "verified": false
+    },
+    {
+      "frame": 44272,
+      "timestamp": "2026-08-05T12:09:30",
+      "text": "2026/08/05  12:09:30",
+      "verified": true
+    },
+    {
+      "frame": 44274,
+      "timestamp": "2026-08-05T12:19:36",
+      "text": "2026/08/05 12:19:36",
+      "verified": false
+    },
+    {
+      "frame": 44279,
+      "timestamp": "2026-08-05T12:44:30",
+      "text": "2026/08/05 12:44:30",
+      "verified": false
+    },
+    {
+      "frame": 44290,
+      "timestamp": "2026-08-05T13:39:30",
+      "text": "2026/08/05 13:39:30",
+      "verified": false
+    },
+    {
+      "frame": 44828,
+      "timestamp": "2026-08-09T07:14:34",
+      "text": "2026/08/09 07:14:34",
+      "verified": false
+    },
+    {
+      "frame": 45358,
+      "timestamp": "2026-08-12T12:09:35",
+      "text": "2026/08/12 12:09:35",
+      "verified": true
+    },
+    {
+      "frame": 45360,
+      "timestamp": "2026-08-12T12:19:35",
+      "text": "2026/08/12 12:19:35",
+      "verified": false
+    },
+    {
+      "frame": 45366,
+      "timestamp": "2026-08-12T12:49:35",
+      "text": "2026/08/12 12:49:35",
+      "verified": false
+    },
+    {
+      "frame": 45378,
+      "timestamp": "2026-08-12T13:49:34",
+      "text": "2026/08/12 13:49:34",
+      "verified": false
+    },
+    {
+      "frame": 45919,
+      "timestamp": "2026-08-16T06:34:32",
+      "text": "2026/08/16 06:34:32",
+      "verified": false
+    },
+    {
+      "frame": 46458,
+      "timestamp": "2026-08-19T12:14:31",
+      "text": "2026/08/19 12:14:31",
+      "verified": true
+    },
+    {
+      "frame": 46461,
+      "timestamp": "2026-08-19T12:29:37",
+      "text": "2026/08/19 12:29:37",
+      "verified": false
+    },
+    {
+      "frame": 46467,
+      "timestamp": "2026-08-19T12:59:31",
+      "text": "2026/08/19 12:59:31",
+      "verified": false
+    },
+    {
+      "frame": 47557,
+      "timestamp": "2026-08-26T12:14:26",
+      "text": "2026/08/26 12:14:26",
+      "verified": true
+    },
+    {
+      "frame": 47562,
+      "timestamp": "2026-08-26T12:44:46",
+      "text": "2026/08/26 12:44:46",
+      "verified": false
+    },
+    {
+      "frame": 48108,
+      "timestamp": "2026-08-30T06:04:31",
+      "text": "2026/08/30 06:04:31",
+      "verified": false
+    },
+    {
+      "frame": 48652,
+      "timestamp": "2026-09-02T12:09:31",
+      "text": "2026/09/02 12:09:31",
+      "verified": true
+    },
+    {
+      "frame": 48654,
+      "timestamp": "2026-09-02T12:19:31",
+      "text": "2026/09/02 12:19:31",
+      "verified": false
+    },
+    {
+      "frame": 48659,
+      "timestamp": "2026-09-02T12:44:31",
+      "text": "2026/09/02 12:44:31",
+      "verified": false
+    },
+    {
+      "frame": 49205,
+      "timestamp": "2026-09-06T05:59:34",
+      "text": "2026/09/06 05:59:34",
+      "verified": false
+    },
+    {
+      "frame": 49750,
+      "timestamp": "2026-09-09T12:09:34",
+      "text": "2026/09/09 12:09:34",
+      "verified": true
+    },
+    {
+      "frame": 49752,
+      "timestamp": "2026-09-09T12:19:34",
+      "text": "2026/09/09 12:19:34",
+      "verified": false
+    },
+    {
+      "frame": 49756,
+      "timestamp": "2026-09-09T12:39:34",
+      "text": "2026/09/09 12:39:34",
+      "verified": false
+    },
+    {
+      "frame": 50303,
+      "timestamp": "2026-09-12T18:59:37",
+      "text": "2026/09/12 18:59:37",
+      "verified": false
+    },
+    {
+      "frame": 50849,
+      "timestamp": "2026-09-16T12:09:34",
+      "text": "2026/09/16 12:09:34",
+      "verified": true
+    },
+    {
+      "frame": 50851,
+      "timestamp": "2026-09-16T12:19:35",
+      "text": "2026/09/16 12:19:35",
+      "verified": false
+    },
+    {
+      "frame": 50855,
+      "timestamp": "2026-09-16T12:39:35",
+      "text": "2026/09/16 12:39:35",
+      "verified": false
+    },
+    {
+      "frame": 51402,
+      "timestamp": "2026-09-19T18:59:34",
+      "text": "2026/09/19 18:59:34",
+      "verified": false
+    },
+    {
+      "frame": 51948,
+      "timestamp": "2026-09-23T12:09:37",
+      "text": "2026/09/23 12:09:37",
+      "verified": true
+    },
+    {
+      "frame": 51950,
+      "timestamp": "2026-09-23T12:19:37",
+      "text": "2026/09/23 12:19:37",
+      "verified": false
+    },
+    {
+      "frame": 51954,
+      "timestamp": "2026-09-23T12:39:37",
+      "text": "2026/09/23 12:39:37",
+      "verified": false
+    },
+    {
+      "frame": 52500,
+      "timestamp": "2026-09-27T05:59:33",
+      "text": "2026/09/27 05:59:33",
+      "verified": false
+    },
+    {
+      "frame": 53044,
+      "timestamp": "2026-09-30T12:09:41",
+      "text": "2026/09/30 12:09:41",
+      "verified": true
+    },
+    {
+      "frame": 53047,
+      "timestamp": "2026-09-30T12:24:41",
+      "text": "2026/09/30 12:24:41",
+      "verified": false
+    },
+    {
+      "frame": 53054,
+      "timestamp": "2026-09-30T12:59:41",
+      "text": "2026/09/30 12:59:41",
+      "verified": false
+    },
+    {
+      "frame": 53600,
+      "timestamp": "2026-10-04T06:14:33",
+      "text": "2026/10/04 06:14:33",
+      "verified": false
+    },
+    {
+      "frame": 54143,
+      "timestamp": "2026-10-07T12:14:32",
+      "text": "2026/10/07 12:14:32",
+      "verified": true
+    },
+    {
+      "frame": 54146,
+      "timestamp": "2026-10-07T12:29:33",
+      "text": "2026/10/07 12:29:33",
+      "verified": false
+    },
+    {
+      "frame": 54154,
+      "timestamp": "2026-10-07T13:09:33",
+      "text": "2026/10/07 13:09:33",
+      "verified": false
+    },
+    {
+      "frame": 54699,
+      "timestamp": "2026-10-11T06:14:32",
+      "text": "2026/10/11  06:14:32",
+      "verified": false
+    },
+    {
+      "frame": 55240,
+      "timestamp": "2026-10-14T12:14:41",
+      "text": "2026/10/14 12:14:41",
+      "verified": true
+    },
+    {
+      "frame": 55245,
+      "timestamp": "2026-10-14T12:39:41",
+      "text": "2026/10/14 12:39:41",
+      "verified": false
+    },
+    {
+      "frame": 55255,
+      "timestamp": "2026-10-14T13:29:40",
+      "text": "2026/10/14 13:29:40",
+      "verified": false
+    },
+    {
+      "frame": 55800,
+      "timestamp": "2026-10-18T06:34:33",
+      "text": "2026/10/18 06:34:33",
+      "verified": false
+    },
+    {
+      "frame": 56337,
+      "timestamp": "2026-10-21T12:09:35",
+      "text": "2026/10/21 12:09:35",
+      "verified": true
+    },
+    {
+      "frame": 56340,
+      "timestamp": "2026-10-21T12:24:35",
+      "text": "2026/10/21 12:24:35",
+      "verified": false
+    },
+    {
+      "frame": 56346,
+      "timestamp": "2026-10-21T12:54:34",
+      "text": "2026/10/21 12:54:34",
+      "verified": false
+    },
+    {
+      "frame": 56359,
+      "timestamp": "2026-10-21T13:59:33",
+      "text": "2026/10/21 13:59:33",
+      "verified": false
+    },
+    {
+      "frame": 57360,
+      "timestamp": "2026-10-27T18:59:34",
+      "text": "2026/10/27 18:59:34",
+      "verified": true
+    }
+  ],
+  "unreadable": [
+    43735
+  ]
+}

@@ -1,0 +1,52 @@
+{
+  "week": 54,
+  "date": "2026-10-14",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-10-14T12:09:32",
+      "frame_url": "/media/frames/cam1_20261014_120932.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 100.0,
+        "surface_scraped_percent": 100.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "evidence": "The frame shows an active construction site with a large multi-story timber-framed building under installation, surrounded by cleared and graded dirt ground with boom lifts and equipment. No boxed trees are observed in the work area."
+      }
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-10-14T12:14:41",
+      "frame_url": "/media/frames/cam2_20261014_121441.jpg",
+      "measurement": {
+        "site_in_view": true,
+        "clearance_percent": 65.0,
+        "surface_scraped_percent": 40.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": true,
+        "evidence": "Active construction of multi-story timber and steel structures is visible, with bare compacted earth in staging areas, but extensive dense tree canopies obscure more than a quarter of the underlying ground."
+      }
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "OCCLUDED",
+        "detail": "Active construction of multi-story timber and steel structures is visible, with bare compacted earth in staging areas, but extensive dense tree canopies obscure more than a quarter of the underlying ground."
+      }
+    ],
+    "clearance_percent": 100.0,
+    "clearance_min_pct": 100.0,
+    "clearance_max_pct": 100.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 was excluded because its own evidence confirmed an obstructed view caused by dense tree canopies obscuring the ground. This left Camera 1 as the only valid, unobstructed observation of the site with a clearance reading of 100.0%. With only one camera counted, the evaluation properly concluded with the SINGLE_SOURCE verdict."
+  }
+}
