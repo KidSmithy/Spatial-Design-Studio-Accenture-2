@@ -1,0 +1,19 @@
+{
+  "headline": "Site clearance progress remained steady at 7.0% throughout November 2025, with work focused on excavation, grading, and foundation drilling inside the established footprint.",
+  "summary": "Clearance progress rose from 5.0% before the period to 7.0% on 2025-11-05 and held unchanged at 7.0% through 2025-11-26, ending with 51.5% of the surface scraped. Both Camera 1 and Camera 2 agreed unanimously at 7.0% across all four routine weekly milestones with a 0.0-point spread and zero disputes. Site imagery confirmed that no new perimeter vegetation was cleared after Week 5, while the previously recorded boxed tree was removed off-site and contractor activity shifted to deepening tiered foundation pits and drilling with crane and auger rigs.",
+  "key_findings": [
+    "Cumulative progress rose by +2.0 points from 5.0% before the period to 7.0% on 2025-11-05, remaining at 7.0% for all four weekly milestones (2025-11-05, 2025-11-12, 2025-11-19, and 2025-11-26).",
+    "Both Camera 1 and Camera 2 recorded identical progress of 7.0% each week, resulting in an average spread of 0.0 points and zero disputes across the period.",
+    "The surface scraped reached 51.5% by the end of November, with the highest count of boxed trees seen so far recorded at 1.",
+    "Visual change reports confirmed the boxed tree visible near the grove was removed by 2025-11-05, after which work shifted entirely to internal pit excavation, subgrade grading, and foundation drilling."
+  ],
+  "recommendations": [
+    "Confirm that designated tree preservation boundaries around the central grove and perimeter remain clearly marked as heavy foundation drilling and crane operations continue inside the pit.",
+    "Review upcoming civil schedules to confirm when the next phase of vegetation clearing outside the existing 7.0% footprint is planned to resume."
+  ],
+  "caveats": [
+    "Each camera is sampled only once per week from the single snapshot closest to 12:00, rather than through continuous visual monitoring.",
+    "Progress percentages are visual estimates made by a vision model against each camera's baseline image and only reflect the areas within each camera's field of view.",
+    "Camera 2 was established at its baseline on 2025-11-05, so historical month-over-month comparison frames were unavailable for Camera 2 during Weeks 6, 7, and 8."
+  ]
+}

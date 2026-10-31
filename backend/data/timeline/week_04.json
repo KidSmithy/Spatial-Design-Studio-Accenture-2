@@ -7,32 +7,49 @@
       "camera_label": "Camera 1",
       "timestamp": "2025-10-29T12:14:29",
       "frame_url": "/media/frames/cam1_20251029_121429.jpg",
+      "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
+      "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 80.0,
-        "surface_scraped_percent": 75.0,
+        "share_of_remaining_cleared_percent": 5.0,
+        "surface_scraped_percent": 68.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "evidence": "Multiple excavators and bulldozers operate across a large excavated basin on the left and extensive cleared, scraped dirt in the center and right, leaving only residual paved parking and a central grove of trees."
-      }
+        "change_since_previous_week": "The excavation pit on the left has been widened and leveled with excavators actively digging, and the large boxed oak tree previously located in the center-right has been removed. Multiple excavators, bulldozers, and new spoil piles are now active across the central pad.",
+        "change_since_previous_month": "No frame from a month or more earlier is available for this camera.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "Visible enlargement of the retaining pit on the west side, removal of the boxed tree canopy leaving an empty staging ring, and expanded earthworks and spoil piles throughout the central construction zone.",
+        "clearance_percent": 5.0
+      },
+      "original_measurement": null
     },
     {
       "camera_id": "cam2",
       "camera_label": "Camera 2",
       "timestamp": "2025-10-29T12:09:44",
       "frame_url": "/media/frames/cam2_20251029_120944.jpg",
+      "baseline_frame_url": null,
+      "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 90.0,
-        "surface_scraped_percent": 85.0,
+        "share_of_remaining_cleared_percent": 0.0,
+        "surface_scraped_percent": 18.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": true,
-        "evidence": "The active construction site is visible in the upper background with earthwork machinery and exposed stripped soil. Extensive foreground tree canopies and roadway obscure more than a quarter of the view towards the site."
-      }
+        "change_since_previous_week": "Baseline frame.",
+        "change_since_previous_month": "Baseline frame.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "Construction activity with cleared earth and machinery is visible in the upper background, while foreground tree canopies and roadways obscure substantial portions of the site.",
+        "clearance_percent": 5.0
+      },
+      "original_measurement": null
     }
   ],
   "arbitration": {
     "verdict": "SINGLE_SOURCE",
+    "revised_after_discussion": false,
     "included_cameras": [
       "cam1"
     ],
@@ -40,13 +57,13 @@
       {
         "camera_id": "cam2",
         "code": "OCCLUDED",
-        "detail": "The active construction site is visible in the upper background with earthwork machinery and exposed stripped soil. Extensive foreground tree canopies and roadway obscure more than a quarter of the view towards the site."
+        "detail": "Construction activity with cleared earth and machinery is visible in the upper background, while foreground tree canopies and roadways obscure substantial portions of the site."
       }
     ],
-    "clearance_percent": 80.0,
-    "clearance_min_pct": 80.0,
-    "clearance_max_pct": 80.0,
+    "clearance_percent": 5.0,
+    "clearance_min_pct": 5.0,
+    "clearance_max_pct": 5.0,
     "spread_pct": 0.0,
-    "reasoning": "Camera 2 was excluded from the calculation because its evidence showed an obstructed view, leaving Camera 1 as the only eligible input. With only one camera counted, the site clearance relies entirely on Camera 1's reading of 80.0% with a spread of 0.0%. Under the project rules, relying on exactly one valid camera directly yields the verdict of SINGLE_SOURCE."
+    "reasoning": "Camera 2 was excluded from the calculation because its view was obstructed by foreground tree canopies and roadways obscuring substantial portions of the site. Camera 1 was therefore the only valid camera counted, reporting 5.0% progress since its baseline. With only one camera meeting the evaluation criteria, the project rules determined a SINGLE_SOURCE verdict with 5.0% mean progress."
   }
 }

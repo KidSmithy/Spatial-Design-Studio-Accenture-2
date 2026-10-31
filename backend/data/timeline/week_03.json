@@ -7,18 +7,27 @@
       "camera_label": "Camera 1",
       "timestamp": "2025-10-22T11:49:29",
       "frame_url": "/media/frames/cam1_20251022_114929.jpg",
+      "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
+      "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 70.0,
-        "surface_scraped_percent": 60.0,
+        "share_of_remaining_cleared_percent": 3.0,
+        "surface_scraped_percent": 45.0,
         "boxed_trees_visible": 1,
         "canopy_occlusion_observed": false,
-        "evidence": "Excavators are actively working on a large stripped dirt pad and access routes, with a major excavated pit on the left and a preserved tree enclosed by a circular protective barrier to the right."
-      }
+        "change_since_previous_week": "A large rectangular excavation pit has been substantially deepened and extended across the left half of the site. Trees formerly visible in the upper right have been removed, exposing additional graded ground and soil piles.",
+        "change_since_previous_month": "No frame from a month or more earlier is available for this camera.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "Deep mass excavation is underway across the left sector, and tree clearing in the upper right has opened up new ground. One mature oak remains secured in its root containment ring in the center-right.",
+        "clearance_percent": 3.0
+      },
+      "original_measurement": null
     }
   ],
   "arbitration": {
     "verdict": "SINGLE_SOURCE",
+    "revised_after_discussion": false,
     "included_cameras": [
       "cam1"
     ],
@@ -29,10 +38,10 @@
         "detail": "Camera 2: 2025-10-22T12:00:00 is outside its footage (2025-10-24T08:04:01 to 2026-10-27T18:59:34)"
       }
     ],
-    "clearance_percent": 70.0,
-    "clearance_min_pct": 70.0,
-    "clearance_max_pct": 70.0,
+    "clearance_percent": 3.0,
+    "clearance_min_pct": 3.0,
+    "clearance_max_pct": 3.0,
     "spread_pct": 0.0,
-    "reasoning": "Camera 2 was excluded because the target timestamp fell outside its available footage, leaving Camera 1 as the sole camera providing valid measurements. Because only one camera was available to assess clearance, a multi-camera spread comparison could not be performed. Consequently, the resulting evaluation follows the SINGLE_SOURCE verdict under the project rules."
+    "reasoning": "Camera 2 was excluded due to having no footage for the target date, leaving Camera 1 as the only valid camera covering the site. With only one unobstructed camera reporting a progress reading of 3.0%, the verdict is determined as SINGLE_SOURCE."
   }
 }

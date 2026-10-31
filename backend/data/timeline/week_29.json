@@ -7,46 +7,58 @@
       "camera_label": "Camera 1",
       "timestamp": "2026-04-22T12:14:32",
       "frame_url": "/media/frames/cam1_20260422_121432.jpg",
+      "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
+      "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 100.0,
-        "surface_scraped_percent": 92.0,
+        "share_of_remaining_cleared_percent": 7.0,
+        "surface_scraped_percent": 55.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "evidence": "The site is actively under construction with multi-story concrete structures, extensive formwork, and an orange mobile crane. The surrounding site ground consists predominantly of graded and excavated bare earth with no boxed trees observed."
-      }
+        "change_since_previous_week": "Shoring, elevated falsework, and wood decking have been erected across the upper level above the cured concrete slab. Construction of columns and second-level structural framing has expanded across the building footprint.",
+        "change_since_previous_month": "The ground-level foundation slab has been completed and structural vertical columns have been poured, with elevated formwork and decking now spanning across the main structure.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "Work is focused on vertical and upper-level elevated formwork on the existing building footprint; no additional ground clearing or tree removal has occurred compared to the previous week.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     },
     {
       "camera_id": "cam2",
       "camera_label": "Camera 2",
       "timestamp": "2026-04-22T11:49:37",
       "frame_url": "/media/frames/cam2_20260422_114937.jpg",
+      "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
+      "baseline_anchor_percent": 7.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 100.0,
-        "surface_scraped_percent": 45.0,
+        "share_of_remaining_cleared_percent": 0.0,
+        "surface_scraped_percent": 22.0,
         "boxed_trees_visible": 0,
-        "canopy_occlusion_observed": true,
-        "evidence": "A multi-story concrete building framework is under active construction with an operational yellow mobile crane, ground staging areas, and exposed graded soil. Substantial tree foliage in the foreground occludes a significant portion of the ground level."
-      }
+        "canopy_occlusion_observed": false,
+        "change_since_previous_week": "Workers and elevated falsework have advanced on the upper deck of the multi-story structure, with ongoing concrete framing and staging across the central pad. No new ground clearing has taken place outside the established construction perimeter.",
+        "change_since_previous_month": "The concrete structure has progressed substantially from lower-level columns and foundation work to a full second-level shoring and decking deck with elevated framework, while ground boundaries remain unchanged.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "All active work remains focused on vertical structural framing within the footprint cleared prior to the baseline frame. Perimeter tree lines and surrounding ground remain untouched, maintaining zero newly cleared remaining baseline area.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     }
   ],
   "arbitration": {
-    "verdict": "SINGLE_SOURCE",
+    "verdict": "CONCURRENT_AGREEMENT",
+    "revised_after_discussion": false,
     "included_cameras": [
-      "cam1"
+      "cam1",
+      "cam2"
     ],
-    "excluded_cameras": [
-      {
-        "camera_id": "cam2",
-        "code": "OCCLUDED",
-        "detail": "A multi-story concrete building framework is under active construction with an operational yellow mobile crane, ground staging areas, and exposed graded soil. Substantial tree foliage in the foreground occludes a significant portion of the ground level."
-      }
-    ],
-    "clearance_percent": 100.0,
-    "clearance_min_pct": 100.0,
-    "clearance_max_pct": 100.0,
+    "excluded_cameras": [],
+    "clearance_percent": 7.0,
+    "clearance_min_pct": 7.0,
+    "clearance_max_pct": 7.0,
     "spread_pct": 0.0,
-    "reasoning": "Camera 2 was excluded from consideration because evidence confirmed its view of the ground was obstructed by tree foliage. Camera 1 provided unobstructed coverage, leaving it as the only valid camera counted with an observed clearance of 100.0%. Because only one camera qualified to supply readings, the resulting verdict is SINGLE_SOURCE."
+    "reasoning": "Both Camera 1 and Camera 2 had unobstructed views of the site and were counted with equal weight. With both cameras reporting an identical progress reading of 7.0%, the resulting spread of 0.0% is well below the 15.0% dispute threshold. Consequently, the project rules determined a verdict of CONCURRENT_AGREEMENT based on this mean progress of 7.0%."
   }
 }

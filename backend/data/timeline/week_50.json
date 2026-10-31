@@ -7,46 +7,58 @@
       "camera_label": "Camera 1",
       "timestamp": "2026-09-16T12:14:33",
       "frame_url": "/media/frames/cam1_20260916_121433.jpg",
+      "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
+      "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 100.0,
-        "surface_scraped_percent": 100.0,
+        "share_of_remaining_cleared_percent": 7.0,
+        "surface_scraped_percent": 12.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "evidence": "The entire visible construction site is fully cleared with graded ground and structural construction underway on the multi-story building. No boxed trees are observed, and there is no significant canopy occlusion blocking the active site."
-      }
+        "change_since_previous_week": "Work has focused on vertical envelope construction, with additional yellow sheathing installed on the exterior facade and mobile lifts positioned along the ground, but no new ground clearing has taken place.",
+        "change_since_previous_month": "Since last month, extensive yellow wall sheathing has been installed on the main building facade and structural timber framing has expanded on the upper levels, while ground clearing limits remain unchanged.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "The ground boundaries, surrounding tree lines, and dirt apron around the building perimeter remain identical to last week, with active construction solely confined to facade sheathing and superstructure framing.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     },
     {
       "camera_id": "cam2",
       "camera_label": "Camera 2",
       "timestamp": "2026-09-16T12:09:34",
       "frame_url": "/media/frames/cam2_20260916_120934.jpg",
+      "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
+      "baseline_anchor_percent": 7.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 45.0,
-        "surface_scraped_percent": 20.0,
+        "share_of_remaining_cleared_percent": 0.0,
+        "surface_scraped_percent": 8.0,
         "boxed_trees_visible": 0,
-        "canopy_occlusion_observed": true,
-        "evidence": "Substantial timber and steel building structures with partial roofing are underway, while dense foreground tree canopies obscure more than a quarter of the ground surface."
-      }
+        "canopy_occlusion_observed": false,
+        "change_since_previous_week": "Minor changes in mobile equipment positions, staging materials, and ongoing roof detailing on the main building, with no new ground clearing.",
+        "change_since_previous_month": "Substantial structural framing has advanced on the background timber-and-steel building, and roof covering on the foreground building has progressed.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "All building construction remains inside the original cleared footprint from baseline, while the surrounding mature tree canopies and outer perimeter remain untouched.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     }
   ],
   "arbitration": {
-    "verdict": "SINGLE_SOURCE",
+    "verdict": "CONCURRENT_AGREEMENT",
+    "revised_after_discussion": false,
     "included_cameras": [
-      "cam1"
+      "cam1",
+      "cam2"
     ],
-    "excluded_cameras": [
-      {
-        "camera_id": "cam2",
-        "code": "OCCLUDED",
-        "detail": "Substantial timber and steel building structures with partial roofing are underway, while dense foreground tree canopies obscure more than a quarter of the ground surface."
-      }
-    ],
-    "clearance_percent": 100.0,
-    "clearance_min_pct": 100.0,
-    "clearance_max_pct": 100.0,
+    "excluded_cameras": [],
+    "clearance_percent": 7.0,
+    "clearance_min_pct": 7.0,
+    "clearance_max_pct": 7.0,
     "spread_pct": 0.0,
-    "reasoning": "Camera 2 was excluded because its evidence confirmed an obstructed view caused by dense tree canopies obscuring the ground surface. Consequently, only Camera 1 met the criteria to be counted with an unobstructed view of the site. With only one valid camera remaining to determine the mean clearance of 100.0%, the verdict is SINGLE_SOURCE according to the project rules."
+    "reasoning": "Both Camera 1 and Camera 2 had unobstructed views of the site, meaning neither was excluded and each carried equal weight. Because both cameras reported an identical progress of 7.0%, the resulting spread of 0.0% remained well below the 15.0% dispute threshold. Consequently, the project rules determined the verdict of CONCURRENT_AGREEMENT."
   }
 }

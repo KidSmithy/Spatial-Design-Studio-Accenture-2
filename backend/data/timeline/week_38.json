@@ -7,46 +7,58 @@
       "camera_label": "Camera 1",
       "timestamp": "2026-06-24T11:49:34",
       "frame_url": "/media/frames/cam1_20260624_114934.jpg",
+      "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
+      "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 95.0,
-        "surface_scraped_percent": 75.0,
+        "share_of_remaining_cleared_percent": 7.0,
+        "surface_scraped_percent": 30.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "evidence": "A multi-story concrete and timber framed structure dominates the site with surrounding earth cleared and scraped for construction staging, machinery access, and crane pads. No boxed or protected containment trees are visible."
-      }
+        "change_since_previous_week": "Blue safety mesh and shoring have been removed from the upper level of the concrete structure as framing and columns were erected on the top tier, while roof decking has advanced on the adjoining timber-framed structure to the left. Ground clearing remains unchanged around the building footprint.",
+        "change_since_previous_month": "Over the past month, concrete floor slabs and upper-level vertical columns have been poured across the main structure, and the roof framing and decking have been erected on the wing to the left.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "Concrete superstructure formwork and netting on the upper level have been stripped, exposing cured slabs and columns, with no new clearing or disturbance observed in the remaining background tree groves.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     },
     {
       "camera_id": "cam2",
       "camera_label": "Camera 2",
       "timestamp": "2026-06-24T11:49:37",
       "frame_url": "/media/frames/cam2_20260624_114937.jpg",
+      "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
+      "baseline_anchor_percent": 7.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 95.0,
-        "surface_scraped_percent": 90.0,
+        "share_of_remaining_cleared_percent": 0.0,
+        "surface_scraped_percent": 20.0,
         "boxed_trees_visible": 0,
-        "canopy_occlusion_observed": true,
-        "evidence": "A mass timber building frame is actively under construction with crane and equipment on cleared, graded ground, but dense tree canopies across the foreground and perimeter obscure a substantial portion of the ground surface."
-      }
+        "canopy_occlusion_observed": false,
+        "change_since_previous_week": "Dark roof decking panels have been installed across the upper timber framing of the central and eastern sections of the building.",
+        "change_since_previous_month": "Mass timber framing and support columns were erected on top of the concrete slab, and roof decking is now partially covering the structure.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "Construction is contained within the footprint cleared prior to the baseline, leaving surrounding preserved tree canopies intact with no additional clearing. Dark roof decking is visibly laid over the timber roof structure.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     }
   ],
   "arbitration": {
-    "verdict": "SINGLE_SOURCE",
+    "verdict": "CONCURRENT_AGREEMENT",
+    "revised_after_discussion": false,
     "included_cameras": [
-      "cam1"
+      "cam1",
+      "cam2"
     ],
-    "excluded_cameras": [
-      {
-        "camera_id": "cam2",
-        "code": "OCCLUDED",
-        "detail": "A mass timber building frame is actively under construction with crane and equipment on cleared, graded ground, but dense tree canopies across the foreground and perimeter obscure a substantial portion of the ground surface."
-      }
-    ],
-    "clearance_percent": 95.0,
-    "clearance_min_pct": 95.0,
-    "clearance_max_pct": 95.0,
+    "excluded_cameras": [],
+    "clearance_percent": 7.0,
+    "clearance_min_pct": 7.0,
+    "clearance_max_pct": 7.0,
     "spread_pct": 0.0,
-    "reasoning": "Camera 2 was excluded from the count because its own evidence confirmed an obstructed view of the ground caused by dense tree canopies. This leaves Camera 1 as the only valid observation of the site with an unobstructed clearance reading of 95.0%. Relying on only one eligible camera reading leads directly to the SINGLE_SOURCE verdict under the project rules."
+    "reasoning": "Both Camera 1 and Camera 2 provided unobstructed views of the site, allowing both readings of 7.0% progress since baseline to be included with equal weight. With a range of 7.0% to 7.0%, the resulting spread of 0.0% is well below the 15.0% dispute threshold, yielding a mean progress of 7.0%. Therefore, the readings reflect full consensus and confirm the verdict of CONCURRENT_AGREEMENT."
   }
 }

@@ -7,32 +7,49 @@
       "camera_label": "Camera 1",
       "timestamp": "2026-03-18T11:49:28",
       "frame_url": "/media/frames/cam1_20260318_114928.jpg",
+      "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
+      "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 95.0,
-        "surface_scraped_percent": 90.0,
+        "share_of_remaining_cleared_percent": 7.0,
+        "surface_scraped_percent": 70.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "evidence": "Extensive ground stripping, grading, and slab/column construction are visible across the site, with a large mobile crane operating on bare earth."
-      }
+        "change_since_previous_week": "Formwork and reinforcement grids for the floor deck have expanded across the foreground, while additional concrete columns and core forms have been erected. No new clearing of original surface or vegetation occurred.",
+        "change_since_previous_month": "Substructure and superstructure construction has progressed significantly from lower-level foundation piers to an extensive elevated deck, rebar mats, and vertical concrete walls and columns.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "Deck formwork and rebar placement have advanced in the lower foreground, while the boundaries of the cleared construction pad against preserved trees and distant parking remain unchanged.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     },
     {
       "camera_id": "cam2",
       "camera_label": "Camera 2",
       "timestamp": "2026-03-18T11:54:36",
       "frame_url": "/media/frames/cam2_20260318_115436.jpg",
+      "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
+      "baseline_anchor_percent": 7.0,
       "measurement": {
         "site_in_view": false,
-        "clearance_percent": 0.0,
+        "share_of_remaining_cleared_percent": 0.0,
         "surface_scraped_percent": 0.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "evidence": "The frame shows an existing roadway, a concrete utility enclosure with service hatches, retaining walls, and surrounding landscaping, with no construction site in view."
-      }
+        "change_since_previous_week": "The camera has tilted sharply downwards towards the ground below its mount, pointing at a perimeter wall, utility area, and roadway instead of the construction site.",
+        "change_since_previous_month": "The camera has moved away from the construction site, aiming down at the immediate foreground street and building perimeter.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "The construction site is not in view; the camera angle has shifted completely downwards to show only a roof/retaining wall, utility access alcove, landscaping, and the adjacent roadway.",
+        "clearance_percent": 0.0
+      },
+      "original_measurement": null
     }
   ],
   "arbitration": {
     "verdict": "SINGLE_SOURCE",
+    "revised_after_discussion": false,
     "included_cameras": [
       "cam1"
     ],
@@ -40,13 +57,13 @@
       {
         "camera_id": "cam2",
         "code": "SITE_NOT_IN_VIEW",
-        "detail": "The frame shows an existing roadway, a concrete utility enclosure with service hatches, retaining walls, and surrounding landscaping, with no construction site in view."
+        "detail": "The construction site is not in view; the camera angle has shifted completely downwards to show only a roof/retaining wall, utility access alcove, landscaping, and the adjacent roadway."
       }
     ],
-    "clearance_percent": 95.0,
-    "clearance_min_pct": 95.0,
-    "clearance_max_pct": 95.0,
+    "clearance_percent": 7.0,
+    "clearance_min_pct": 7.0,
+    "clearance_max_pct": 7.0,
     "spread_pct": 0.0,
-    "reasoning": "Camera 2 was excluded because its evidence confirmed that the construction site was not in view, leaving Camera 1 as the sole valid reading. Consequently, only Camera 1 met the criteria to be counted, yielding a single source of data with 95.0% clearance. Because only one camera was eligible, the verdict naturally resulted in SINGLE_SOURCE under the project rules."
+    "reasoning": "Camera 2 was excluded from the calculation because its angle shifted and the construction site was no longer in view. This left Camera 1 as the only valid observation, reporting a progress since baseline of 7.0%. Consequently, the SINGLE_SOURCE verdict follows directly under project rules since only one camera could be counted."
   }
 }

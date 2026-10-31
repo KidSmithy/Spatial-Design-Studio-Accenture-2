@@ -7,46 +7,58 @@
       "camera_label": "Camera 1",
       "timestamp": "2025-12-31T11:59:27",
       "frame_url": "/media/frames/cam1_20251231_115927.jpg",
+      "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
+      "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 85.0,
-        "surface_scraped_percent": 85.0,
+        "share_of_remaining_cleared_percent": 7.0,
+        "surface_scraped_percent": 80.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "evidence": "Active construction site shows widespread cleared and excavated ground, stepped cuts, multiple earthmoving vehicles, concrete mixing trucks, and drilling rigs, with a preserved tree grove remaining in the center."
-      }
+        "change_since_previous_week": "Concrete mixer trucks are active on site delivering concrete to the stepped foundation pit on the left, while earthmoving continues across the central and foreground haul areas.",
+        "change_since_previous_month": "The site has undergone widespread tiered excavation and trenching, and foundation preparation and concrete pouring are now actively underway in the excavated western basin.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "The central grove of protected trees remains unchanged with no new clearing of remaining vegetation, while heavy civil work and concrete placement continue within the excavated footprint.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     },
     {
       "camera_id": "cam2",
       "camera_label": "Camera 2",
       "timestamp": "2025-12-31T12:09:33",
       "frame_url": "/media/frames/cam2_20251231_120933.jpg",
+      "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
+      "baseline_anchor_percent": 7.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 90.0,
-        "surface_scraped_percent": 85.0,
+        "share_of_remaining_cleared_percent": 0.0,
+        "surface_scraped_percent": 30.0,
         "boxed_trees_visible": 0,
-        "canopy_occlusion_observed": true,
-        "evidence": "Active construction works with exposed earth, excavators, and a tall drilling rig are visible in the central site area. Dense tree canopies in the foreground and around the perimeter occlude more than a quarter of the site view."
-      }
+        "canopy_occlusion_observed": false,
+        "change_since_previous_week": "A large yellow vertical drill rig has moved into the west side of the excavated pit alongside additional mobile equipment actively conducting foundation work.",
+        "change_since_previous_month": "Foundation drilling and shoring have advanced significantly throughout the excavated pit footprint, with multiple pieces of heavy drilling and earthmoving machinery operating on site.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "The perimeter tree canopy and boundaries remain unchanged from the baseline, with all ongoing drilling and construction activity contained entirely within the previously cleared excavation pit.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     }
   ],
   "arbitration": {
-    "verdict": "SINGLE_SOURCE",
+    "verdict": "CONCURRENT_AGREEMENT",
+    "revised_after_discussion": false,
     "included_cameras": [
-      "cam1"
+      "cam1",
+      "cam2"
     ],
-    "excluded_cameras": [
-      {
-        "camera_id": "cam2",
-        "code": "OCCLUDED",
-        "detail": "Active construction works with exposed earth, excavators, and a tall drilling rig are visible in the central site area. Dense tree canopies in the foreground and around the perimeter occlude more than a quarter of the site view."
-      }
-    ],
-    "clearance_percent": 85.0,
-    "clearance_min_pct": 85.0,
-    "clearance_max_pct": 85.0,
+    "excluded_cameras": [],
+    "clearance_percent": 7.0,
+    "clearance_min_pct": 7.0,
+    "clearance_max_pct": 7.0,
     "spread_pct": 0.0,
-    "reasoning": "Camera 2 was excluded from consideration because its own evidence confirmed an obstructed view of the site. With only Camera 1 eligible to be counted, providing a single clearance reading of 85.0%, the evaluation relies on just one camera. Consequently, the project rules determine the verdict to be SINGLE_SOURCE."
+    "reasoning": "Both Camera 1 and Camera 2 provided valid, unobstructed views of the site and were counted with equal weight, reporting identical progress of 7.0% since baseline. With a spread of 0.0% remaining well within the 15.0% dispute threshold, the calculated mean progress is 7.0%, confirming the verdict of CONCURRENT_AGREEMENT."
   }
 }

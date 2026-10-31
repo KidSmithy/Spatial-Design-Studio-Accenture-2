@@ -1,0 +1,19 @@
+{
+  "headline": "Civil site clearance progress remained unchanged at 7.0% throughout August 2026 as construction focused on building envelope and structural work.",
+  "summary": "Across all four weekly milestones in August 2026, clearance progress held steady at 7.0%, recording a net change of +0.0% over the period. Both Camera 1 and Camera 2 showed complete consensus with an average spread of 0.0 points and zero disputes across every weekly milestone. Camera observations confirmed that active operations were confined to vertical structural framing, roof decking, and exterior sheathing on previously cleared ground. Surrounding tree stands and perimeter vegetation remained intact, ending the period with 40.0% surface scraped and 1 boxed tree recorded.",
+  "key_findings": [
+    "Clearance progress remained flat at 7.0% from 2026-08-05 (Week 44) through 2026-08-26 (Week 47), with +0.0% progress gained.",
+    "Camera 1 and Camera 2 recorded matching 7.0% figures across all 4 milestones, yielding a 0.0-point average spread, 0 disputes, and 0 single-source milestones.",
+    "Cumulative surface scraped stood at 40.0% at the end of the period, with a maximum of 1 boxed tree observed.",
+    "Camera change logs documented vertical progress within the cleared footprint, including mass timber framing, roof decking, metal stud framing, and yellow exterior sheathing."
+  ],
+  "recommendations": [
+    "Verify the upcoming civil schedule to confirm if any further ground clearance or earthwork is planned beyond the current 40.0% scraped footprint.",
+    "Maintain ongoing perimeter checks to confirm that intact baseline tree groves remain protected as exterior building work advances."
+  ],
+  "caveats": [
+    "Data collection is limited to one noon snapshot per week per camera rather than a continuous record.",
+    "Progress values are visual estimates by a vision model relative to each camera's baseline view.",
+    "Each camera only tracks the specific area within its own field of view."
+  ]
+}

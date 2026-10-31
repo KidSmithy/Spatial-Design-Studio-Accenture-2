@@ -99,6 +99,12 @@ class TimelineService:
                     clearance_pct=m.clearance_percent, surface_scraped_pct=m.surface_scraped_percent,
                     boxed_trees_visible=m.boxed_trees_visible, occlusion_observed=m.canopy_occlusion_observed,
                     evidence=m.evidence,
+                    baseline_frame_url=reading.baseline_frame_url,
+                    baseline_anchor_percent=reading.baseline_anchor_percent,
+                    change_since_previous_week=m.change_since_previous_week,
+                    change_since_previous_month=m.change_since_previous_month,
+                    progress_dropped=m.progress_dropped, drop_explanation=m.drop_explanation or None,
+                    original_clearance_pct=reading.original_measurement.clearance_percent if reading.original_measurement else None,
                 ))
 
             used = [readings[cid].measurement for cid in arb.included_cameras]
@@ -112,6 +118,7 @@ class TimelineService:
                 surface_scraped_pct=round(sum(m.surface_scraped_percent for m in used) / len(used), 1),
                 trees_boxed=trees_so_far,
                 verdict=arb.verdict,
+                revised_after_discussion=arb.revised_after_discussion,
                 notes=arb.reasoning,
                 cameras=cameras,
             ))

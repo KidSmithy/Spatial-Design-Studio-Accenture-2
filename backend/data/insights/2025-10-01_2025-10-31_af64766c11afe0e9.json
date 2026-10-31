@@ -1,0 +1,19 @@
+{
+  "headline": "Site progress reached 5.0% by the end of October 2025, tracked entirely through single-camera observations.",
+  "summary": "During the four weekly milestones in October 2025, measured progress advanced from 0.0% on 2025-10-08 to 5.0% on 2025-10-29, with 68.0% of the surface scraped by month end. Early activity included trenching by two excavators, tree clearing, and securing one boxed tree in a containment ring. By 2025-10-29, work progressed to retaining pit enlargement, central earthworks, and removal of the boxed tree canopy leaving an empty staging ring. All four milestones were classified as SINGLE_SOURCE because Camera 2 was unavailable for three weeks and obstructed upon coming online.",
+  "key_findings": [
+    "Progress advanced steadily from 0.0% on 2025-10-08, to 1.0% on 2025-10-15, 3.0% on 2025-10-22, and reached 5.0% on 2025-10-29.",
+    "On 2025-10-08, boxed trees rose from 0 to 1, with the tree shifted on 2025-10-15 and the canopy removed by 2025-10-29 leaving an empty staging ring.",
+    "Surface scraped reached 68.0% by 2025-10-29.",
+    "All 4 milestones relied exclusively on Camera 1, resulting in 4 SINGLE_SOURCE verdicts and 0 disputes."
+  ],
+  "recommendations": [
+    "Check Camera 2 positioning and clear foreground obstructions so it can provide valid corroborating site data.",
+    "Verify whether the empty staging ring recorded on 2025-10-29 reflects planned removal of the boxed tree."
+  ],
+  "caveats": [
+    "All 4 milestones relied on a single counted camera (Camera 1), as Camera 2 was outside its footage range for three weeks and left out on 2025-10-29 due to tree canopy and roadway obstructions.",
+    "Data collection is limited to one noon snapshot per week rather than continuous monitoring.",
+    "Progress percentages are visual estimates evaluated by a vision model against each camera's baseline view."
+  ]
+}

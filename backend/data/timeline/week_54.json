@@ -7,32 +7,49 @@
       "camera_label": "Camera 1",
       "timestamp": "2026-10-14T12:09:32",
       "frame_url": "/media/frames/cam1_20261014_120932.jpg",
+      "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
+      "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 100.0,
-        "surface_scraped_percent": 100.0,
+        "share_of_remaining_cleared_percent": 7.0,
+        "surface_scraped_percent": 30.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "evidence": "The frame shows an active construction site with a large multi-story timber-framed building under installation, surrounded by cleared and graded dirt ground with boom lifts and equipment. No boxed trees are observed in the work area."
-      }
+        "change_since_previous_week": "Work has progressed on the rooftop clerestory and parapet walls with additional yellow exterior sheathing installed, and the large yellow mobile crane is no longer on site. Ground conditions around the building foundation remain essentially unchanged with staging of boom lifts and materials.",
+        "change_since_previous_month": "Roof decking and structural framing now span the entire length of the facility, replacing the open timber framing seen a month ago, and rooftop pop-ups are sheathed. Exterior wall sheathing and mechanical framing have advanced significantly while ground boundaries remain stable.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "Ground clearing and surface stripping remain static compared to the previous week, matching the prior 7.0% estimate. The main active work is focused on upper-level structural framing and exterior sheathing rather than civil site clearing.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     },
     {
       "camera_id": "cam2",
       "camera_label": "Camera 2",
       "timestamp": "2026-10-14T12:14:41",
       "frame_url": "/media/frames/cam2_20261014_121441.jpg",
+      "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
+      "baseline_anchor_percent": 7.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 65.0,
-        "surface_scraped_percent": 40.0,
+        "share_of_remaining_cleared_percent": 0.0,
+        "surface_scraped_percent": 15.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": true,
-        "evidence": "Active construction of multi-story timber and steel structures is visible, with bare compacted earth in staging areas, but extensive dense tree canopies obscure more than a quarter of the underlying ground."
-      }
+        "change_since_previous_week": "Work focused on the front building's roof, where bright white membrane or insulation panels now cover the eastern roof plane and the central clerestory structure. Ground conditions remain unchanged with no new clearing.",
+        "change_since_previous_month": "Roof covering and framing across both the foreground and background structures have advanced significantly since mid-September, with roof underlayment and white membrane installed over what was bare corrugated decking.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "No baseline-preserved vegetation or tree zones have been cleared, maintaining the remaining cleared share at 0.0%. Large mature tree canopies in the foreground continue to occlude substantial portions of the ground surface.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     }
   ],
   "arbitration": {
     "verdict": "SINGLE_SOURCE",
+    "revised_after_discussion": false,
     "included_cameras": [
       "cam1"
     ],
@@ -40,13 +57,13 @@
       {
         "camera_id": "cam2",
         "code": "OCCLUDED",
-        "detail": "Active construction of multi-story timber and steel structures is visible, with bare compacted earth in staging areas, but extensive dense tree canopies obscure more than a quarter of the underlying ground."
+        "detail": "No baseline-preserved vegetation or tree zones have been cleared, maintaining the remaining cleared share at 0.0%. Large mature tree canopies in the foreground continue to occlude substantial portions of the ground surface."
       }
     ],
-    "clearance_percent": 100.0,
-    "clearance_min_pct": 100.0,
-    "clearance_max_pct": 100.0,
+    "clearance_percent": 7.0,
+    "clearance_min_pct": 7.0,
+    "clearance_max_pct": 7.0,
     "spread_pct": 0.0,
-    "reasoning": "Camera 2 was excluded because its own evidence confirmed an obstructed view caused by dense tree canopies obscuring the ground. This left Camera 1 as the only valid, unobstructed observation of the site with a clearance reading of 100.0%. With only one camera counted, the evaluation properly concluded with the SINGLE_SOURCE verdict."
+    "reasoning": "Camera 2 was excluded because its view of the ground was obstructed by large mature tree canopies in the foreground, leaving Camera 1 as the only valid observation. With only Camera 1 reporting a clear reading of 7.0% progress since baseline, the result relies on a single camera. Consequently, the project rules determine a SINGLE_SOURCE verdict."
   }
 }

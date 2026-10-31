@@ -7,41 +7,58 @@
       "camera_label": "Camera 1",
       "timestamp": "2025-11-05T11:54:29",
       "frame_url": "/media/frames/cam1_20251105_115429.jpg",
+      "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
+      "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 90.0,
-        "surface_scraped_percent": 85.0,
+        "share_of_remaining_cleared_percent": 7.0,
+        "surface_scraped_percent": 55.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "evidence": "A large stepped excavation basin is visible on the left alongside active excavation and hauling operations across extensive stripped earth. Fenced tree clusters remain preserved in the background and perimeter, but no boxed trees are observed."
-      }
+        "change_since_previous_week": "The large terraced excavation pit on the left has been widened and lengthened into the central area, where excavators and dump trucks are actively working. The boxed tree that was positioned near the central tree grove last week has been removed from the site.",
+        "change_since_previous_month": "Since last month, a large terraced foundation pit has been deeply excavated on the left side of the site, and the large boxed tree in the center foreground has been removed along with ongoing clearing around the central tree grove.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "Active earthmoving and deepening of the excavation pit is visible on the left and center with excavators and haul trucks; the boxed tree previously visible near the grove is no longer present.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     },
     {
       "camera_id": "cam2",
       "camera_label": "Camera 2",
       "timestamp": "2025-11-05T12:14:40",
       "frame_url": "/media/frames/cam2_20251105_121440.jpg",
+      "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
+      "baseline_anchor_percent": 7.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 85.0,
-        "surface_scraped_percent": 70.0,
+        "share_of_remaining_cleared_percent": 0.0,
+        "surface_scraped_percent": 30.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "evidence": "Excavators and trenches are actively working in the central graded and stripped earthwork area, which is bounded by preserved tree rows and perimeter fences."
-      }
+        "change_since_previous_week": "Baseline frame.",
+        "change_since_previous_month": "Baseline frame.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "Baseline view showing the central excavation area, trenches, and graded surface surrounded by mature tree lines and roadways.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     }
   ],
   "arbitration": {
     "verdict": "CONCURRENT_AGREEMENT",
+    "revised_after_discussion": false,
     "included_cameras": [
       "cam1",
       "cam2"
     ],
     "excluded_cameras": [],
-    "clearance_percent": 87.5,
-    "clearance_min_pct": 85.0,
-    "clearance_max_pct": 90.0,
-    "spread_pct": 5.0,
-    "reasoning": "Both Camera 1 and Camera 2 provided unobstructed views of the site, so both readings were included with equal weight. With a clearance range from 85.0% to 90.0%, the 5.0% spread falls below the 15.0% dispute threshold, confirming the CONCURRENT_AGREEMENT verdict with a mean clearance of 87.5%."
+    "clearance_percent": 7.0,
+    "clearance_min_pct": 7.0,
+    "clearance_max_pct": 7.0,
+    "spread_pct": 0.0,
+    "reasoning": "Both Camera 1 and Camera 2 had unobstructed views of the site, allowing both of their progress readings of 7.0% to be counted with equal weight. With a resulting mean progress of 7.0% and a spread of 0.0%, the difference falls well within the 15.0% dispute threshold. Consequently, the project rules determined a verdict of CONCURRENT_AGREEMENT."
   }
 }

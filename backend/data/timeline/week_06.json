@@ -7,41 +7,58 @@
       "camera_label": "Camera 1",
       "timestamp": "2025-11-12T11:49:31",
       "frame_url": "/media/frames/cam1_20251112_114931.jpg",
+      "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
+      "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 75.0,
-        "surface_scraped_percent": 70.0,
+        "share_of_remaining_cleared_percent": 7.0,
+        "surface_scraped_percent": 68.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "evidence": "The frame shows extensive excavation and grading of an open civil construction site with large stepped cut slopes and earthmoving equipment operating. Untouched or partially cleared paved areas and tree groves remain along the upper-center and sides of the parcel."
-      }
+        "change_since_previous_week": "Excavation and earthmoving inside the large footprint have progressed, with the stepped trench along the northern and eastern edges now cleanly cut, benched, and graded. No new vegetation or baseline-uncleared areas were cleared this week.",
+        "change_since_previous_month": "The large translocated tree visible on the right has been removed, and deep mass excavation has created a large, stepped foundation pit across the site.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "Work this week consisted of continuing excavation and grading within the already-stripped footprint, leaving the remaining tree groves untouched at 7.0% cumulative clearing.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     },
     {
       "camera_id": "cam2",
       "camera_label": "Camera 2",
       "timestamp": "2025-11-12T11:49:38",
       "frame_url": "/media/frames/cam2_20251112_114938.jpg",
+      "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
+      "baseline_anchor_percent": 7.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 100.0,
-        "surface_scraped_percent": 90.0,
+        "share_of_remaining_cleared_percent": 0.0,
+        "surface_scraped_percent": 45.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "evidence": "The central excavation pit and surrounding work area are fully cleared of original vegetation and structures, with extensive soil stripping, grading, and earthwork machinery visible."
-      }
+        "change_since_previous_week": "Excavation and grading equipment moved within the central pit, and the sandy subgrade surface has been smoothed and compacted further.",
+        "change_since_previous_month": "No frame from a month or more earlier is available for this camera.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "No additional trees or uncleared ground beyond the baseline perimeter have been cleared, leaving the cumulative clearing of remaining ground at 0.0%. Fine grading and smoothing of the existing excavated footprint are visible in the central pad.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     }
   ],
   "arbitration": {
-    "verdict": "DISPUTE",
+    "verdict": "CONCURRENT_AGREEMENT",
+    "revised_after_discussion": false,
     "included_cameras": [
       "cam1",
       "cam2"
     ],
     "excluded_cameras": [],
-    "clearance_percent": 87.5,
-    "clearance_min_pct": 75.0,
-    "clearance_max_pct": 100.0,
-    "spread_pct": 25.0,
-    "reasoning": "Both Camera 1 and Camera 2 provided unobstructed views of the site, yielding valid clearance measurements of 75.0% and 100.0% that were each counted with equal weight. The resulting clearance range produces a spread of 25.0%, which exceeds the project's dispute threshold of 15.0%. Consequently, the measurements trigger a verdict of DISPUTE."
+    "clearance_percent": 7.0,
+    "clearance_min_pct": 7.0,
+    "clearance_max_pct": 7.0,
+    "spread_pct": 0.0,
+    "reasoning": "Both Camera 1 and Camera 2 had unobstructed views of the site, meaning neither was excluded and both were counted with equal weight. Each camera reported identical progress since baseline of 7.0%, yielding a spread of 0.0% that falls well below the 15.0% dispute threshold. Because the measurements are in complete alignment, the resulting verdict is CONCURRENT_AGREEMENT."
   }
 }

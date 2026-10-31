@@ -7,18 +7,27 @@
       "camera_label": "Camera 1",
       "timestamp": "2025-10-15T11:49:29",
       "frame_url": "/media/frames/cam1_20251015_114929.jpg",
+      "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
+      "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 85.0,
-        "surface_scraped_percent": 40.0,
+        "share_of_remaining_cleared_percent": 1.0,
+        "surface_scraped_percent": 55.0,
         "boxed_trees_visible": 1,
         "canopy_occlusion_observed": false,
-        "evidence": "Excavators are actively digging a trench along the left side of the site, while earthmoving machinery operates across the cleared ground; a prominent oak tree with a circular protective containment barrier stands in the right foreground."
-      }
+        "change_since_previous_week": "Deep trenching and mass excavation have started along the left side using two excavators. The large boxed tree previously standing in the center foreground has been relocated toward the right side of the lot.",
+        "change_since_previous_month": "No frame from a month or more earlier is available for this camera.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "Two excavators are visible digging an extensive trench on the left, and the white-wrapped boxed tree has shifted position from center to the right, leaving the surrounding tree groves intact.",
+        "clearance_percent": 1.0
+      },
+      "original_measurement": null
     }
   ],
   "arbitration": {
     "verdict": "SINGLE_SOURCE",
+    "revised_after_discussion": false,
     "included_cameras": [
       "cam1"
     ],
@@ -29,10 +38,10 @@
         "detail": "Camera 2: 2025-10-15T12:00:00 is outside its footage (2025-10-24T08:04:01 to 2026-10-27T18:59:34)"
       }
     ],
-    "clearance_percent": 85.0,
-    "clearance_min_pct": 85.0,
-    "clearance_max_pct": 85.0,
+    "clearance_percent": 1.0,
+    "clearance_min_pct": 1.0,
+    "clearance_max_pct": 1.0,
     "spread_pct": 0.0,
-    "reasoning": "Camera 2 was excluded because the requested timestamp fell outside its footage range, leaving Camera 1 as the sole reporting device. With only Camera 1 providing valid observations with 85.0% clearance, no cross-camera comparison could be performed. Consequently, following project rules, the evaluation concludes with a SINGLE_SOURCE verdict."
+    "reasoning": "Camera 2 was excluded because the evaluation timestamp fell outside its recorded footage range, leaving Camera 1 as the sole valid observer for the site. With Camera 1 reporting a progress reading of 1.0% and no other eligible cameras to corroborate or dispute the measurement, only one source is active. Under the project rules, relying on this solitary reading directly leads to the SINGLE_SOURCE verdict."
   }
 }

@@ -7,41 +7,58 @@
       "camera_label": "Camera 1",
       "timestamp": "2025-12-24T12:09:29",
       "frame_url": "/media/frames/cam1_20251224_120929.jpg",
+      "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
+      "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 88.0,
-        "surface_scraped_percent": 82.0,
+        "share_of_remaining_cleared_percent": 7.0,
+        "surface_scraped_percent": 75.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "evidence": "The frame shows extensive earthmoving, foundation excavation, and drilling operations across the site, with most ground stripped and cleared except for a protected grove of trees surrounded by green fencing in the center."
-      }
+        "change_since_previous_week": "Foundation footings and trenching work are now active across the bottom of the stepped excavation pit on the left. The large drilling rig has moved from the left pit over to the upper right portion of the site.",
+        "change_since_previous_month": "The large excavation pit on the left has been deeper excavated, graded, and prepared with foundation forms and footings. Drilling equipment and mobile cranes have shifted positions across the site.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "Visible trenching and formwork are being laid in the main excavation pit on the left, while the fenced central tree cluster remains unchanged with no new ground clearing.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     },
     {
       "camera_id": "cam2",
       "camera_label": "Camera 2",
       "timestamp": "2025-12-24T12:09:33",
       "frame_url": "/media/frames/cam2_20251224_120933.jpg",
+      "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
+      "baseline_anchor_percent": 7.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 100.0,
-        "surface_scraped_percent": 100.0,
+        "share_of_remaining_cleared_percent": 0.0,
+        "surface_scraped_percent": 35.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "evidence": "The central construction footprint is fully cleared and excavated to bare soil and rock, with visible rebar, trenching, heavy excavators, and drilling equipment operating in the pit."
-      }
+        "change_since_previous_week": "The large crane/drill rig previously active in the central excavation pit has been dismantled or moved to the far left, while foundation work and rebar cage installation have advanced in the pit floor.",
+        "change_since_previous_month": "Extensive excavation and foundation drilling have progressed across the central pit, with structural piers and trenches established where open scraped ground previously lay.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "Tree lines and surrounding unworked zones match the baseline footprint with no additional vegetation removed. All ongoing civil and foundation activity remains contained within the previously cleared site boundary.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     }
   ],
   "arbitration": {
     "verdict": "CONCURRENT_AGREEMENT",
+    "revised_after_discussion": false,
     "included_cameras": [
       "cam1",
       "cam2"
     ],
     "excluded_cameras": [],
-    "clearance_percent": 94.0,
-    "clearance_min_pct": 88.0,
-    "clearance_max_pct": 100.0,
-    "spread_pct": 12.0,
-    "reasoning": "Both Camera 1 and Camera 2 captured unobstructed views of the site, so both readings of 88.0% and 100.0% clearance were included with equal weight. The difference between the two measurements produced a spread of 12.0%, which is below the 15.0% dispute threshold and results in a mean clearance of 94.0%. Because the cameras are in close alignment within the allowable threshold, the verdict follows as CONCURRENT_AGREEMENT."
+    "clearance_percent": 7.0,
+    "clearance_min_pct": 7.0,
+    "clearance_max_pct": 7.0,
+    "spread_pct": 0.0,
+    "reasoning": "Both Camera 1 and Camera 2 had unobstructed views showing the site and were given equal weight, with each reporting 7.0% progress since baseline. With a spread of 0.0% falling well below the 15.0% dispute threshold, both readings align at a mean progress of 7.0%. Consequently, the measurements satisfy the criteria for the CONCURRENT_AGREEMENT verdict."
   }
 }

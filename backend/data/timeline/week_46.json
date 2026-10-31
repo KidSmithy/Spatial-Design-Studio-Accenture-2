@@ -7,46 +7,58 @@
       "camera_label": "Camera 1",
       "timestamp": "2026-08-19T12:09:30",
       "frame_url": "/media/frames/cam1_20260819_120930.jpg",
+      "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
+      "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 100.0,
-        "surface_scraped_percent": 90.0,
+        "share_of_remaining_cleared_percent": 7.0,
+        "surface_scraped_percent": 25.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "evidence": "A multi-story building structure under construction dominates the frame, surrounded by cleared and scraped ground, concrete pads, and construction equipment."
-      }
+        "change_since_previous_week": "Exterior metal wall framing has expanded along the first and second floors of the building facade. No noticeable change to the cleared ground footprint around the structure.",
+        "change_since_previous_month": "The upper roof deck and canopy have been installed across the main framing, and vertical wall studs now enclose large sections of the ground and middle levels.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "Visible ground margins around the building footprint remain unchanged from last week, maintaining the clearing share at 7.0%. Ongoing progress is concentrated in vertical structural framing and wall stud installation.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     },
     {
       "camera_id": "cam2",
       "camera_label": "Camera 2",
       "timestamp": "2026-08-19T12:14:31",
       "frame_url": "/media/frames/cam2_20260819_121431.jpg",
+      "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
+      "baseline_anchor_percent": 7.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 90.0,
-        "surface_scraped_percent": 35.0,
+        "share_of_remaining_cleared_percent": 0.0,
+        "surface_scraped_percent": 25.0,
         "boxed_trees_visible": 0,
-        "canopy_occlusion_observed": true,
-        "evidence": "The frame displays active construction with multi-story framing and roofing on the central pavilion, alongside scraped earthen staging areas; however, dense tree canopies heavily occlude much of the ground level."
-      }
+        "canopy_occlusion_observed": false,
+        "change_since_previous_week": "Equipment and material staging shifted slightly around the courtyard, with ongoing framing and cladding work on the main structure. No visible change to ground clearing boundaries.",
+        "change_since_previous_month": "Roof sheathing and clerestory additions have advanced on the central building, with ongoing steel and timber superstructure erection. Ground clearing footprint remains unchanged.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "Construction remains confined to the footprint cleared before the baseline image, with surrounding tree groves and site borders preserved unchanged.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     }
   ],
   "arbitration": {
-    "verdict": "SINGLE_SOURCE",
+    "verdict": "CONCURRENT_AGREEMENT",
+    "revised_after_discussion": false,
     "included_cameras": [
-      "cam1"
+      "cam1",
+      "cam2"
     ],
-    "excluded_cameras": [
-      {
-        "camera_id": "cam2",
-        "code": "OCCLUDED",
-        "detail": "The frame displays active construction with multi-story framing and roofing on the central pavilion, alongside scraped earthen staging areas; however, dense tree canopies heavily occlude much of the ground level."
-      }
-    ],
-    "clearance_percent": 100.0,
-    "clearance_min_pct": 100.0,
-    "clearance_max_pct": 100.0,
+    "excluded_cameras": [],
+    "clearance_percent": 7.0,
+    "clearance_min_pct": 7.0,
+    "clearance_max_pct": 7.0,
     "spread_pct": 0.0,
-    "reasoning": "Camera 2 was excluded from the calculation because its view was obstructed by dense tree canopies heavily occluding the ground level. This left Camera 1 as the sole valid reading with a clearance measurement of 100.0%. Because only one camera was eligible to be counted, the resulting verdict is SINGLE_SOURCE."
+    "reasoning": "Both Camera 1 and Camera 2 captured unobstructed views of the site and reported matching progress readings of 7.0% since their baseline frames. With neither camera excluded and both carrying equal weight, the spread between them is 0.0%, which falls well below the 15.0% dispute threshold. Consequently, the project rules confirm the verdict of CONCURRENT_AGREEMENT at a mean progress of 7.0%."
   }
 }

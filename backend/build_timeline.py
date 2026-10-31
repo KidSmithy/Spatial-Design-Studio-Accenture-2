@@ -17,8 +17,10 @@ frame is never skipped and no value is ever filled in.
 import argparse
 import asyncio
 import logging
+import os
 import random
 import re
+import shutil
 import time
 from typing import Awaitable, Callable, Optional, TypeVar
 
@@ -27,15 +29,16 @@ from google.genai import errors as genai_errors
 from backend.agents.adk_arbiter import AdkRunError, site_agents
 from backend.config import settings
 from backend.models.schemas import (
-    EXCLUDED_NO_FOOTAGE, CameraReading, ExcludedCamera, FrameTimestamp, ManifestCamera,
+    EXCLUDED_NO_FOOTAGE, ExcludedCamera, FrameTimestamp, ManifestCamera,
     TimelineManifest, WeekRecord,
 )
 from backend.services.agent_service import agent_service
 from backend.services.footage_service import FootageService
-from backend.services.timeline_service import timeline_service
+from backend.services.progress_service import CameraFrame, measure_cameras
+from backend.services.timeline_service import TimelineService, timeline_service
 from backend.services.video_clock import NoFootageError
 from backend.services.video_service import video_service
-from backend.services.week_store import TimelineCacheError
+from backend.services.week_store import TimelineCacheError, WeekStore
 
 log = logging.getLogger("build_timeline")
 
@@ -105,7 +108,12 @@ async def call_with_retry(label: str, throttle: Throttle, make_call: Callable[[]
     raise AssertionError("unreachable")
 
 
-async def build(max_weeks: Optional[int]) -> None:
+async def build(
+    max_weeks: Optional[int],
+    on_week_done: Optional[Callable[[int, int, WeekRecord], None]] = None,
+    service: TimelineService = timeline_service,
+    on_start: Optional[Callable[[int], None]] = None,
+) -> None:
     throttle = Throttle(settings.BUILD_MIN_CALL_INTERVAL_SECONDS)
 
     async def reader(jpeg: bytes, known_format: Optional[str]) -> FrameTimestamp:
@@ -131,18 +139,21 @@ async def build(max_weeks: Optional[int]) -> None:
             for cam in settings.CAMERAS
         ],
     )
-    stored_manifest, stored_weeks = timeline_service.load_checked()
+    stored_manifest, stored_weeks = service.load_checked()
     if stored_manifest is None:
-        timeline_service.save_manifest(manifest)
+        service.save_manifest(manifest)
     elif stored_manifest != manifest:
         raise TimelineCacheError(
             f"The stored timeline was built from different footage or settings.\n"
             f"stored: {stored_manifest.model_dump_json()}\ncurrent: {manifest.model_dump_json()}\n"
-            f"Delete {timeline_service.store.directory} to rebuild."
+            f"Delete {service.store.directory} to rebuild."
         )
 
     target = dates if max_weeks is None else dates[:max_weeks]
+    stored_weeks = list(stored_weeks)
     done = {w.week for w in stored_weeks}
+    if on_start is not None:
+        on_start(len(target))
     log.info(
         "Footage %s to %s: %d milestones every %d days; building %d; %d already stored",
         start, end, len(dates), settings.MILESTONE_INTERVAL_DAYS, len(target), len(done & set(range(1, len(target) + 1))),
@@ -159,52 +170,99 @@ async def build(max_weeks: Optional[int]) -> None:
         if not located:
             raise NoFootageError(f"week {week} ({iso}): no camera has footage near the reference time: {missing}")
 
-        readings = []
+        frames = {}
         for cam in settings.CAMERAS:
             if cam.id not in located:
                 continue
             found = located[cam.id]
             frame_path = await asyncio.to_thread(video_service.save_keyframe, cam, found.frame, found.timestamp)
-            measurement = await call_with_retry(
-                f"week {week} {iso} {cam.id} measure", throttle,
-                lambda p=frame_path, c=cam, f=found: site_agents.measure_frame(p, c.label, f.timestamp.isoformat()),
+            frames[cam.id] = CameraFrame(
+                camera=cam, path=frame_path, timestamp=found.timestamp.isoformat(),
+                url=f"/media/frames/{frame_path.name}",
             )
-            readings.append(CameraReading(
-                camera_id=cam.id, camera_label=cam.label, timestamp=found.timestamp.isoformat(),
-                frame_url=f"/media/frames/{frame_path.name}", measurement=measurement,
-            ))
+
+        async def run(label: str, make_call, week=week):
+            return await call_with_retry(f"week {week} {label}", throttle, make_call)
+
+        readings, revised = await measure_cameras(iso, day, frames, stored_weeks, run)
 
         absent = [ExcludedCamera(camera_id=cid, code=EXCLUDED_NO_FOOTAGE, detail=why) for cid, why in missing.items()]
         arbitration = await call_with_retry(
-            f"week {week} {iso} arbiter", throttle, lambda: agent_service.adjudicate(iso, readings, absent)
+            f"week {week} {iso} arbiter", throttle, lambda: agent_service.adjudicate(iso, readings, absent, revised)
         )
 
-        timeline_service.save_week(WeekRecord(week=week, date=iso, readings=readings, arbitration=arbitration))
+        record = WeekRecord(week=week, date=iso, readings=readings, arbitration=arbitration)
+        service.save_week(record)
+        stored_weeks.append(record)
         log.info(
-            "week %d (%s): saved in %.1fs | %s | mean %.1f%% (range %.1f-%.1f) | %s",
+            "week %d (%s): saved in %.1fs | %s | mean %.1f%% (range %.1f-%.1f) | %s%s",
             week, iso, time.monotonic() - started,
-            ", ".join(f"{r.camera_id}@{r.timestamp[5:16]}={r.measurement.clearance_percent:.0f}%"
-                      f"{'(obstructed)' if r.measurement.canopy_occlusion_observed else ''}"
-                      f"{'(site not in view)' if not r.measurement.site_in_view else ''}" for r in readings)
+            ", ".join(
+                f"{r.camera_id}@{r.timestamp[5:16]}={r.measurement.clearance_percent:.1f}%"
+                f"(anchor {r.baseline_anchor_percent:.0f}, share {r.measurement.share_of_remaining_cleared_percent:.0f}%)"
+                f"{f' [revised from {r.original_measurement.clearance_percent:.1f}%]' if r.original_measurement else ''}"
+                f"{' [DROP: ' + r.measurement.drop_explanation + ']' if r.measurement.progress_dropped else ''}"
+                f"{'(obstructed)' if r.measurement.canopy_occlusion_observed else ''}"
+                f"{'(site not in view)' if not r.measurement.site_in_view else ''}" for r in readings)
             + "".join(f", {cid}=no footage" for cid in missing),
             arbitration.clearance_percent, arbitration.clearance_min_pct, arbitration.clearance_max_pct,
-            arbitration.verdict,
+            arbitration.verdict, " | discussed" if revised else "",
         )
+        if on_week_done is not None:
+            on_week_done(week, len(target), record)
 
-    stored = len(timeline_service.load_checked()[1])
-    log.info("Done. Store holds %d of %d weeks (%s)", stored, manifest.total_weeks, timeline_service.store.directory)
+    stored = len(service.load_checked()[1])
+    log.info("Done. Store holds %d of %d weeks (%s)", stored, manifest.total_weeks, service.store.directory)
+
+
+STAGING_DIR = settings.DATA_DIR / "timeline_rebuild"
+BACKUP_DIR = settings.DATA_DIR / "timeline_backup"
+
+
+async def rebuild(
+    max_weeks: Optional[int] = None,
+    on_start: Optional[Callable[[int], None]] = None,
+    on_week_done: Optional[Callable[[int, int, WeekRecord], None]] = None,
+) -> None:
+    """
+    Measure every week again from scratch and replace the stored timeline.
+
+    The new weeks are written to a separate folder, so the dashboard keeps working while this runs
+    and a failed run changes nothing. Only when every week is done is the new folder swapped in; the
+    previous timeline is kept as `timeline_backup` (one generation) so it can be restored by hand.
+    Uploaded baselines, saved frames and the video clock cache are not touched.
+    """
+    if STAGING_DIR.exists():
+        shutil.rmtree(STAGING_DIR)
+    staging = TimelineService(WeekStore(STAGING_DIR))
+    await build(max_weeks, on_week_done, staging, on_start)
+
+    live = timeline_service.store.directory
+    if BACKUP_DIR.exists():
+        shutil.rmtree(BACKUP_DIR)
+    if live.exists():
+        os.replace(live, BACKUP_DIR)
+    os.replace(STAGING_DIR, live)
+    log.info("Rebuild complete. New timeline is live; the previous one is in %s", BACKUP_DIR)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Build the weekly timeline with Google ADK vision.")
     parser.add_argument("--weeks", type=int, default=None, help="Only build the first N milestones (trial run)")
+    parser.add_argument(
+        "--fresh", action="store_true",
+        help="Measure everything again into a new folder and swap it in when done (the old one is kept as timeline_backup)",
+    )
     args = parser.parse_args()
     if args.weeks is not None and args.weeks < 1:
         parser.error("--weeks must be at least 1")
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     logging.getLogger("google").setLevel(logging.WARNING)
     logging.getLogger("httpx").setLevel(logging.WARNING)
-    asyncio.run(build(args.weeks))
+    if args.fresh:
+        asyncio.run(rebuild(args.weeks))
+    else:
+        asyncio.run(build(args.weeks))
 
 
 if __name__ == "__main__":

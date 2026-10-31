@@ -7,41 +7,58 @@
       "camera_label": "Camera 1",
       "timestamp": "2026-01-21T12:09:34",
       "frame_url": "/media/frames/cam1_20260121_120934.jpg",
+      "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
+      "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 90.0,
-        "surface_scraped_percent": 90.0,
+        "share_of_remaining_cleared_percent": 7.0,
+        "surface_scraped_percent": 72.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "evidence": "Extensive earthwork and deep foundation work are underway across the excavated dirt site, featuring exposed piers, rebar cages, and active heavy equipment including excavators and a telehandler. A preserved grove of trees remains encircled by protective fencing in the background, but no root-boxed trees are present."
-      }
+        "change_since_previous_week": "Foundation and subgrade work has progressed, with additional concrete column piers poured and formwork erected across the excavation zone. Some previous trenching has been backfilled or leveled, with earthmoving equipment repositioned.",
+        "change_since_previous_month": "The large drilling rig has departed, and widespread foundation work has advanced significantly from mass excavation into column footings, rebar tying, and concrete piers across the site.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "The central protected tree grove and surrounding perimeter remain unchanged since the previous week, showing no new clearing of baseline vegetation. Active construction is concentrated entirely within the already cleared footprint on concrete piers, trenches, and foundation forms.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     },
     {
       "camera_id": "cam2",
       "camera_label": "Camera 2",
       "timestamp": "2026-01-21T12:09:34",
       "frame_url": "/media/frames/cam2_20260121_120934.jpg",
+      "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
+      "baseline_anchor_percent": 7.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 75.0,
-        "surface_scraped_percent": 70.0,
+        "share_of_remaining_cleared_percent": 0.0,
+        "surface_scraped_percent": 30.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "evidence": "The construction site is visible across the roadway, featuring deep foundation excavations, concrete pads, and active heavy earthmoving equipment. Mature trees and vegetated slopes remain preserved along the perimeter and central berms, with no boxed trees observed."
-      }
+        "change_since_previous_week": "Deep foundation drilling and pier construction continue inside the excavated pit with several excavators and support vehicles present, but no changes have occurred to the site perimeter.",
+        "change_since_previous_month": "Extensive foundation pier shafts and rebar have been placed across the central pit area compared to late December, with ongoing earthmoving strictly within the already cleared excavation footprint.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "All tree boundaries and untouched perimeter surfaces visible in the baseline remain in place. Work is confined entirely to foundation and grading activities within the original excavated footprint.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     }
   ],
   "arbitration": {
     "verdict": "CONCURRENT_AGREEMENT",
+    "revised_after_discussion": false,
     "included_cameras": [
       "cam1",
       "cam2"
     ],
     "excluded_cameras": [],
-    "clearance_percent": 82.5,
-    "clearance_min_pct": 75.0,
-    "clearance_max_pct": 90.0,
-    "spread_pct": 15.0,
-    "reasoning": "Both Camera 1 and Camera 2 provided unobstructed views of the site, allowing both readings to be included with equal weight. The resulting clearance measurements of 90.0% and 75.0% produce a spread of 15.0%, which does not exceed the dispute threshold of 15.0% and yields a mean clearance of 82.5%. Therefore, the project rules conclude a verdict of CONCURRENT_AGREEMENT."
+    "clearance_percent": 7.0,
+    "clearance_min_pct": 7.0,
+    "clearance_max_pct": 7.0,
+    "spread_pct": 0.0,
+    "reasoning": "Both Camera 1 and Camera 2 had unobstructed views of the site and were counted with equal weight, each reporting 7.0% progress since baseline. With a spread of 0.0% remaining well within the 15.0% dispute threshold, the readings yield a mean progress of 7.0% and establish the verdict of CONCURRENT_AGREEMENT."
   }
 }

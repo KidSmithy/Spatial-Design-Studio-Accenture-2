@@ -7,41 +7,58 @@
       "camera_label": "Camera 1",
       "timestamp": "2026-02-25T11:54:30",
       "frame_url": "/media/frames/cam1_20260225_115430.jpg",
+      "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
+      "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 85.0,
-        "surface_scraped_percent": 85.0,
+        "share_of_remaining_cleared_percent": 7.0,
+        "surface_scraped_percent": 70.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "evidence": "Active foundation and structural work is visible across most of the ground, showing extensive concrete slab pours, column footings, rebar, and scraped earth, while a central cluster of preserved trees remains within protective fencing."
-      }
+        "change_since_previous_week": "Extensive elevated shoring and yellow formwork panels have been installed over the left foundation slab, while column construction and underground vault work progressed in the center.",
+        "change_since_previous_month": "The excavated pit has been significantly built out with extensive concrete mud slabs, foundation footings, concrete columns, elevated formwork, and an underground concrete vault structure.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "Yellow formwork decking and falsework are clearly visible over the western foundation area, and column cages continue to be poured across the central footprint. No newly cleared baseline vegetation or tree stands were observed.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     },
     {
       "camera_id": "cam2",
       "camera_label": "Camera 2",
       "timestamp": "2026-02-25T11:59:33",
       "frame_url": "/media/frames/cam2_20260225_115933.jpg",
+      "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
+      "baseline_anchor_percent": 7.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 100.0,
-        "surface_scraped_percent": 100.0,
+        "share_of_remaining_cleared_percent": 0.0,
+        "surface_scraped_percent": 25.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "evidence": "The active construction zone is fully cleared and graded, featuring an excavated pit with concrete foundation slabs, a tall crane, heavy equipment, and workers. Surrounding trees line the perimeter outside the active pit without root containment boxes."
-      }
+        "change_since_previous_week": "A large concrete slab section has been poured across the south portion of the foundation bed, and the mobile crane now has its boom raised over the ongoing formwork and rebar placement.",
+        "change_since_previous_month": "Foundation work has advanced significantly from isolated piers and footings to extensive grade-level rebar grids, formwork, and poured concrete slab areas.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "The perimeter tree groves remain unchanged from the baseline with no additional land cleared. Construction activity remains focused within the already cleared excavation pit where foundation formwork and concrete pouring are actively progressing.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     }
   ],
   "arbitration": {
     "verdict": "CONCURRENT_AGREEMENT",
+    "revised_after_discussion": false,
     "included_cameras": [
       "cam1",
       "cam2"
     ],
     "excluded_cameras": [],
-    "clearance_percent": 92.5,
-    "clearance_min_pct": 85.0,
-    "clearance_max_pct": 100.0,
-    "spread_pct": 15.0,
-    "reasoning": "Both Camera 1 and Camera 2 captured unobstructed views of the active construction zone, allowing both clearance readings of 85.0% and 100.0% to be counted with equal weight. The resulting clearance spread of 15.0% does not exceed the dispute threshold of 15.0%, yielding an agreed mean clearance of 92.5%. Therefore, the project rules confirm the verdict of CONCURRENT_AGREEMENT."
+    "clearance_percent": 7.0,
+    "clearance_min_pct": 7.0,
+    "clearance_max_pct": 7.0,
+    "spread_pct": 0.0,
+    "reasoning": "Both Camera 1 and Camera 2 had unobstructed views of the site and were counted with equal weight. Each camera reported an identical progress reading of 7.0%, resulting in a 0.0% spread that falls well within the 15.0% dispute threshold. With a mean progress of 7.0% and complete consensus between the cameras, the project rules confirm the verdict of CONCURRENT_AGREEMENT."
   }
 }

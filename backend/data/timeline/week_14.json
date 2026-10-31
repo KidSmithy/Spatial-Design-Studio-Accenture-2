@@ -7,46 +7,58 @@
       "camera_label": "Camera 1",
       "timestamp": "2026-01-07T12:09:30",
       "frame_url": "/media/frames/cam1_20260107_120930.jpg",
+      "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
+      "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 90.0,
-        "surface_scraped_percent": 85.0,
+        "share_of_remaining_cleared_percent": 7.0,
+        "surface_scraped_percent": 88.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "evidence": "Extensive exposed earth across the active construction site shows scraped ground, drilled piers, foundation work, and heavy equipment, with only a fenced central stand of preserved trees remaining uncleared."
-      }
+        "change_since_previous_week": "Numerous vertical foundation columns and piers have been formed across the stepped excavation on the left, while the drilling rig and crane have relocated to the upper right section of the site.",
+        "change_since_previous_month": "Substantial foundation pier construction and ground work have taken place inside the excavated foundation area on the left, with heavy equipment active throughout.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "Concrete foundation piers are visibly erected throughout the excavated terrace on the left; no new baseline vegetation or tree stands were cleared this week.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     },
     {
       "camera_id": "cam2",
       "camera_label": "Camera 2",
       "timestamp": "2026-01-07T12:09:37",
       "frame_url": "/media/frames/cam2_20260107_120937.jpg",
+      "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
+      "baseline_anchor_percent": 7.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 90.0,
-        "surface_scraped_percent": 85.0,
+        "share_of_remaining_cleared_percent": 0.0,
+        "surface_scraped_percent": 35.0,
         "boxed_trees_visible": 0,
-        "canopy_occlusion_observed": true,
-        "evidence": "Active earthwork and foundation construction is visible across the exposed ground, featuring pier cages, trenches, and heavy equipment. Extensive tree canopies in the foreground obscure over a quarter of the site view."
-      }
+        "canopy_occlusion_observed": false,
+        "change_since_previous_week": "The large vertical drill rig has moved off the primary excavation pad, where rows of completed drilled piers and foundation markers are now exposed.",
+        "change_since_previous_month": "The tall drilling and crane equipment from last month has largely demobilized, leaving a pattern of installed foundation piles across the excavated pit.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "The tree lines and outer site boundaries match the baseline with no further tree removal or site expansion. Foundation piles are clearly visible across the stripped central excavation area.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     }
   ],
   "arbitration": {
-    "verdict": "SINGLE_SOURCE",
+    "verdict": "CONCURRENT_AGREEMENT",
+    "revised_after_discussion": false,
     "included_cameras": [
-      "cam1"
+      "cam1",
+      "cam2"
     ],
-    "excluded_cameras": [
-      {
-        "camera_id": "cam2",
-        "code": "OCCLUDED",
-        "detail": "Active earthwork and foundation construction is visible across the exposed ground, featuring pier cages, trenches, and heavy equipment. Extensive tree canopies in the foreground obscure over a quarter of the site view."
-      }
-    ],
-    "clearance_percent": 90.0,
-    "clearance_min_pct": 90.0,
-    "clearance_max_pct": 90.0,
+    "excluded_cameras": [],
+    "clearance_percent": 7.0,
+    "clearance_min_pct": 7.0,
+    "clearance_max_pct": 7.0,
     "spread_pct": 0.0,
-    "reasoning": "Camera 2 was excluded from the calculation because its evidence confirmed an obstructed view caused by foreground tree canopies. This left Camera 1 as the only qualified observation, resulting in a mean clearance of 90.0% and a spread of 0.0%. With only one valid camera meeting the inclusion criteria, the determination appropriately results in a SINGLE_SOURCE verdict."
+    "reasoning": "Both Camera 1 and Camera 2 provided unobstructed views of the site, meaning both readings were included with equal weight. Because each camera recorded an identical progress reading of 7.0%, the resulting spread was 0.0%, which is well below the 15.0% dispute threshold. This complete consensus between the cameras directly confirms the CONCURRENT_AGREEMENT verdict."
   }
 }

@@ -7,46 +7,58 @@
       "camera_label": "Camera 1",
       "timestamp": "2026-02-11T12:04:34",
       "frame_url": "/media/frames/cam1_20260211_120434.jpg",
+      "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
+      "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 85.0,
-        "surface_scraped_percent": 80.0,
+        "share_of_remaining_cleared_percent": 7.0,
+        "surface_scraped_percent": 75.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "evidence": "Extensive ground excavation, foundation works, concrete columns, retaining structures, a concrete pump truck, and mobile crane are visible across most of the construction yard, with fenced tree stands preserved in the central background."
-      }
+        "change_since_previous_week": "Structural progress has advanced with a concrete pump truck active in the center, formwork erected for pit walls, and further work on the left-side slab foundation.",
+        "change_since_previous_month": "Deep foundation footings have been poured across the site, leading to extensive slab and wall formwork where open excavation pits were previously located.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "No new clearing of the central grove or peripheral pavement has occurred since last week, maintaining the cleared share at 7.0%, while active concrete pumping and formwork installation proceed across the excavated footprint.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     },
     {
       "camera_id": "cam2",
       "camera_label": "Camera 2",
       "timestamp": "2026-02-11T11:54:36",
       "frame_url": "/media/frames/cam2_20260211_115436.jpg",
+      "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
+      "baseline_anchor_percent": 7.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 100.0,
-        "surface_scraped_percent": 100.0,
+        "share_of_remaining_cleared_percent": 0.0,
+        "surface_scraped_percent": 30.0,
         "boxed_trees_visible": 0,
-        "canopy_occlusion_observed": true,
-        "evidence": "The active construction zone beyond the fence and tree line is fully cleared and excavated with active foundation work and crane operations. A dense belt of foreground trees significantly occludes the lower portion and perimeter of the site."
-      }
+        "canopy_occlusion_observed": false,
+        "change_since_previous_week": "Foundation formwork and structural framing have advanced across the lower excavation bed, with yellow edge forms, reinforcement, and concrete placement progressing while crane operations continue.",
+        "change_since_previous_month": "Subgrade pier work visible in January has progressed significantly into poured slabs, grade beams, and yellow structural formwork across the footprint.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "The perimeter tree groves and site boundaries remain intact, showing no newly cleared vegetation or ground outside the original excavation footprint. Work continues within the previously stripped pit area.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     }
   ],
   "arbitration": {
-    "verdict": "SINGLE_SOURCE",
+    "verdict": "CONCURRENT_AGREEMENT",
+    "revised_after_discussion": false,
     "included_cameras": [
-      "cam1"
+      "cam1",
+      "cam2"
     ],
-    "excluded_cameras": [
-      {
-        "camera_id": "cam2",
-        "code": "OCCLUDED",
-        "detail": "The active construction zone beyond the fence and tree line is fully cleared and excavated with active foundation work and crane operations. A dense belt of foreground trees significantly occludes the lower portion and perimeter of the site."
-      }
-    ],
-    "clearance_percent": 85.0,
-    "clearance_min_pct": 85.0,
-    "clearance_max_pct": 85.0,
+    "excluded_cameras": [],
+    "clearance_percent": 7.0,
+    "clearance_min_pct": 7.0,
+    "clearance_max_pct": 7.0,
     "spread_pct": 0.0,
-    "reasoning": "Camera 2 was excluded because its evidence confirmed an obstructed view caused by a dense belt of foreground trees, leaving Camera 1 as the only valid observation. With only Camera 1 evaluated at an 85.0% clearance and a spread of 0.0%, the evaluation relies on a single camera, resulting in the SINGLE_SOURCE verdict."
+    "reasoning": "Both Camera 1 and Camera 2 had unobstructed views of the site and were counted with equal weight, each reporting identical progress of 7.0% since baseline. With a spread of 0.0% falling well below the 15.0% dispute threshold, there was no disagreement between the cameras. Consequently, the mean progress of 7.0% resulted in the verdict of CONCURRENT_AGREEMENT."
   }
 }

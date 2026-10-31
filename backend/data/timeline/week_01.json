@@ -7,18 +7,27 @@
       "camera_label": "Camera 1",
       "timestamp": "2025-10-08T11:49:31",
       "frame_url": "/media/frames/cam1_20251008_114931.jpg",
+      "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
+      "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 65.0,
-        "surface_scraped_percent": 60.0,
+        "share_of_remaining_cleared_percent": 0.0,
+        "surface_scraped_percent": 50.0,
         "boxed_trees_visible": 1,
         "canopy_occlusion_observed": false,
-        "evidence": "Extensive stripped dirt covers the foreground and left portion of the former lot, with one central oak encircled in a root-protection containment wrap (treemover.com) while remaining asphalt and machinery occupy the right."
-      }
+        "change_since_previous_week": "Baseline frame.",
+        "change_since_previous_month": "Baseline frame.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "Initial baseline frame displaying cleared and scraped dirt across the central-left area, remnant paved surfaces and equipment on the right, and one tree prepared in a root containment ring.",
+        "clearance_percent": 0.0
+      },
+      "original_measurement": null
     }
   ],
   "arbitration": {
     "verdict": "SINGLE_SOURCE",
+    "revised_after_discussion": false,
     "included_cameras": [
       "cam1"
     ],
@@ -29,10 +38,10 @@
         "detail": "Camera 2: 2025-10-08T12:00:00 is outside its footage (2025-10-24T08:04:01 to 2026-10-27T18:59:34)"
       }
     ],
-    "clearance_percent": 65.0,
-    "clearance_min_pct": 65.0,
-    "clearance_max_pct": 65.0,
+    "clearance_percent": 0.0,
+    "clearance_min_pct": 0.0,
+    "clearance_max_pct": 0.0,
     "spread_pct": 0.0,
-    "reasoning": "Camera 2 was excluded because the target time was outside its recorded footage, leaving Camera 1 as the only available camera with an unobstructed view of the site. Because only one camera reading was counted, the evaluation cannot compare multiple perspectives or assess spread. Consequently, the project rules designate the verdict as SINGLE_SOURCE based solely on Camera 1's 65.0% clearance measurement."
+    "reasoning": "Camera 2 was excluded because the timestamp fell outside its footage range, leaving Camera 1 as the only camera with an unobstructed view of the site. Because only a single camera provided valid progress data of 0.0%, the evaluation results in a SINGLE_SOURCE verdict under the project rules."
   }
 }

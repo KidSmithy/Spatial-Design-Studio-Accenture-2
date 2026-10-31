@@ -7,41 +7,58 @@
       "camera_label": "Camera 1",
       "timestamp": "2026-01-14T12:09:20",
       "frame_url": "/media/frames/cam1_20260114_120920.jpg",
+      "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
+      "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 95.0,
-        "surface_scraped_percent": 90.0,
+        "share_of_remaining_cleared_percent": 7.0,
+        "surface_scraped_percent": 70.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "evidence": "Extensive ground excavation, foundation footings, concrete piers, soil stockpiles, and heavy equipment cover the majority of the active construction footprint."
-      }
+        "change_since_previous_week": "Foundation excavation and formwork have advanced, with additional concrete column piers poured and new footing pits excavated across the foreground and center.",
+        "change_since_previous_month": "Extensive excavation across the site has transitioned into foundation work, featuring multiple rows of concrete piers, footings, and trenches.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "The central tree grove remains protected within construction fencing, maintaining the cleared area fraction from baseline. Multiple newly formed and poured vertical foundation piers and excavated footing pits are visible across the site floor.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     },
     {
       "camera_id": "cam2",
       "camera_label": "Camera 2",
       "timestamp": "2026-01-14T12:09:40",
       "frame_url": "/media/frames/cam2_20260114_120940.jpg",
+      "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
+      "baseline_anchor_percent": 7.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 95.0,
-        "surface_scraped_percent": 90.0,
+        "share_of_remaining_cleared_percent": 0.0,
+        "surface_scraped_percent": 35.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "evidence": "The active construction site visible beyond the perimeter roadway shows extensive ground stripping, excavation, and drilled foundation piers with heavy machinery active across the bare dirt. No boxed or protected root-contained trees are visible within the construction zone."
-      }
+        "change_since_previous_week": "Work continues on the foundation elements and drilled shafts with minor repositioning of vehicles and equipment across the excavated basin.",
+        "change_since_previous_month": "The large foundation drilling rig present in December has been removed, leaving numerous completed pier shafts and grade beams visible throughout the excavated pit.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "No additional trees or uncleared perimeter areas have been cleared beyond the footprint established at the baseline; all active work is internal foundation construction.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     }
   ],
   "arbitration": {
     "verdict": "CONCURRENT_AGREEMENT",
+    "revised_after_discussion": false,
     "included_cameras": [
       "cam1",
       "cam2"
     ],
     "excluded_cameras": [],
-    "clearance_percent": 95.0,
-    "clearance_min_pct": 95.0,
-    "clearance_max_pct": 95.0,
+    "clearance_percent": 7.0,
+    "clearance_min_pct": 7.0,
+    "clearance_max_pct": 7.0,
     "spread_pct": 0.0,
-    "reasoning": "Both Camera 1 and Camera 2 provided unobstructed views of the active site, allowing both readings to be included with equal weight. Each camera recorded a clearance of 95.0%, resulting in a spread of 0.0% that falls well within the 15.0% dispute threshold. This complete alignment between the valid observations directly supports the verdict of CONCURRENT_AGREEMENT."
+    "reasoning": "Both Camera 1 and Camera 2 provided unobstructed views of the site and were included with equal weight. Each camera reported a progress reading of 7.0%, resulting in a spread of 0.0% that falls well below the 15.0% dispute threshold. Therefore, the measurements yield the verdict of CONCURRENT_AGREEMENT with a mean progress of 7.0%."
   }
 }

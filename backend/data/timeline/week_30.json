@@ -7,32 +7,49 @@
       "camera_label": "Camera 1",
       "timestamp": "2026-04-29T12:09:34",
       "frame_url": "/media/frames/cam1_20260429_120934.jpg",
+      "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
+      "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "clearance_percent": 100.0,
-        "surface_scraped_percent": 95.0,
+        "share_of_remaining_cleared_percent": 7.0,
+        "surface_scraped_percent": 75.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "evidence": "A multi-story concrete structure is under construction with cranes and telehandlers on site. The surrounding work area is fully cleared and graded with no boxed trees observed."
-      }
+        "change_since_previous_week": "Structural framing and upper-level floor decking have progressed across the building, while ground clearing boundaries remain unchanged.",
+        "change_since_previous_month": "Substantial vertical construction has advanced with columns, shoring, and elevated slab forms erected over the foundation footprint.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "Rain spots are visible on the camera lens, but building frame progress is clearly observed while the tree grove and cleared site perimeter remain the same as last week.",
+        "clearance_percent": 7.0
+      },
+      "original_measurement": null
     },
     {
       "camera_id": "cam2",
       "camera_label": "Camera 2",
       "timestamp": "2026-04-29T11:59:31",
       "frame_url": "/media/frames/cam2_20260429_115931.jpg",
+      "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
+      "baseline_anchor_percent": 7.0,
       "measurement": {
         "site_in_view": false,
-        "clearance_percent": 0.0,
+        "share_of_remaining_cleared_percent": 0.0,
         "surface_scraped_percent": 0.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "evidence": "The frame shows existing surroundings including a roadway, mature trees, a brick retaining wall, and a concrete utility pad, with no construction area visible."
-      }
+        "change_since_previous_week": "The camera has tilted downward completely away from the construction site, capturing only the foreground building structure, trees, and roadway.",
+        "change_since_previous_month": "The camera angle shifted down from the construction site to face the immediate building wall, courtyard trees, and street.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "The construction site is entirely out of frame; the camera is pointed downward showing only a brick retaining wall, concrete utility area, trees, and adjacent roadway.",
+        "clearance_percent": 0.0
+      },
+      "original_measurement": null
     }
   ],
   "arbitration": {
     "verdict": "SINGLE_SOURCE",
+    "revised_after_discussion": false,
     "included_cameras": [
       "cam1"
     ],
@@ -40,13 +57,13 @@
       {
         "camera_id": "cam2",
         "code": "SITE_NOT_IN_VIEW",
-        "detail": "The frame shows existing surroundings including a roadway, mature trees, a brick retaining wall, and a concrete utility pad, with no construction area visible."
+        "detail": "The construction site is entirely out of frame; the camera is pointed downward showing only a brick retaining wall, concrete utility area, trees, and adjacent roadway."
       }
     ],
-    "clearance_percent": 100.0,
-    "clearance_min_pct": 100.0,
-    "clearance_max_pct": 100.0,
+    "clearance_percent": 7.0,
+    "clearance_min_pct": 7.0,
+    "clearance_max_pct": 7.0,
     "spread_pct": 0.0,
-    "reasoning": "Camera 2 was excluded because the construction site was not in view, leaving Camera 1 as the only valid camera covering the work area. With only Camera 1 counted, its 100.0% clearance measurement stands alone without a second reading to compare against. Consequently, the SINGLE_SOURCE verdict follows directly under the project rules."
+    "reasoning": "Camera 2 was excluded because the construction site was entirely out of view, leaving Camera 1 as the only valid observation. With only Camera 1 counting, the mean progress since baseline is 7.0% with zero spread. Because just one camera provided usable footage of the site, the project rules determined a SINGLE_SOURCE verdict."
   }
 }
