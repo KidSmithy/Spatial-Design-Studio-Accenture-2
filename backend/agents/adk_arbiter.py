@@ -9,7 +9,7 @@ everything about the site must come from the image itself.
 Credentials: google-genai reads GEMINI_API_KEY (loaded from .env by backend.config) on its own.
 """
 from pathlib import Path
-from typing import List, Optional, Type, TypeVar
+from typing import TYPE_CHECKING, List, Optional, Type, TypeVar
 
 from pydantic import BaseModel, ValidationError
 from google.adk.agents import LlmAgent
@@ -19,8 +19,11 @@ from google.genai import types
 
 from backend.config import settings
 from backend.models.schemas import (
-    ArbiterReport, FrameMeasurement, FrameTimestamp, MachineryAnalysis,
+    ArbiterReport, FrameMeasurement, FrameTimestamp, MachineryAnalysis, ProgressRead,
 )
+
+if TYPE_CHECKING:  # type only: backend.services imports this module, so a real import would be circular
+    from backend.services.reference_frames import References
 
 APP_NAME = "civil_site"
 USER_ID = "lead_rto"
@@ -72,31 +75,63 @@ class SiteAgents:
             name="FrameMeasurer",
             model=settings.GEMINI_MODEL,
             instruction=(
-                "You measure construction progress from one frame taken by a fixed camera at a "
-                "civil construction site. Estimate each requested quantity only from what is "
-                "visible in this frame, and name the visual evidence you used. Do not assume what "
-                "the site should contain. The camera name is supplied; judge only what that "
-                "camera can see. First decide site_in_view: set it to false when the frame shows "
-                "only the surroundings of the site (for example roads, buildings, landscaping) "
-                "and none of the construction area itself. In that case there is nothing to "
-                "measure, so set every number to 0 and use the evidence field to say what the "
-                "frame shows instead. Set canopy_occlusion_observed to true only when foreground "
-                "objects hide roughly a quarter or more of the ground area, so that your numbers "
-                "would be unreliable. Foliage or objects at the frame edge that leave most of the "
-                "ground visible do not count. When it is true, your numbers describe only the "
-                "part of the ground you can actually see."
+                "You measure construction progress from fixed-camera images of a civil construction "
+                "site. You are given labelled images from ONE camera: a BASELINE image (the first "
+                "usable view of the site), sometimes a PREVIOUS MONTH image and a PREVIOUS WEEK image, "
+                "and the CURRENT frame. Judge only what is visible; do not assume what the site should "
+                "contain, and name the visual evidence you used.\n"
+                "Progress is measured against the BASELINE. Look at the ground that was NOT yet "
+                "cleared in the BASELINE (original surface, vegetation or structures still in place). "
+                "share_of_remaining_cleared_percent is the percent of that ground which is cleared in "
+                "the CURRENT frame: 0 means nothing more has been cleared since the baseline, 100 means "
+                "all of it is cleared. It is cumulative since the baseline, not since last week. Ground "
+                "that was already cleared in the baseline does not count either way.\n"
+                "Compare the images by what is on the ground, not by exact pixels: the camera may shift "
+                "slightly. If the CURRENT view no longer matches the baseline view (it was re-aimed or "
+                "zoomed), estimate only from the part you can match and say so in the evidence.\n"
+                "Describe what changed since the PREVIOUS WEEK and PREVIOUS MONTH images in "
+                "change_since_previous_week and change_since_previous_month. If one of those images was "
+                "not supplied, say so in that field. Your number and your description must agree: if "
+                "you describe large new clearing or excavation, the share must rise by a matching "
+                "amount, and if you report almost no change, the share must stay close to the "
+                "previous reading.\n"
+                "Set progress_dropped to true only when visibly LESS ground is cleared in the CURRENT "
+                "frame than in the PREVIOUS WEEK image, and then give the visible reason in "
+                "drop_explanation (for example the view shifted, vegetation regrew, a stockpile or vehicle "
+                "now covers cleared ground, or part of the ground is hidden). Do not guess a reason you "
+                "cannot see; say what is visible.\n"
+                "First decide site_in_view: set it to false when the CURRENT frame shows only the "
+                "surroundings of the site (for example roads, buildings, landscaping) and none of the "
+                "construction area itself. In that case there is nothing to measure, so set every "
+                "number to 0 and use the evidence field to say what the frame shows instead. Set "
+                "canopy_occlusion_observed to true only when foreground objects hide roughly a quarter "
+                "or more of the ground area, so that your numbers would be unreliable. Foliage or "
+                "objects at the frame edge that leave most of the ground visible do not count. When it "
+                "is true, your numbers describe only the part of the ground you can actually see.\n"
+                "If the message says the CURRENT frame is the camera's baseline, there is nothing to "
+                "compare: still decide site_in_view and occlusion and read the surface and tree "
+                "figures, then follow the message's instructions for the other fields.\n"
+                "If the message includes another camera's reading, treat it only as a cross-check. "
+                "Cameras can see different parts of the site, so a difference is not an error. Re-examine "
+                "your own images and revise your estimate only if they support it. Say in the evidence "
+                "field whether you kept or revised your estimate and why."
             ),
-            output_schema=FrameMeasurement,
+            output_schema=ProgressRead,
         )
         self.dispute_arbiter = LlmAgent(
             name="DisputeArbiter",
             model=settings.GEMINI_MODEL,
             instruction=(
                 "You explain how readings from several cameras covering the same site were "
-                "combined. All cameras carry equal weight. A reading is excluded only when the "
-                "camera had no footage or its own evidence shows the ground was obstructed. You "
-                "are given the readings, the exclusions, and the verdict already computed by the "
-                "project rules. Explain in two to three sentences why that verdict follows. Do "
+                "combined. Each reading is a camera's progress since its own baseline frame (0% is "
+                "the baseline, 100% is everything not cleared at the baseline now cleared). All "
+                "cameras carry equal weight. A reading is excluded only when the camera had no "
+                "footage, did not show the site, or its own evidence shows the ground was obstructed. "
+                "You are given the readings, the exclusions, and the verdict already computed by the "
+                "project rules. If the cameras disagreed and re-checked their readings once against "
+                "each other, the message says so and gives the readings before and after; mention "
+                "whether the readings moved. If a camera reports that progress dropped, mention its "
+                "stated reason. Explain in two to three sentences why that verdict follows. Do "
                 "not change the verdict and do not introduce numbers that were not supplied."
             ),
             output_schema=ArbiterReport,
@@ -174,13 +209,92 @@ class SiteAgents:
             MachineryAnalysis,
         )
 
-    async def measure_frame(self, image_path: Path, camera_label: str, timestamp_iso: str) -> FrameMeasurement:
-        prompt = f"Camera: {camera_label}\nFrame time: {timestamp_iso}\nMeasure this frame."
-        return await self._run(
-            self.frame_measurer,
-            [self._image_part(image_path), types.Part.from_text(text=prompt)],
-            FrameMeasurement,
-        )
+    async def measure_frame(
+        self,
+        image_path: Path,
+        camera_label: str,
+        timestamp_iso: str,
+        refs: Optional["References"] = None,
+        anchor_percent: float = 0.0,
+        peer_note: Optional[str] = None,
+        drop_note: Optional[str] = None,
+    ) -> FrameMeasurement:
+        """
+        Measure one frame as progress since the camera's baseline.
+
+        With `refs` that have a baseline, the baseline and any previous-week/month images are sent
+        before the current frame. Without one, the frame is itself the baseline and counts as
+        `anchor_percent`. `peer_note` carries the other camera's reading for the discussion round.
+        The model returns the share of the remaining ground cleared; the progress percentage is
+        computed here: anchor + (100 - anchor) * share / 100.
+        """
+        has_baseline = refs is not None and refs.baseline is not None
+        anchor = refs.anchor_percent if has_baseline else anchor_percent
+
+        parts: list = []
+        notes = [f"Camera: {camera_label}", f"Current frame time: {timestamp_iso}"]
+        if has_baseline:
+            for label, frame in refs.labelled_images():
+                parts += [types.Part.from_text(text=f"{label} image (taken {frame.timestamp}):"), self._image_part(frame.path)]
+            if refs.week is None:
+                notes.append("There is no PREVIOUS WEEK image; say so in change_since_previous_week and set progress_dropped to false.")
+            if refs.month is None:
+                notes.append("There is no PREVIOUS MONTH image; say so in change_since_previous_month.")
+            notes.append("Measure the CURRENT frame against the BASELINE.")
+            if refs.last_share is not None:
+                notes.append(
+                    f"For consistency: your recorded share_of_remaining_cleared_percent for this camera at its "
+                    f"previous reading ({refs.last_date}) was {refs.last_share}%. Cleared ground rarely comes "
+                    f"back, so keep your estimate at or above that unless the images show it did. If you give a "
+                    f"lower number, set progress_dropped to true and explain what you see."
+                )
+        else:
+            notes.append(
+                "The CURRENT frame is this camera's baseline; no earlier image exists. Set "
+                "share_of_remaining_cleared_percent to 0, progress_dropped to false, drop_explanation to an "
+                "empty string, and write 'Baseline frame.' in both change fields."
+            )
+        if peer_note:
+            notes.append("Another camera's reading, for cross-checking only:\n" + peer_note)
+        if drop_note:
+            notes.append(drop_note)
+        parts += [types.Part.from_text(text="CURRENT frame:"), self._image_part(image_path),
+                  types.Part.from_text(text="\n".join(notes))]
+
+        read = None
+        for attempt in (1, 2):
+            try:
+                read = await self._run(self.frame_measurer, parts, ProgressRead)
+                break
+            except AdkRunError as exc:
+                # A schema mismatch (for example a drop reported without a reason) is worth one more try.
+                if attempt == 2 or exc.error_code is not None or "does not match" not in str(exc):
+                    raise
+        return self.to_measurement(read, anchor, has_baseline, refs)
+
+    @staticmethod
+    def to_measurement(read: ProgressRead, anchor: float, has_baseline: bool, refs: Optional["References"]) -> FrameMeasurement:
+        """Fill what the model cannot know, and compute the progress percentage in code."""
+        data = read.model_dump()
+        if not has_baseline:
+            data.update(
+                share_of_remaining_cleared_percent=0.0, progress_dropped=False, drop_explanation="",
+                change_since_previous_week="Baseline frame.", change_since_previous_month="Baseline frame.",
+            )
+        else:
+            if refs.week is None:
+                data.update(
+                    progress_dropped=False, drop_explanation="",
+                    change_since_previous_week="No frame from a week or more earlier is available for this camera.",
+                )
+            if refs.month is None:
+                data["change_since_previous_month"] = "No frame from a month or more earlier is available for this camera."
+        if not data["site_in_view"]:
+            data.update(share_of_remaining_cleared_percent=0.0, surface_scraped_percent=0.0, progress_dropped=False, drop_explanation="")
+            progress = 0.0
+        else:
+            progress = round(anchor + (100.0 - anchor) * data["share_of_remaining_cleared_percent"] / 100.0, 1)
+        return FrameMeasurement(**data, clearance_percent=progress)
 
     async def explain_verdict(self, prompt: str) -> ArbiterReport:
         return await self._run(

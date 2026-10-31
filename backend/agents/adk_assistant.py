@@ -36,8 +36,11 @@ MAX_EVENTS_IN_TOOL = 30
 
 DATA_LIMITS = (
     "Each camera is sampled once per week, at the frame nearest 12:00. A week's value is one noon "
-    "snapshot per camera, not a continuous record. Readings from a camera whose view was obstructed "
-    "or did not show the site are left out of the average."
+    "snapshot per camera, not a continuous record. Progress is measured per camera against its own "
+    "baseline image (0% is the baseline; 100% means everything not cleared in the baseline is now cleared), "
+    "so it describes only the part of the site that camera can see. A camera that starts later begins at the "
+    "other cameras' progress on its first day. The percentages are visual estimates by a vision model. "
+    "Readings from a camera whose view was obstructed or did not show the site are left out of the average."
 )
 
 
@@ -48,9 +51,9 @@ def facts_for_narrative(data: InsightsResponse) -> str:
     lines = [
         f"Period: {data.label} ({data.start} to {data.end})",
         f"Weekly milestones in the period: {s.milestones}",
-        f"Clearance: {s.start_clearance_percent}% before the period, {s.end_clearance_percent}% at its end "
-        f"(change {s.clearance_change:+}). Surface scraped at the end: {s.end_surface_scraped_pct}%. "
-        f"Boxed trees (highest seen so far): {s.trees_boxed}.",
+        f"Progress since each camera's baseline: {s.start_clearance_percent}% before the period, "
+        f"{s.end_clearance_percent}% at its end (change {s.clearance_change:+}). Surface scraped at the end: "
+        f"{s.end_surface_scraped_pct}%. Boxed trees (highest seen so far): {s.trees_boxed}.",
         f"Milestones where cameras disagreed (DISPUTE): {s.disputes}. Milestones with only one counted camera "
         f"(SINGLE_SOURCE): {s.single_source_milestones}. Camera views left out as obstructed or not showing the site: "
         f"{s.occluded_readings}. Average spread between cameras: {s.average_spread_pct} points.",
@@ -58,12 +61,20 @@ def facts_for_narrative(data: InsightsResponse) -> str:
         "Milestones:",
     ]
     for m in data.milestones:
-        change = "n/a" if m.change_from_previous is None else f"{m.change_from_previous:+}"
-        lines.append(f"- Week {m.week} ({m.date}): clearance {m.clearance_percent}% (change {change}), verdict {m.verdict}.")
+        change = "n/a" if m.change_vs_reference is None else f"{m.change_vs_reference:+}"
+        lines.append(
+            f"- Week {m.week} ({m.date}): progress {m.clearance_percent}% (change versus {m.reference_label}: {change}), "
+            f"verdict {m.verdict}{', cameras re-checked against each other once' if m.revised_after_discussion else ''}."
+        )
         lines.append(f"  Arbiter reasoning: {m.reasoning}")
         for f in m.frames:
             state = "counted" if f.included else "left out"
-            lines.append(f"  {f.camera_label} [{state}] at {f.timestamp}: {f.evidence}")
+            progress = "" if f.clearance_percent is None else f" progress {f.clearance_percent}%,"
+            lines.append(f"  {f.camera_label} [{state}] at {f.timestamp}:{progress} {f.evidence}")
+            if f.comparison:
+                lines.append(f"    Change versus {m.reference_label}: {f.comparison}")
+            if f.progress_dropped:
+                lines.append(f"    Progress dropped. Stated reason: {f.drop_explanation}")
     lines.append("")
     if data.events:
         lines.append("Events detected by rules on consecutive milestones:")
@@ -210,11 +221,14 @@ class Assistants:
             model=settings.GEMINI_MODEL,
             instruction=(
                 "You write a briefing for a construction site manager about one period of a civil site "
-                "clearance project. Use only the facts you are given. Quote dates and numbers exactly as "
+                "clearance project. The figures are progress since each camera's own baseline image. "
+                "Use only the facts you are given. Quote dates and numbers exactly as "
                 "supplied and never invent a figure, cause or event. When the facts show only routine "
-                "weeks, say so plainly. Where the data limits affect a finding (a single counted camera, "
+                "weeks, say so plainly. Where a camera's change text or drop explanation is supplied, "
+                "use it to say what changed on the ground compared with the earlier week or month. Where "
+                "the data limits affect a finding (a single counted camera, "
                 "an obstructed view, one noon snapshot per week), say that in the caveats. A change in "
-                "clearance can come from real work or from a different part of the site being in view; "
+                "progress can come from real work or from a different part of the site being in view; "
                 "do not claim which unless the supplied text says so. Use plain, direct language."
             ),
             output_schema=InsightsNarrative,

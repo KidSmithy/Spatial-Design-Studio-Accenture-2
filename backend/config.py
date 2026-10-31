@@ -39,6 +39,8 @@ class Settings(BaseSettings):
     FRAMES_DIR: Path = BACKEND_DIR / "media" / "frames"
     CLOCKS_DIR: Path = BACKEND_DIR / "data" / "clocks"
     TIMELINE_DIR: Path = BACKEND_DIR / "data" / "timeline"
+    BASELINES_DIR: Path = BACKEND_DIR / "media" / "baselines"
+    BASELINES_FILE: Path = BACKEND_DIR / "data" / "baselines.json"
 
     # Camera feeds. Dates, coverage and gaps are read from the footage itself, not set here.
     CAMERAS: List[CameraConfig] = [
@@ -58,6 +60,8 @@ class Settings(BaseSettings):
     CLOCK_READ_ATTEMPTS: int = 3    # re-reads allowed for a timestamp reading that fails validation
     CLOCK_NEIGHBOUR_TRIES: int = 6  # neighbouring frames tried when a frame cannot be read reliably
     MILESTONE_INTERVAL_DAYS: int = 7
+    MONTH_COMPARISON_DAYS: int = 28  # "last month" reference: the latest usable frame at least this many days back
+    MAX_BASELINE_UPLOAD_BYTES: int = 20 * 1024 * 1024
 
     # Agent & AI Engine
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
@@ -81,3 +85,4 @@ settings = Settings()
 settings.MEDIA_DIR.mkdir(parents=True, exist_ok=True)
 settings.CLIPS_DIR.mkdir(parents=True, exist_ok=True)
 settings.FRAMES_DIR.mkdir(parents=True, exist_ok=True)
+settings.BASELINES_DIR.mkdir(parents=True, exist_ok=True)

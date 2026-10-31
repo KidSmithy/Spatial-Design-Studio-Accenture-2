@@ -10,12 +10,14 @@ from google.genai import errors as genai_errors
 from backend.agents.adk_arbiter import AdkRunError, site_agents
 from backend.config import settings
 from backend.models.schemas import (
-    EXCLUDED_NO_FOOTAGE, CameraReading, ExcludedCamera, InvestigateCamera, InvestigateRequest,
+    EXCLUDED_NO_FOOTAGE, ExcludedCamera, InvestigateCamera, InvestigateRequest,
     InvestigateResponse,
 )
 from backend.services.agent_service import NoUsableReadingError, agent_service
 from backend.services.calendar_service import calendar_service
 from backend.services.footage_service import footage_service
+from backend.services.progress_service import CameraFrame, measure_cameras
+from backend.services.timeline_service import timeline_service
 from backend.services.video_clock import NoFootageError
 from backend.services.video_service import video_service
 
@@ -49,32 +51,38 @@ async def investigate_date(request: InvestigateRequest):
         if not located:
             raise NoFootageError(f"No camera has footage near the reference time on {iso_date}: {missing}")
 
-        async def process(camera_id: str):
+        async def slice_one(camera_id: str):
             camera = next(c for c in settings.CAMERAS if c.id == camera_id)
             found = located[camera_id]
             clip = await run_in_threadpool(video_service.slice_clip, camera, found.frame, found.timestamp)
-            stamp = found.timestamp.isoformat()
-            measurement, machinery = await asyncio.gather(
-                site_agents.measure_frame(clip["keyframe_path"], camera.label, stamp),
-                site_agents.analyze_machinery(clip["keyframe_path"], camera.label, stamp, request.query),
+            machinery = await site_agents.analyze_machinery(
+                clip["keyframe_path"], camera.label, found.timestamp.isoformat(), request.query
             )
-            return camera_id, clip, measurement, machinery
+            return camera_id, clip, machinery
 
-        processed = {cid: rest for cid, *rest in await asyncio.gather(*(process(cid) for cid in located))}
+        sliced = {cid: (clip, machinery) for cid, clip, machinery in await asyncio.gather(*(slice_one(cid) for cid in located))}
 
-        readings = [
-            CameraReading(
-                camera_id=cam.id, camera_label=cam.label,
-                timestamp=located[cam.id].timestamp.isoformat(),
-                frame_url=processed[cam.id][0]["keyframe_url"],
-                measurement=processed[cam.id][1],
+        frames = {
+            cid: CameraFrame(
+                camera=next(c for c in settings.CAMERAS if c.id == cid), path=clip["keyframe_path"],
+                timestamp=located[cid].timestamp.isoformat(), url=clip["keyframe_url"],
             )
-            for cam in settings.CAMERAS if cam.id in processed
-        ]
+            for cid, (clip, _) in sliced.items()
+        }
+
+        async def run(_label, make_call):
+            return await make_call()
+
+        # Measured the same way as the stored timeline: progress since each camera's baseline.
+        _, stored_weeks = timeline_service.load_checked()
+        readings, revised = await measure_cameras(iso_date, day, frames, stored_weeks, run)
+        processed = {
+            r.camera_id: (sliced[r.camera_id][0], r.measurement, sliced[r.camera_id][1]) for r in readings
+        }
         absent = [
             ExcludedCamera(camera_id=cid, code=EXCLUDED_NO_FOOTAGE, detail=reason) for cid, reason in missing.items()
         ]
-        arbitration = await agent_service.adjudicate(iso_date, readings, absent)
+        arbitration = await agent_service.adjudicate(iso_date, readings, absent, revised)
         excluded = {e.camera_id: e for e in arbitration.excluded_cameras}
 
         cameras = []
@@ -97,6 +105,7 @@ async def investigate_date(request: InvestigateRequest):
                 frame_url=clip["keyframe_url"], video_url=clip["video_url"],
                 duration_seconds=clip["duration_seconds"], resolution=clip["resolution"],
                 measurement=measurement, machinery_analysis=machinery,
+                baseline_frame_url=next(r.baseline_frame_url for r in readings if r.camera_id == cam.id),
             ))
 
         return InvestigateResponse(

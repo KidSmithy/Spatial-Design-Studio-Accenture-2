@@ -7,7 +7,7 @@ from backend.agents.adk_arbiter import AdkRunError
 from backend.agents.adk_assistant import assistants
 from backend.models.schemas import InsightsNarrative, InsightsResponse
 from backend.services.calendar_service import calendar_service
-from backend.services.insights_service import NoMilestonesInRange, insights_service
+from backend.services.insights_service import BadCompareMode, NoMilestonesInRange, insights_service
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -23,24 +23,27 @@ def _range(start: str, end: str):
     return first, last
 
 
-@router.get("/insights", response_model=InsightsResponse, summary="Stats, events and evidence for a week or month")
-def get_insights(start: str, end: str):
-    """Derived from the stored weekly measurements; instant, no model call. 422 if no milestone falls in the range."""
-    first, last = _range(start, end)
+def _build(first, last, compare: str):
     try:
-        return insights_service.build(first, last)
+        return insights_service.build(first, last, compare)
+    except BadCompareMode as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
     except NoMilestonesInRange as exc:
         raise HTTPException(status_code=422, detail=str(exc))
+
+
+@router.get("/insights", response_model=InsightsResponse, summary="Stats, events and evidence for a week or month")
+def get_insights(start: str, end: str, compare: str = "week"):
+    """Derived from the stored weekly measurements; instant, no model call. `compare` is 'week' or 'month' and picks which stored comparison is shown. 422 if no milestone falls in the range."""
+    first, last = _range(start, end)
+    return _build(first, last, compare)
 
 
 @router.get("/insights/narrative", response_model=InsightsNarrative, summary="AI briefing for the same period")
-async def get_narrative(start: str, end: str, refresh: bool = False):
+async def get_narrative(start: str, end: str, refresh: bool = False, compare: str = "week"):
     """Written by the ADK InsightsAnalyst from the stored facts, then stored. 503 if the model call fails."""
     first, last = _range(start, end)
-    try:
-        data = insights_service.build(first, last)
-    except NoMilestonesInRange as exc:
-        raise HTTPException(status_code=422, detail=str(exc))
+    data = _build(first, last, compare)
     try:
         return await assistants.narrate(data, refresh)
     except (AdkRunError, genai_errors.APIError) as exc:

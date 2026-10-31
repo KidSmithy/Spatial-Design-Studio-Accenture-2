@@ -20,6 +20,7 @@ class AgentService:
         date_iso: str,
         readings: List[CameraReading],
         missing: List[ExcludedCamera],
+        revised_after_discussion: bool = False,
     ) -> Arbitration:
         """
         Combine the cameras' readings. All cameras carry equal weight; nothing depends on which camera it is.
@@ -58,23 +59,39 @@ class AgentService:
         else:
             verdict = VERDICT_AGREEMENT
 
-        lines = [
-            f"- {r.camera_label} at {r.timestamp}: clearance {r.measurement.clearance_percent}%, "
-            f"surface scraped {r.measurement.surface_scraped_percent}%, "
-            f"site in view: {r.measurement.site_in_view}, "
-            f"obstructed view: {r.measurement.canopy_occlusion_observed}. Evidence: {r.measurement.evidence}"
-            for r in readings
-        ]
+        lines = []
+        for r in readings:
+            m = r.measurement
+            line = (
+                f"- {r.camera_label} at {r.timestamp}: progress since baseline {m.clearance_percent}%, "
+                f"surface scraped {m.surface_scraped_percent}%, site in view: {m.site_in_view}, "
+                f"obstructed view: {m.canopy_occlusion_observed}. Evidence: {m.evidence}"
+            )
+            if r.original_measurement is not None:
+                line += (
+                    f" Before the cameras re-checked against each other this reading was "
+                    f"{r.original_measurement.clearance_percent}%."
+                )
+            if m.progress_dropped:
+                line += f" Progress dropped versus last week; stated reason: {m.drop_explanation}"
+            lines.append(line)
         lines += [f"- {e.camera_id} excluded ({e.code}): {e.detail}" for e in missing]
+        discussion = (
+            "The cameras disagreed by more than the threshold, so each re-checked its reading once "
+            "against the other's before these final readings were taken.\n"
+            if revised_after_discussion else ""
+        )
         report = await site_agents.explain_verdict(
             f"Date: {date_iso}\nReadings:\n" + "\n".join(lines) + "\n"
             f"Cameras counted (equal weight): {', '.join(r.camera_label for r in included)}\n"
-            f"Mean clearance {mean}%, range {low}% to {high}%, spread {spread}% "
+            f"Mean progress {mean}%, range {low}% to {high}%, spread {spread}% "
             f"(dispute threshold {settings.DISPARITY_THRESHOLD}%).\n"
+            f"{discussion}"
             f"Verdict determined by the project rules: {verdict}"
         )
         return Arbitration(
             verdict=verdict,
+            revised_after_discussion=revised_after_discussion,
             included_cameras=[r.camera_id for r in included],
             excluded_cameras=excluded,
             clearance_percent=mean,
