@@ -67,7 +67,7 @@ export default function VelocityCurve({ state, selectedDate, onSelectDate }) {
         <div>
           <h2 className="text-base font-semibold text-ink flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-accent" />
-            Site Clearance Velocity Curve ({start_date} – {end_date})
+            Site Progress Curve, since each camera's baseline ({start_date} – {end_date})
           </h2>
           <p className="text-xs text-muted">
             {total_weeks} weekly milestones. The line is the equal-weight mean of the cameras that counted; dots are each camera's own reading.

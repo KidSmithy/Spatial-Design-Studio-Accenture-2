@@ -9,7 +9,7 @@ import ClipPlayer from './ClipPlayer';
 
 const EVENT_STYLE = {
   PROGRESS: { icon: TrendingUp, label: 'Progress' },
-  REGRESSION: { icon: TrendingDown, label: 'Clearance drop' },
+  REGRESSION: { icon: TrendingDown, label: 'Progress drop' },
   DISPUTE: { icon: AlertTriangle, label: 'Cameras disagree' },
   OCCLUSION: { icon: EyeOff, label: 'View blocked' },
   TREES_BOXED: { icon: TreePine, label: 'Tree protection' },
@@ -161,9 +161,9 @@ function TrendChart({ series, events }) {
   const marked = events.filter((e) => e.severity !== 'info' && indexOfDate(e.date) >= 0);
 
   return (
-    <section aria-label="Clearance trend" className="bg-panel border border-line rounded-xl p-4">
-      <p className="text-sm font-semibold mb-1">Clearance in this period</p>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label="Clearance percent at each weekly milestone">
+    <section aria-label="Progress trend" className="bg-panel border border-line rounded-xl p-4">
+      <p className="text-sm font-semibold mb-1">Progress since baseline in this period</p>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label="Progress percent at each weekly milestone">
         {[0, 50, 100].map((v) => (
           <g key={v}>
             <line x1={PX} x2={W - PX} y1={y(v)} y2={y(v)} stroke="#E2E0D8" strokeDasharray="3 4" />
@@ -208,7 +208,7 @@ function TrendChart({ series, events }) {
   );
 }
 
-function EventCard({ event, onAsk, onOpenCameras }) {
+function EventCard({ event, onAsk, onOpenCameras, compareLabel }) {
   const style = EVENT_STYLE[event.type] || EVENT_STYLE.OCCLUSION;
   const Icon = style.icon;
   // The camera that best shows the event goes first
@@ -245,11 +245,18 @@ function EventCard({ event, onAsk, onOpenCameras }) {
                 {f.camera_label} • {showTimestamp(f.timestamp).slice(11)}
               </span>
             </div>
-            <figcaption className="text-[11px] text-muted leading-snug">
-              <span className={f.included ? 'text-positive font-semibold' : 'text-warn font-semibold'}>
-                {f.included ? 'Counted' : 'Left out'}
-              </span>
-              {f.evidence ? ` — ${f.evidence}` : ''}
+            <figcaption className="text-[11px] text-muted leading-snug space-y-1">
+              <p>
+                <span className={f.included ? 'text-positive font-semibold' : 'text-warn font-semibold'}>
+                  {f.included ? 'Counted' : 'Left out'}
+                </span>
+                {f.clearance_percent != null ? ` • progress ${f.clearance_percent}%` : ''}
+                {f.evidence ? ` — ${f.evidence}` : ''}
+              </p>
+              {f.comparison && <p><span className="font-semibold text-ink">Compared with {compareLabel}:</span> {f.comparison}</p>}
+              {f.progress_dropped && (
+                <p className="text-critical"><span className="font-semibold">Progress dropped.</span> {f.drop_explanation}</p>
+              )}
             </figcaption>
           </figure>
         ))}
@@ -275,7 +282,7 @@ function EventCard({ event, onAsk, onOpenCameras }) {
 
 function MilestoneRow({ m }) {
   const [open, setOpen] = useState(false);
-  const change = m.change_from_previous;
+  const change = m.change_vs_reference;
   return (
     <div className="border-b border-line last:border-b-0">
       <button
@@ -287,10 +294,16 @@ function MilestoneRow({ m }) {
           <span className="font-mono text-muted w-24">W{m.week} {m.date.slice(5)}</span>
           <span className="font-semibold">{m.clearance_percent}%</span>
           {change !== null && change !== 0 && (
-            <span className={`text-xs font-mono ${change > 0 ? 'text-positive' : 'text-critical'}`}>{signed(change)}</span>
+            <span
+              className={`text-xs font-mono ${change > 0 ? 'text-positive' : 'text-critical'}`}
+              title={`Change versus ${m.reference_label}`}
+            >
+              {signed(change)}
+            </span>
           )}
         </span>
         <span className="flex items-center gap-2">
+          {m.revised_after_discussion && <Chip className="bg-accent/10 text-accent border-accent/40">cameras re-checked</Chip>}
           <Chip className="bg-canvas text-muted border-line">{m.verdict.replace('_', ' ')}</Chip>
           <ChevronDown className={`w-4 h-4 text-muted transition ${open ? 'rotate-180' : ''}`} />
         </span>
@@ -298,12 +311,29 @@ function MilestoneRow({ m }) {
       {open && (
         <div className="px-4 pb-4 space-y-2 text-sm">
           <p className="leading-relaxed">{m.reasoning}</p>
-          <ul className="space-y-1 text-xs text-muted">
+          <p className="text-xs text-muted font-mono">
+            {change === null ? `No milestone to compare with (${m.reference_label}).` : `${signed(change)} points versus ${m.reference_label}.`}
+          </p>
+          <ul className="space-y-3 text-xs text-muted">
             {m.frames.map((f) => (
-              <li key={f.camera_id}>
-                <span className="font-semibold text-ink">{f.camera_label}</span>{' '}
-                <span className={f.included ? 'text-positive' : 'text-warn'}>({f.included ? 'counted' : 'left out'})</span>:{' '}
-                {f.evidence}
+              <li key={f.camera_id} className="flex gap-3">
+                {f.baseline_frame_url && (
+                  <figure className="shrink-0 w-28">
+                    <img src={f.baseline_frame_url} alt={`${f.camera_label} baseline`} className="w-full aspect-video object-cover rounded border border-line" />
+                    <figcaption className="text-[10px] text-center mt-0.5">Baseline</figcaption>
+                  </figure>
+                )}
+                <div className="space-y-0.5">
+                  <p>
+                    <span className="font-semibold text-ink">{f.camera_label}</span>{' '}
+                    <span className={f.included ? 'text-positive' : 'text-warn'}>({f.included ? 'counted' : 'left out'})</span>
+                    {f.clearance_percent != null ? ` progress ${f.clearance_percent}%` : ''}: {f.evidence}
+                  </p>
+                  {f.comparison && <p><span className="font-semibold text-ink">Versus {m.reference_label}:</span> {f.comparison}</p>}
+                  {f.progress_dropped && (
+                    <p className="text-critical"><span className="font-semibold">Progress dropped.</span> {f.drop_explanation}</p>
+                  )}
+                </div>
               </li>
             ))}
           </ul>
@@ -327,7 +357,7 @@ export default function InsightsPage({ timeline, selectedDate, onSelectDate, onA
   const month = months.includes(monthPick) ? monthPick : weekDate ? weekDate.slice(0, 7) : '';
 
   const [start, end] = !weekDate ? ['', ''] : mode === 'week' ? [weekDate, weekDate] : monthRange(month);
-  const query = start ? `start=${start}&end=${end}` : '';
+  const query = start ? `start=${start}&end=${end}&compare=${mode}` : '';
   const insights = useRequest(query ? `/api/insights?${query}` : null);
   // Regenerate applies only to the period it was clicked for; `n` makes each click a new request
   const forceRefresh = refresh.query === query ? `&refresh=true&n=${refresh.n}` : '';
@@ -445,12 +475,12 @@ export default function InsightsPage({ timeline, selectedDate, onSelectDate, onA
 
             {visibleEvents.length === 0 && (
               <div className="bg-panel border border-line rounded-xl p-5 text-sm text-muted">
-                No notable events in {data.label}. Readings changed by less than 8 points, the cameras agreed, and no camera was
+                No notable events in {data.label}. Progress changed by less than 8 points, the cameras agreed, and no camera was
                 lost. {routineCount > 0 ? 'Routine notices are hidden.' : ''}
               </div>
             )}
             {visibleEvents.map((e) => (
-              <EventCard key={e.id} event={e} onAsk={onAsk} onOpenCameras={onOpenCameras} />
+              <EventCard key={e.id} event={e} onAsk={onAsk} onOpenCameras={onOpenCameras} compareLabel={mode === 'week' ? 'the previous week' : 'a month earlier'} />
             ))}
               </section>
             </div>
@@ -462,7 +492,7 @@ export default function InsightsPage({ timeline, selectedDate, onSelectDate, onA
 
           <section aria-label="Period figures" className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
             <Stat
-              label="Clearance"
+              label="Progress since start"
               value={`${data.stats.end_clearance_percent}%`}
               sub={`${signed(data.stats.clearance_change)} pts vs ${data.series[0].in_period ? 'period start' : 'previous week'}`}
               tone={data.stats.clearance_change < 0 ? 'text-critical' : 'text-accent'}

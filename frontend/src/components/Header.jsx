@@ -33,6 +33,7 @@ export default function Header({ backendReachable, onRefresh, refreshing, projec
           ['overview', 'Overview'],
           ['insights', 'Insights'],
           ['cameras', 'Cameras'],
+          ['baseline', 'Baseline'],
         ].map(([id, text]) => (
           <button
             key={id}

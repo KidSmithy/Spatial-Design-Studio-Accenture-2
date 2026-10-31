@@ -28,7 +28,7 @@ export default function KpiRibbon({ state }) {
       <div className={card}>
         <div>
           <div className="flex items-center justify-between">
-            <span className={label}>Site Clearance</span>
+            <span className={label}>Progress Since Start</span>
             <TrendingUp className="w-4 h-4 text-accent" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">

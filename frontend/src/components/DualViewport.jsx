@@ -34,6 +34,12 @@ function fromMilestone(m) {
       scraped: c.surface_scraped_pct,
       obstructed: c.occlusion_observed,
       evidence: c.evidence,
+      baselineUrl: c.baseline_frame_url,
+      weekNote: c.change_since_previous_week,
+      monthNote: c.change_since_previous_month,
+      dropped: !!c.progress_dropped,
+      dropExplanation: c.drop_explanation,
+      originalClearance: c.original_clearance_pct,
     })),
   };
 }
@@ -61,6 +67,12 @@ function fromInvestigation(r) {
       scraped: c.measurement ? c.measurement.surface_scraped_percent : null,
       obstructed: c.measurement ? c.measurement.canopy_occlusion_observed : null,
       evidence: c.measurement ? c.measurement.evidence : null,
+      baselineUrl: c.baseline_frame_url,
+      weekNote: c.measurement ? c.measurement.change_since_previous_week : null,
+      monthNote: c.measurement ? c.measurement.change_since_previous_month : null,
+      dropped: c.measurement ? c.measurement.progress_dropped : false,
+      dropExplanation: c.measurement ? c.measurement.drop_explanation : null,
+      originalClearance: null,
     })),
   };
 }
@@ -106,9 +118,15 @@ function CameraPanel({ cam, date }) {
       {active && (
         <div className="p-3 bg-panel text-xs border-t border-line font-mono space-y-1">
           <div className="flex justify-between">
-            <span className="text-muted">Clearance / scraped</span>
+            <span className="text-muted">Progress since baseline / scraped</span>
             <span className="text-ink">{cam.clearance}% / {cam.scraped}%</span>
           </div>
+          {cam.originalClearance != null && cam.originalClearance !== cam.clearance && (
+            <div className="flex justify-between">
+              <span className="text-muted">Before the cameras re-checked</span>
+              <span className="text-ink">{cam.originalClearance}%</span>
+            </div>
+          )}
           <div className="flex justify-between">
             <span className="text-muted">View obstructed</span>
             <span className={cam.obstructed ? 'text-warn' : 'text-ink'}>{cam.obstructed ? 'Yes' : 'No'}</span>
@@ -117,6 +135,23 @@ function CameraPanel({ cam, date }) {
             <p className="text-[11px] text-warn font-sans">{cam.exclusionDetail}</p>
           )}
           <p className="text-[11px] text-muted font-sans pt-1">{cam.evidence}</p>
+          {cam.dropped && (
+            <p className="text-[11px] text-critical font-sans">
+              <span className="font-semibold">Progress dropped.</span> {cam.dropExplanation}
+            </p>
+          )}
+          {(cam.weekNote || cam.monthNote) && (
+            <div className="text-[11px] text-muted font-sans space-y-0.5 pt-1">
+              {cam.weekNote && <p><span className="font-semibold text-ink">Since last week:</span> {cam.weekNote}</p>}
+              {cam.monthNote && <p><span className="font-semibold text-ink">Since last month:</span> {cam.monthNote}</p>}
+            </div>
+          )}
+          {cam.baselineUrl && (
+            <details className="pt-1 font-sans">
+              <summary className="cursor-pointer text-[11px] text-accent">Show baseline image</summary>
+              <img src={cam.baselineUrl} alt={`${cam.label} baseline`} className="mt-1 w-full rounded border border-line" />
+            </details>
+          )}
         </div>
       )}
     </div>

@@ -62,10 +62,11 @@ export default function InspectionChat({ selectedDate, onInvestigate }) {
     lastRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }, [messages.length]);
 
-  const send = async (text, date) => {
+  const send = async (text, date, { retry = false } = {}) => {
     const query = text.trim();
     if (!query || !date || sending) return;
-    setMessages((prev) => [...prev, { role: 'user', text: query, date }]);
+    // A retry replaces the failed attempt instead of repeating the question
+    setMessages((prev) => (retry ? prev.filter((m) => !(m.role === 'error' && m.query === query && m.date === date)) : [...prev, { role: 'user', text: query, date }]));
     setInput('');
     setSending(true);
     try {
@@ -133,7 +134,7 @@ export default function InspectionChat({ selectedDate, onInvestigate }) {
                 </p>
                 <p className="text-xs mt-1 break-words">{m.text}</p>
                 <button
-                  onClick={() => send(m.query, m.date)}
+                  onClick={() => send(m.query, m.date, { retry: true })}
                   disabled={sending}
                   className="mt-2 text-xs px-2.5 py-1 rounded-md bg-critical text-white disabled:opacity-50"
                 >
