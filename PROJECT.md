@@ -55,7 +55,12 @@ All error bodies are `{"detail": "<message>"}`.
 ```
 python -m backend.build_timeline            # all milestones (resumable)
 python -m backend.build_timeline --weeks 3  # trial run
+python -m backend.build_timeline --fresh    # measure every week again, swap in when done
 ```
+`--fresh` writes to `backend/data/timeline_rebuild/` and replaces `backend/data/timeline/` only if every week succeeds;
+the old timeline is kept as `backend/data/timeline_backup/`. The Baseline page in the UI runs the same rebuild.
+Progress is measured against each camera's baseline (its first usable frame, or an image uploaded on the Baseline page),
+so rebuild after changing a baseline.
 Model calls are throttled (`BUILD_MIN_CALL_INTERVAL_SECONDS`). 429 / RESOURCE_EXHAUSTED and transient 503 are
 retried with exponential backoff and jitter (`BUILD_MAX_ATTEMPTS`); every other error stops the run. Each finished week
 is saved before the next starts. Storage is one JSON file per week plus `manifest.json` in
