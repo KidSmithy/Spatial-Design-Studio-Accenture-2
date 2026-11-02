@@ -30,7 +30,10 @@ be measured, the API returns an error and the UI shows it. Nothing is substitute
 - Python 3.11+
 - Node.js 18+
 - A Gemini API key
-- Source videos `video1.mp4` and `video2.mp4` in the project root (see `CAMERAS` in `backend/config.py`)
+- Source videos placed directly in the project root directory:
+  - `video1.mp4` (Camera 1)
+  - `video2.mp4` (Camera 2)
+  *(Configured under `CAMERAS` in `backend/config.py`)*
 
 ## Setup
 
@@ -126,14 +129,18 @@ Settings live in `backend/config.py`. The main ones:
 ## Project layout
 
 ```
-backend/
-  main.py  config.py  build_timeline.py
-  agents/        ADK agents and tools
-  models/        Pydantic schemas
-  routers/       kpi, timeline, investigate, insights, clips, chat, baseline
-  services/      video clock, footage, video, agent, progress, reference frames, baselines, rebuild job, timeline, storage, calendar
-  data/          clock probe cache, stored timeline (plus timeline_backup after a rebuild), uploaded-baseline index
-frontend/src/    App.jsx, api.js, components/
+Spatial-Design-Studio-Accenture-2/
+├── video1.mp4          # Source video for Camera 1 (root level)
+├── video2.mp4          # Source video for Camera 2 (root level)
+├── .env                # Gemini API key
+├── backend/
+│   main.py  config.py  build_timeline.py
+│   agents/             ADK agents and tools
+│   models/             Pydantic schemas
+│   routers/            kpi, timeline, investigate, insights, clips, chat, baseline
+│   services/           video clock, footage, video, agent, progress, reference frames, baselines, rebuild job, timeline, storage, calendar
+│   data/               clock probe cache, stored timeline (plus timeline_backup after a rebuild), uploaded-baseline index
+└── frontend/src/       App.jsx, api.js, components/
 ```
 
 ## Notes

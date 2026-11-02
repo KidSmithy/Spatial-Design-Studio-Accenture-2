@@ -1,0 +1,18 @@
+{
+  "headline": "Site progress reached 5.0% on 2025-10-29 based on a single counted camera showing pit widening and tree removal.",
+  "summary": "For the Week 4 period on 2025-10-29, measured progress increased from 3.0% to 5.0%, marking a 2.0-point gain, with surface scraped standing at 68.0%. The milestone received a SINGLE_SOURCE verdict because Camera 2 was excluded after tree canopies and roadways obstructed its view. Visible work reported by Camera 1 included widening and leveling of the west excavation pit, removal of the central-right boxed oak tree, and expanded spoil piles across the central pad. Multiple excavators and bulldozers were recorded actively operating across the central zone.",
+  "key_findings": [
+    "Progress increased by 2.0 percentage points to 5.0% on 2025-10-29, up from 3.0% before the period.",
+    "Surface scraped stood at 68.0% at the end of the period on 2025-10-29.",
+    "Camera 1 recorded the removal of the large boxed oak tree in the center-right, leaving an empty staging ring.",
+    "Camera 2 footage began on 2025-10-29 but was excluded due to foreground tree canopies and roadways obscuring substantial site areas."
+  ],
+  "recommendations": [
+    "Check Camera 2 mounting location to address foreground tree canopies and roadway obstructions."
+  ],
+  "caveats": [
+    "The period evaluation depends on a single counted camera (Camera 1) due to Camera 2 being obstructed.",
+    "Data is sampled from one snapshot near 12:00 per week rather than continuous monitoring.",
+    "Percentages represent visual estimates by a vision model and describe only the portion of the site visible to Camera 1 relative to its baseline."
+  ]
+}
