@@ -40,7 +40,6 @@ export default function ClipPlayer({ date, cameraId, poster, label }) {
         controls
         autoPlay
         muted
-        loop
         playsInline
         aria-label={`${label || cameraId} clip at ${clip.timestamp}`}
         className="absolute inset-0 w-full h-full object-cover bg-ink"

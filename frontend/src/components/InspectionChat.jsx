@@ -2,13 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { MessageSquareText, Send, Loader2, AlertTriangle, CalendarDays, Bot } from 'lucide-react';
 import CameraFindings from './CameraFindings';
 
-// Each question goes to the vision agents together with the date chosen in Daily Footage. The answer
-// is what they report for that day's footage: a clip plus findings for each camera.
+// Suggestions tailored for demolition and site clearing operations
 const SUGGESTIONS = [
-  'Inspect excavator activity and tree root trenching',
-  'How many people are on site and what are they doing?',
-  'Is the tree protection intact?',
-  'Is soil being hauled or loaded onto trucks?',
+  'Inspect excavator activity and debris removal',
+  'How many workers and heavy machines are active?',
+  'Which sections of the building structure have been torn down?',
+  'Is rubble or concrete being loaded onto haul trucks?',
 ];
 
 function Reply({ result, query }) {

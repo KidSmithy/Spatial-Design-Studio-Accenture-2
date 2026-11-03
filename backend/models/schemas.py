@@ -22,15 +22,17 @@ class FrameTimestamp(BaseModel):
 
 
 class MachineryAnalysis(BaseModel):
-    """ADK VisionAnalyst output for a single camera frame."""
-    active_machinery: List[str] = Field(description="Machinery visibly operating in the frame. Empty list if none.")
-    idle_equipment: List[str] = Field(description="Machinery visibly stationary in the frame. Empty list if none.")
-    motion_state: str = Field(description="Short description of the motion/activity visible in the frame")
+    """ADK VisionAnalyst output for a 5.5-second video clip."""
+    active_machinery: List[str] = Field(description="Machinery visibly operating in the video clip. Empty list if none.")
+    idle_equipment: List[str] = Field(description="Machinery visibly stationary in the video clip. Empty list if none.")
+    motion_state: str = Field(description="Short description of the motion/activity visible in the video clip")
     worker_count: int = Field(ge=0, description="Number of people visible on the ground. 0 if none are visible.")
-    tree_boxing_status: str = Field(description="State of any tree protection or root containment visible in the frame. 'None visible' if there is none.")
-    ground_scraping_percent: float = Field(ge=0, le=100, description="Percent of the ground surface in view that is visibly stripped of its original surface in this frame")
-    gemini_summary: str = Field(description="Two to three sentence forensic summary of what is visible")
+    worker_operations: List[str] = Field(default_factory=list, description="Specific operations or activities workers are actively performing during the clip (e.g. tree boxing, surveying, hand clearing, guiding machinery, walking). Empty list if none.")
+    tree_boxing_status: str = Field(description="State of any tree protection or root containment visible in the clip. 'None visible' if there is none.")
+    ground_scraping_percent: float = Field(ge=0, le=100, description="Percent of the ground surface in view that is visibly stripped of its original surface in this clip")
+    gemini_summary: str = Field(description="Two to three sentence forensic summary of what is visible in the clip")
     soil_hauling_detected: bool = Field(description="True only if soil is visibly being hauled or loaded onto trucks")
+    hauling_movements: List[str] = Field(default_factory=list, description="Specific hauling or transport movements observed (e.g. dump truck departing site, loader filling dump truck, vehicle transit). Empty list if none.")
     safety_silt_fence_intact: bool = Field(description="True only if a perimeter silt fence is visible and intact")
 
 
@@ -198,6 +200,7 @@ class KpiResponse(BaseModel):
 class InvestigateRequest(BaseModel):
     date: str = Field(..., description="Target investigation date (YYYY-MM-DD)")
     query: str = Field("Inspect excavator activity and tree root trenching", description="Forensic inspection query")
+    zone: Optional[str] = Field("spidle", description="Zone ID: spidle | cambridge")
 
 
 class InvestigateCamera(BaseModel):

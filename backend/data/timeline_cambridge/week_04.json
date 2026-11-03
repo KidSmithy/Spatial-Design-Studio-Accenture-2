@@ -1,0 +1,41 @@
+{
+  "week": 4,
+  "date": "2026-01-22",
+  "readings": [
+    {
+      "camera_id": "cambridge_cam",
+      "camera_label": "Cambridge Hall Demolition Camera",
+      "timestamp": "2026-01-22T12:00:00",
+      "frame_url": "/media/frames/cambridge/cambridge_2026-01-22.jpg",
+      "baseline_frame_url": "/media/frames/cambridge/cambridge_2026-01-01.jpg",
+      "baseline_anchor_percent": 0.0,
+      "measurement": {
+        "site_in_view": true,
+        "share_of_remaining_cleared_percent": 8.0,
+        "surface_scraped_percent": 0.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "change_since_previous_week": "Initial structural demolition has commenced on the far left wing of the building, resulting in a large pile of rubble while interior gutting and window sash removal is complete across the main facade.",
+        "change_since_previous_month": "Demolition work has initiated with the building facade stripped of windows and the beginning of mechanical demolition and collapse on the left wing.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "Window panes and frames have been completely removed across all visible stories of the brick facade. An excavator and a large pile of collapsed brick and concrete rubble are visible at the far left edge of the structure, indicating active teardown of the adjacent wing.",
+        "clearance_percent": 8.0
+      },
+      "original_measurement": null
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "revised_after_discussion": false,
+    "included_cameras": [
+      "cambridge_cam"
+    ],
+    "excluded_cameras": [],
+    "clearance_percent": 8.0,
+    "clearance_min_pct": 8.0,
+    "clearance_max_pct": 8.0,
+    "spread_pct": 0.0,
+    "reasoning": "Single elevated camera monitoring Cambridge Hall Demolition. Demolition progress measured at 8.0%. Window panes and frames have been completely removed across all visible stories of the brick facade. An excavator and a large pile of collapsed brick and concrete rubble are visible at the far left edge of the structure, indicating active teardown of the adjacent wing."
+  }
+}

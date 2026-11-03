@@ -1,14 +1,17 @@
-from fastapi import APIRouter
+from typing import Optional
+from fastapi import APIRouter, HTTPException, Query
 from backend.models.schemas import TimelineResponse
-from backend.services.timeline_service import timeline_service
+from backend.services.zone_service import zone_service
 
 router = APIRouter()
 
 
 @router.get("/timeline", response_model=TimelineResponse, summary="Get Weekly Project Milestone Timeline")
-def get_timeline():
+def get_timeline(zone: Optional[str] = Query("spidle", description="Zone ID: spidle | cambridge")):
     """
-    The weekly milestone timeline, read from the measured cache. Returns 503 if the cache has not
-    been fully built (python -m backend.build_timeline). Never generates data during a request.
+    The weekly milestone timeline for the requested demolition zone.
     """
-    return timeline_service.get_timeline()
+    try:
+        return zone_service.get_timeline(zone)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=str(exc))

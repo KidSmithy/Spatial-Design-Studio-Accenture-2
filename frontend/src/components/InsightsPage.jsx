@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  Sparkles, ChevronLeft, ChevronRight, RefreshCw, TrendingUp, TrendingDown, AlertTriangle, EyeOff, TreePine,
+  FileText, ChevronLeft, ChevronRight, RefreshCw, TrendingUp, TrendingDown, AlertTriangle, EyeOff, TreePine,
   Video, VideoOff, MessageCircle, Camera, ChevronDown, Info,
 } from 'lucide-react';
 import { api, showTimestamp } from '../api';
@@ -76,62 +76,68 @@ function Stat({ label, value, sub, tone = 'text-ink' }) {
 
 function Narrative({ state, onRegenerate }) {
   return (
-    <section aria-label="AI briefing" className="bg-panel border border-line rounded-xl p-5 border-l-4 border-l-accent">
-      <div className="flex items-center justify-between gap-3 mb-3">
-        <div className="flex items-center gap-2 text-sm font-semibold">
-          <Sparkles className="w-4 h-4 text-accent" />
-          AI briefing
-          <Chip className="bg-accent/10 text-accent border-accent/40">Gemini via ADK</Chip>
+    <section aria-label="Period briefing" className="bg-panel border border-line rounded-xl p-5 md:p-6 space-y-4">
+      <div className="flex items-center justify-between gap-3 pb-3 border-b border-line">
+        <div className="flex items-center gap-2.5">
+          <FileText className="w-4 h-4 text-ink/70" />
+          <h2 className="text-sm font-semibold tracking-wide uppercase text-ink">
+            Period Synthesis & Inspection Dispatch
+          </h2>
         </div>
         {state.data && (
           <button
             onClick={onRegenerate}
-            className="flex items-center gap-1.5 text-xs text-muted hover:text-ink transition"
-            title="Ask the model to write this briefing again"
+            className="flex items-center gap-1.5 text-xs font-mono text-muted hover:text-ink transition"
+            title="Re-run synthesis from the stored measurements"
           >
-            <RefreshCw className="w-3.5 h-3.5" /> Regenerate
+            <RefreshCw className="w-3.5 h-3.5" /> Re-run synthesis
           </button>
         )}
       </div>
 
       {state.loading && (
-        <div role="status" className="space-y-2.5 animate-pulse">
+        <div role="status" className="space-y-2.5 py-2 animate-pulse">
           <div className="h-4 bg-line rounded w-3/4" />
           <div className="h-3 bg-line rounded w-full" />
           <div className="h-3 bg-line rounded w-11/12" />
           <div className="h-3 bg-line rounded w-2/3" />
-          <p className="text-xs text-muted font-mono pt-1">Writing the briefing from the stored measurements… about 15 s the first time.</p>
+          <p className="text-xs text-muted font-mono pt-1">Synthesizing briefing from recorded measurements… about 15 s the first time.</p>
         </div>
       )}
 
-      {state.error && <ErrorBox title="The AI briefing could not be written" error={state.error} />}
+      {state.error && <ErrorBox title="The synthesis briefing could not be generated" error={state.error} />}
 
       {state.data && (
-        <div className="space-y-3 text-sm">
-          <p className="text-base font-semibold text-ink">{state.data.headline}</p>
-          <p className="text-ink/90 leading-relaxed">{state.data.summary}</p>
+        <div className="space-y-4 text-sm">
+          <div>
+            <p className="text-base font-semibold text-ink leading-snug">{state.data.headline}</p>
+            <p className="text-ink/90 leading-relaxed mt-1.5">{state.data.summary}</p>
+          </div>
+
           {state.data.key_findings.length > 0 && (
-            <div>
-              <p className="text-[11px] font-medium text-muted uppercase tracking-wider mb-1">Key findings</p>
-              <ul className="list-disc pl-5 space-y-1">
+            <div className="pt-2 border-t border-line/60">
+              <p className="text-[11px] font-mono font-medium text-muted uppercase tracking-wider mb-2">Key findings</p>
+              <ul className="list-disc pl-5 space-y-1 text-ink/85">
                 {state.data.key_findings.map((f) => (
                   <li key={f}>{f}</li>
                 ))}
               </ul>
             </div>
           )}
+
           {state.data.recommendations.length > 0 && (
-            <div>
-              <p className="text-[11px] font-medium text-muted uppercase tracking-wider mb-1">Suggested checks</p>
-              <ul className="list-disc pl-5 space-y-1">
+            <div className="pt-2 border-t border-line/60">
+              <p className="text-[11px] font-mono font-medium text-muted uppercase tracking-wider mb-2">Suggested checks & action items</p>
+              <ul className="list-disc pl-5 space-y-1 text-ink/85">
                 {state.data.recommendations.map((f) => (
                   <li key={f}>{f}</li>
                 ))}
               </ul>
             </div>
           )}
+
           {state.data.caveats.length > 0 && (
-            <div className="rounded-lg bg-canvas border border-line p-3 text-xs text-muted">
+            <div className="rounded-lg bg-canvas border border-line p-3 text-xs text-muted mt-3">
               <p className="flex items-center gap-1.5 font-medium text-ink mb-1">
                 <Info className="w-3.5 h-3.5" /> Limits of this data
               </p>
@@ -231,12 +237,12 @@ function EventCard({ event, onAsk, onOpenCameras, compareLabel }) {
 
       {event.detail && (
         <div className="text-sm text-ink/90">
-          <p className="text-[11px] font-medium text-muted uppercase tracking-wider mb-0.5">AI reasoning on record</p>
+          <p className="text-[11px] font-medium text-muted uppercase tracking-wider mb-0.5">Arbiter Record</p>
           <p className="leading-relaxed">{event.detail}</p>
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4">
+      <div className={`grid ${frames.length > 1 ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'} gap-4`}>
         {frames.map((f) => (
           <figure key={f.camera_id} className="space-y-1.5">
             <div className="relative aspect-video rounded-lg overflow-hidden bg-ink">
@@ -343,7 +349,7 @@ function MilestoneRow({ m }) {
   );
 }
 
-export default function InsightsPage({ timeline, selectedDate, onSelectDate, onAsk, onOpenCameras }) {
+export default function InsightsPage({ timeline, selectedDate, onSelectDate, onAsk, onOpenCameras, zone = 'spidle' }) {
   const [mode, setMode] = useState('week');
   const [monthPick, setMonthPick] = useState('');
   const [showRoutine, setShowRoutine] = useState(false);
@@ -357,7 +363,7 @@ export default function InsightsPage({ timeline, selectedDate, onSelectDate, onA
   const month = months.includes(monthPick) ? monthPick : weekDate ? weekDate.slice(0, 7) : '';
 
   const [start, end] = !weekDate ? ['', ''] : mode === 'week' ? [weekDate, weekDate] : monthRange(month);
-  const query = start ? `start=${start}&end=${end}&compare=${mode}` : '';
+  const query = start ? `start=${start}&end=${end}&compare=${mode}&zone=${encodeURIComponent(zone)}` : '';
   const insights = useRequest(query ? `/api/insights?${query}` : null);
   // Regenerate applies only to the period it was clicked for; `n` makes each click a new request
   const forceRefresh = refresh.query === query ? `&refresh=true&n=${refresh.n}` : '';
@@ -451,10 +457,8 @@ export default function InsightsPage({ timeline, selectedDate, onSelectDate, onA
 
       {data && (
         <>
-          {/* Footage on the left, AI briefing on the right. Below xl the briefing stacks on top. */}
-          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,5fr)_minmax(0,3fr)] gap-6 items-start">
-            <div className="space-y-6 min-w-0">
-              <section aria-label="Incidents and events" className="space-y-3">
+          {/* Full-width Incidents and events */}
+          <section aria-label="Incidents and events" className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 className="text-base font-semibold">Incidents and events</h2>
@@ -482,13 +486,10 @@ export default function InsightsPage({ timeline, selectedDate, onSelectDate, onA
             {visibleEvents.map((e) => (
               <EventCard key={e.id} event={e} onAsk={onAsk} onOpenCameras={onOpenCameras} compareLabel={mode === 'week' ? 'the previous week' : 'a month earlier'} />
             ))}
-              </section>
-            </div>
+          </section>
 
-            <div className="order-first xl:order-none xl:sticky xl:top-24 xl:max-h-[calc(100vh-7rem)] xl:overflow-y-auto min-w-0">
-              <Narrative state={narrative} onRegenerate={() => setRefresh({ query, n: refresh.n + 1 })} />
-            </div>
-          </div>
+          {/* Period synthesis dispatch below incidents */}
+          <Narrative state={narrative} onRegenerate={() => setRefresh({ query, n: refresh.n + 1 })} />
 
           <section aria-label="Period figures" className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
             <Stat

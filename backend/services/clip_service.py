@@ -19,6 +19,23 @@ class UnknownCamera(ValueError):
 async def make_clip(date_text: str, camera_id: str) -> ClipResponse:
     """Raises ValueError (bad date), UnknownCamera, or NoFootageError (that camera has nothing near the reference time)."""
     day = calendar_service.parse_date(date_text)
+
+    # Check for zone-specific cameras (e.g. spidle_cam, cambridge_cam)
+    from backend.services.zone_service import zone_service
+    for zid, zcfg in settings.ZONES.items():
+        if zid in camera_id.lower():
+            clip_data = zone_service.slice_clip(zcfg, day)
+            return ClipResponse(
+                date=day.isoformat(),
+                camera_id=camera_id,
+                camera_label=f"{zcfg.name} Camera",
+                timestamp=f"{day.isoformat()}T12:00:00",
+                frame_url=clip_data["keyframe_url"],
+                video_url=clip_data["video_url"],
+                duration_seconds=clip_data["duration_seconds"],
+                resolution=clip_data["resolution"],
+            )
+
     camera = next((c for c in settings.CAMERAS if c.id == camera_id), None)
     if camera is None:
         raise UnknownCamera(f"Unknown camera {camera_id!r}. Cameras: {[c.id for c in settings.CAMERAS]}")

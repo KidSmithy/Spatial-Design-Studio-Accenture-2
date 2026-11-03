@@ -21,35 +21,53 @@ export default function CameraFindings({ cam }) {
           </span>
         </div>
         <div className="relative aspect-video bg-ink">
-          <video key={cam.video_url} controls loop autoPlay muted playsInline className="w-full h-full object-contain" src={cam.video_url}>
+          <video key={cam.video_url} controls autoPlay muted playsInline className="w-full h-full object-contain" src={cam.video_url}>
             Your browser does not support the video tag.
           </video>
         </div>
       </div>
 
       <div className="lg:col-span-5 bg-canvas border border-line rounded-xl p-4 space-y-3 shadow-md">
-        <span className="text-xs font-bold text-ink uppercase tracking-wider flex items-center gap-1.5 border-b border-line pb-2">
-          <Activity className="w-4 h-4 text-concrete" /> ADK vision findings
-        </span>
+        <div className="flex items-center justify-between border-b border-line pb-2">
+          <span className="text-xs font-bold text-ink uppercase tracking-wider flex items-center gap-1.5">
+            <Activity className="w-4 h-4 text-concrete" /> ADK Video Motion Findings
+          </span>
+          <span className="px-2 py-0.5 rounded bg-positive/10 text-positive border border-positive/30 text-[10px] font-mono font-bold">
+            Video Native
+          </span>
+        </div>
 
         <p className="text-xs text-ink leading-relaxed bg-canvas p-3 rounded-lg border border-line">
           {a.gemini_summary}
         </p>
 
         <div>
-          <span className="text-[11px] font-semibold text-muted uppercase tracking-wider block mb-1">Active machinery</span>
+          <span className="text-[11px] font-semibold text-muted uppercase tracking-wider block mb-1">Active machinery (in motion)</span>
           {a.active_machinery.length === 0 ? (
             <p className="text-xs text-muted font-mono">None visible</p>
           ) : (
             a.active_machinery.map((name) => (
               <div key={name} className="flex items-center gap-1.5 text-xs bg-panel px-3 py-1.5 rounded border border-line font-mono text-ink mb-1">
-                <Truck className="w-3.5 h-3.5 text-accent" /> {name}
+                <Truck className="w-3.5 h-3.5 text-accent animate-pulse" /> {name}
               </div>
             ))
           )}
           <span className="text-[11px] font-semibold text-muted uppercase tracking-wider block mt-2 mb-1">Idle equipment</span>
           <p className="text-xs text-ink font-mono">{a.idle_equipment.length === 0 ? 'None visible' : a.idle_equipment.join(', ')}</p>
         </div>
+
+        {a.hauling_movements && a.hauling_movements.length > 0 && (
+          <div>
+            <span className="text-[11px] font-semibold text-muted uppercase tracking-wider block mb-1">Hauling transit movements</span>
+            <div className="space-y-1">
+              {a.hauling_movements.map((move, idx) => (
+                <div key={idx} className="text-[11px] font-mono text-accent bg-accent/5 border border-accent/20 px-2 py-1 rounded">
+                  • {move}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="grid grid-cols-2 gap-2 text-xs font-mono">
           <div className="bg-canvas p-2 rounded border border-line">
@@ -63,6 +81,19 @@ export default function CameraFindings({ cam }) {
             </span>
           </div>
         </div>
+
+        {a.worker_operations && a.worker_operations.length > 0 && (
+          <div className="bg-canvas p-2.5 rounded border border-line">
+            <span className="text-[10px] text-muted block uppercase tracking-wider mb-1">Observed worker operations</span>
+            <div className="flex flex-wrap gap-1.5">
+              {a.worker_operations.map((op, idx) => (
+                <span key={idx} className="px-2 py-0.5 rounded bg-warn/10 text-warn border border-warn/30 text-[10px] font-mono font-medium">
+                  {op}
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
 
         <div className="space-y-1.5 text-[11px] font-mono">
           <div className="flex justify-between gap-3 bg-canvas px-2.5 py-1.5 rounded">

@@ -1,6 +1,8 @@
+from __future__ import annotations
+
 import os
 from pathlib import Path
-from typing import List
+from typing import Dict, List, Optional
 
 from pydantic import BaseModel
 from pydantic_settings import BaseSettings
@@ -25,6 +27,23 @@ class CameraConfig(BaseModel):
     path: Path
 
 
+class ZoneConfig(BaseModel):
+    """Configuration for a specific demolition project/zone."""
+    id: str
+    name: str
+    description: str
+    video_filename: str
+    start_date: str          # YYYY-MM-DD
+    end_date: str            # YYYY-MM-DD
+    active_start_sec: float  # Start of active demolition footage (skipping title)
+    active_end_sec: float    # End of active demolition footage (skipping outro)
+    milestone_interval_days: int = 7
+
+    @property
+    def video_path(self) -> Path:
+        return PROJECT_ROOT / self.video_filename
+
+
 class Settings(BaseSettings):
     APP_NAME: str = "Civil Construction Site Clearance Synthesis Platform"
     APP_VERSION: str = "1.0.0"
@@ -41,6 +60,69 @@ class Settings(BaseSettings):
     TIMELINE_DIR: Path = BACKEND_DIR / "data" / "timeline"
     BASELINES_DIR: Path = BACKEND_DIR / "media" / "baselines"
     BASELINES_FILE: Path = BACKEND_DIR / "data" / "baselines.json"
+
+    # Demolition & Clearance Project Sites
+    ZONES: dict[str, ZoneConfig] = {
+        "civil": ZoneConfig(
+            id="civil",
+            name="Civil Clearance & Earthworks",
+            description="Civil site clearance and earthworks from dual fixed cameras (October 2025 – October 2026)",
+            video_filename="video1.mp4",
+            start_date="2025-10-08",
+            end_date="2026-10-21",
+            active_start_sec=0.0,
+            active_end_sec=0.0,
+            milestone_interval_days=7,
+        ),
+        "spidle": ZoneConfig(
+            id="spidle",
+            name="Spidle Hall Demolition",
+            description="Auburn University Human Sciences Spidle Hall full demolition (October – November 2025)",
+            video_filename="spidle_hall.mp4",
+            start_date="2025-10-01",
+            end_date="2025-11-13",
+            active_start_sec=5.0,
+            active_end_sec=62.0,
+            milestone_interval_days=7,
+        ),
+        "cambridge": ZoneConfig(
+            id="cambridge",
+            name="Cambridge Hall Demolition",
+            description="Auburn University Cambridge Residence Hall demolition (January – March 2026)",
+            video_filename="cambridge_hall.mp4",
+            start_date="2026-01-01",
+            end_date="2026-03-31",
+            active_start_sec=5.5,
+            active_end_sec=85.0,
+            milestone_interval_days=7,
+        ),
+    }
+
+    def get_zone(self, zone_id: Optional[str] = None) -> ZoneConfig:
+        key = (zone_id or "civil").strip().lower()
+        if key in self.ZONES:
+            return self.ZONES[key]
+        return self.ZONES["civil"]
+
+    def get_timeline_dir(self, zone_id: Optional[str] = None) -> Path:
+        zone = self.get_zone(zone_id)
+        if zone.id == "civil":
+            return self.TIMELINE_DIR
+        tdir = self.DATA_DIR / f"timeline_{zone.id}"
+        tdir.mkdir(parents=True, exist_ok=True)
+        return tdir
+
+    def get_clips_dir(self, zone_id: Optional[str] = None) -> Path:
+        zone = self.get_zone(zone_id)
+        cdir = self.MEDIA_DIR / "clips" / zone.id
+        cdir.mkdir(parents=True, exist_ok=True)
+        return cdir
+
+    def get_frames_dir(self, zone_id: Optional[str] = None) -> Path:
+        zone = self.get_zone(zone_id)
+        fdir = self.MEDIA_DIR / "frames" / zone.id
+        fdir.mkdir(parents=True, exist_ok=True)
+        return fdir
 
     # Camera feeds. Dates, coverage and gaps are read from the footage itself, not set here.
     CAMERAS: List[CameraConfig] = [

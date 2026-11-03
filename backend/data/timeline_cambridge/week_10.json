@@ -1,0 +1,41 @@
+{
+  "week": 10,
+  "date": "2026-03-05",
+  "readings": [
+    {
+      "camera_id": "cambridge_cam",
+      "camera_label": "Cambridge Hall Demolition Camera",
+      "timestamp": "2026-03-05T12:00:00",
+      "frame_url": "/media/frames/cambridge/cambridge_2026-03-05.jpg",
+      "baseline_frame_url": "/media/frames/cambridge/cambridge_2026-01-01.jpg",
+      "baseline_anchor_percent": 0.0,
+      "measurement": {
+        "site_in_view": true,
+        "share_of_remaining_cleared_percent": 100.0,
+        "surface_scraped_percent": 95.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "change_since_previous_week": "Grading, earthmoving, and subgrade excavation continue across the leveled dirt lot with excavators repositioned on site.",
+        "change_since_previous_month": "Cambridge Hall has been entirely demolished, debris removed, and the building footprint cleared down to bare earth.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "Cambridge Hall is completely removed with zero remaining above-ground superstructure. The entire former building footprint is graded red dirt with central excavation pits, enclosed by silt/dust fencing, and active excavators stationed along the perimeter.",
+        "clearance_percent": 100.0
+      },
+      "original_measurement": null
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "revised_after_discussion": false,
+    "included_cameras": [
+      "cambridge_cam"
+    ],
+    "excluded_cameras": [],
+    "clearance_percent": 100.0,
+    "clearance_min_pct": 100.0,
+    "clearance_max_pct": 100.0,
+    "spread_pct": 0.0,
+    "reasoning": "Single elevated camera monitoring Cambridge Hall Demolition. Demolition progress measured at 100.0%. Cambridge Hall is completely removed with zero remaining above-ground superstructure. The entire former building footprint is graded red dirt with central excavation pits, enclosed by silt/dust fencing, and active excavators stationed along the perimeter."
+  }
+}

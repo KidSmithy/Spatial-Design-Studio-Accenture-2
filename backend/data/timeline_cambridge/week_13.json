@@ -1,0 +1,41 @@
+{
+  "week": 13,
+  "date": "2026-03-26",
+  "readings": [
+    {
+      "camera_id": "cambridge_cam",
+      "camera_label": "Cambridge Hall Demolition Camera",
+      "timestamp": "2026-03-26T12:00:00",
+      "frame_url": "/media/frames/cambridge/cambridge_2026-03-26.jpg",
+      "baseline_frame_url": "/media/frames/cambridge/cambridge_2026-01-01.jpg",
+      "baseline_anchor_percent": 0.0,
+      "measurement": {
+        "site_in_view": true,
+        "share_of_remaining_cleared_percent": 100.0,
+        "surface_scraped_percent": 100.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "change_since_previous_week": "The building footprint remains completely leveled, with ongoing grading and earthmoving activities across the bare soil pad.",
+        "change_since_previous_month": "Cambridge Hall has been entirely demolished and hauled away, leaving the site cleared and graded to bare ground.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "No above-ground structures of Cambridge Hall remain standing on the site. The entire footprint is reduced to bare red clay and gravel, with dump trucks and an excavator continuing final earthwork and site cleanup.",
+        "clearance_percent": 100.0
+      },
+      "original_measurement": null
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "revised_after_discussion": false,
+    "included_cameras": [
+      "cambridge_cam"
+    ],
+    "excluded_cameras": [],
+    "clearance_percent": 100.0,
+    "clearance_min_pct": 100.0,
+    "clearance_max_pct": 100.0,
+    "spread_pct": 0.0,
+    "reasoning": "Single elevated camera monitoring Cambridge Hall Demolition. Demolition progress measured at 100.0%. No above-ground structures of Cambridge Hall remain standing on the site. The entire footprint is reduced to bare red clay and gravel, with dump trucks and an excavator continuing final earthwork and site cleanup."
+  }
+}

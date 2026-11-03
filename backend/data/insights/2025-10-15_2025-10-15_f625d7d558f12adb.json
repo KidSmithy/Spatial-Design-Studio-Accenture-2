@@ -1,0 +1,19 @@
+{
+  "headline": "Site progress reached 1.0% on 2025-10-15 as trenching began on the left side and a boxed tree was relocated.",
+  "summary": "During the single milestone on 2025-10-15, progress advanced by 1.0 point from 0.0% to 1.0%, with surface scraping measured at 55.0%. This milestone received a SINGLE_SOURCE verdict because Camera 2 was excluded due to its recorded footage range not covering the evaluation timestamp, leaving Camera 1 as the only valid observer. Camera 1 captured two excavators performing deep trenching and mass excavation along the left side of the lot. In addition, one white-wrapped boxed tree was moved from the center foreground toward the right, while surrounding tree groves remained intact.",
+  "key_findings": [
+    "Progress increased from 0.0% to 1.0% (+1.0 change) on 2025-10-15.",
+    "Surface scraped stood at 55.0% at the end of the period on 2025-10-15.",
+    "A single boxed tree was observed on 2025-10-15, relocated from the center to the right side of the site.",
+    "The 2025-10-15 milestone relied on only 1 counted camera (Camera 1), resulting in 0 disputes and an average spread of 0.0 points."
+  ],
+  "recommendations": [
+    "Check Camera 2's recording schedule and footage range to ensure coverage during weekly evaluation timestamps.",
+    "Confirm the alignment and completion status of the mass trenching underway along the left boundary."
+  ],
+  "caveats": [
+    "Findings rely entirely on a single counted camera (Camera 1) because Camera 2's footage fell outside the evaluation timestamp.",
+    "Each camera is sampled only once per week at the frame nearest noon rather than continuously.",
+    "Progress percentages are visual estimates made by a vision model and describe only the portion of the site visible in Camera 1's field of view."
+  ]
+}

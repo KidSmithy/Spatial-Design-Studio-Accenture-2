@@ -1,53 +1,9 @@
 import React, { useState } from 'react';
-import { Layers, MapPin } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Layers, MapPin, Camera } from 'lucide-react';
+import { SITE_ZONES } from '../constants/zones';
 
-// Placeholder zones for a fake site layout plan, drawn in site-plan (CAD) style.
-// Content coordinates are in a 1000 x 570 drawing space that is scaled into the sheet frame.
-// `poly`/`rect` is the clickable area; `label` is where the numbered callout sits.
-export const SITE_ZONES = [
-  {
-    id: 'excavation',
-    name: 'Excavation Pit',
-    note: 'Bulk earthworks and excavator activity',
-    poly: '90,90 360,85 392,230 360,282 120,282 90,200',
-    label: [100, 100],
-  },
-  {
-    id: 'trenching',
-    name: 'Tree Root Trenching',
-    note: 'Root-zone protection trenching',
-    rect: [410, 70, 245, 165],
-    label: [420, 78],
-  },
-  {
-    id: 'office',
-    name: 'Site Office',
-    note: 'Welfare and site administration',
-    rect: [785, 100, 150, 100],
-    label: [790, 104],
-  },
-  {
-    id: 'foundation',
-    name: 'Foundation Slab',
-    note: 'Footings and slab pours',
-    rect: [560, 234, 200, 176],
-    label: [568, 238],
-  },
-  {
-    id: 'crane',
-    name: 'Crane Pad',
-    note: 'Tower crane base and lift zone',
-    rect: [790, 215, 150, 200],
-    label: [800, 222],
-  },
-  {
-    id: 'laydown',
-    name: 'Material Laydown',
-    note: 'Aggregate, rebar and plant storage',
-    rect: [70, 340, 330, 140],
-    label: [80, 346],
-  },
-];
+export { SITE_ZONES };
 
 const INK = '#1F1E1B';
 const ACCENT = '#C85A32';
@@ -75,20 +31,73 @@ function Hit({ zone, active }) {
   return <rect x={x} y={y} width={w} height={h} {...common} />;
 }
 
-// Numbered drafting callout
+// Numbered drafting callout with camera count badge
 function Tag({ zone, index, active }) {
   const [x, y] = zone.label;
-  const w = zone.name.length * 6.4 + 34;
+  const nameW = zone.name.length * 6.4 + 34;
+  const camCount = zone.cameraCount || (zone.id === 'civil' ? 2 : 1);
+  const camText = camCount === 1 ? '1 CAM' : `${camCount} CAMS`;
+  const badgeW = 56;
   const col = active ? ACCENT : INK;
+  const camBg = active ? ACCENT : '#EDE8D8';
+  const camTextCol = active ? '#FFFFFF' : INK;
+
   return (
     <g transform={`translate(${x} ${y})`} pointerEvents="none">
-      <rect width={w} height="20" fill="#FFFFFF" stroke={col} strokeWidth="1.2" />
+      {/* Zone Title Box */}
+      <rect width={nameW} height="20" fill="#FFFFFF" stroke={col} strokeWidth="1.2" />
       <circle cx="10" cy="10" r="7.5" fill={col} />
       <T x="10" y="13.4" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#fff">
         {index + 1}
       </T>
       <T x="23" y="13.6" fontSize="10.5" fontWeight="700" fill={col}>
         {zone.name.toUpperCase()}
+      </T>
+
+      {/* Camera Count Pill */}
+      <g transform={`translate(${nameW + 4} 0)`}>
+        <rect width={badgeW} height="20" fill={camBg} stroke={col} strokeWidth="1.2" />
+        {/* Compact Camera SVG Glyph */}
+        <path
+          d="M 6 6 L 9.5 6 L 11 8 L 16 8 A 1.5 1.5 0 0 1 17.5 9.5 L 17.5 14.5 A 1.5 1.5 0 0 1 16 16 L 6 16 A 1.5 1.5 0 0 1 4.5 14.5 L 4.5 9.5 A 1.5 1.5 0 0 1 6 8 L 7.5 8 Z"
+          fill="none"
+          stroke={camTextCol}
+          strokeWidth="0.9"
+        />
+        <circle cx="11" cy="12" r="2.2" fill="none" stroke={camTextCol} strokeWidth="0.8" />
+        <T x="22" y="13.6" fontSize="8.5" fontWeight="700" fill={camTextCol}>
+          {camText}
+        </T>
+      </g>
+    </g>
+  );
+}
+
+// Fixed CCTV Camera station marker on the CAD drawing with field-of-view cone
+function CameraStation({ x, y, angle = 0, label, active = false }) {
+  return (
+    <g transform={`translate(${x} ${y})`} pointerEvents="none">
+      {/* Field of view cone */}
+      <g transform={`rotate(${angle})`}>
+        <path
+          d="M 0 0 L -22 42 A 46 46 0 0 0 22 42 Z"
+          fill={active ? 'rgba(200,90,50,0.18)' : 'rgba(63,110,154,0.12)'}
+          stroke={active ? ACCENT : WATER}
+          strokeWidth="0.8"
+          strokeDasharray="3 2"
+        />
+      </g>
+      {/* Camera mast & mount */}
+      <circle cx="0" cy="0" r="5" fill="#FFFFFF" stroke={active ? ACCENT : INK} strokeWidth="1.2" />
+      <circle cx="0" cy="0" r="2.2" fill={active ? ACCENT : WATER} />
+      {/* Direction indicator */}
+      <g transform={`rotate(${angle})`}>
+        <polygon points="0,-6 2.5,-2.5 -2.5,-2.5" fill={active ? ACCENT : INK} />
+      </g>
+      {/* Callout pill */}
+      <rect x="-18" y="-16" width="36" height="10" fill="#FFFFFF" stroke={active ? ACCENT : INK} strokeWidth="0.8" rx="1" />
+      <T x="0" y="-8.5" fontSize="6" textAnchor="middle" fontWeight="700" fill={active ? ACCENT : INK}>
+        {label}
       </T>
     </g>
   );
@@ -121,14 +130,6 @@ const toward = (p, t) => [pitCentre[0] + (p[0] - pitCentre[0]) * t, pitCentre[1]
 const pitInner = pit.map((p) => toward(p, 0.72));
 const pts = (arr) => arr.map((p) => p.join(',')).join(' ');
 
-const trees = [
-  { id: 'T1', x: 470, y: 135, r: 26 },
-  { id: 'T2', x: 545, y: 120, r: 22 },
-  { id: 'T3', x: 605, y: 172, r: 28 },
-  { id: 'T4', x: 505, y: 188, r: 18 },
-  { id: 'T5', x: 445, y: 190, r: 16 },
-];
-
 const Road = ({ d, w = 36 }) => (
   <>
     <path d={d} fill="none" stroke={INK} strokeWidth={w + 2} />
@@ -138,7 +139,7 @@ const Road = ({ d, w = 36 }) => (
 
 // Everything drawn beneath the clickable layer
 function Scenery() {
-  const roads = ['M500 490 V 320', 'M500 320 H 392', 'M500 420 H 390', 'M500 420 H 790'];
+  const roads = ['M500 490 V 320', 'M500 320 H 392', 'M500 420 H 390', 'M500 420 H 750', 'M750 420 V 490'];
 
   return (
     <>
@@ -206,7 +207,8 @@ function Scenery() {
         '500,372 494,384 506,384',
         '446,320 458,314 458,326',
         '446,420 458,414 458,426',
-        '660,420 648,414 648,426',
+        '650,420 638,414 638,426',
+        '750,455 744,443 756,443',
       ].map((p) => (
         <polygon key={p} points={p} fill={INK} />
       ))}
@@ -254,96 +256,189 @@ function Scenery() {
       <T x="130" y="178" fontSize="7">EXC-01</T>
       <T x="305" y="250" fontSize="7">TIP-03</T>
 
-      {/* ---------- 2. Tree root trenching ---------- */}
-      <rect x="420" y="80" width="230" height="145" fill="none" stroke="#D96B1F" strokeWidth="1.2" strokeDasharray="6 3" />
-      <T x="425" y="236" fontSize="7" fill="#D96B1F">TREE PROTECTION FENCING</T>
-      {trees.map((t) => (
-        <g key={t.id}>
-          <circle cx={t.x} cy={t.y} r={t.r + 14} fill="none" stroke="#D96B1F" strokeWidth="0.9" strokeDasharray="3 3" />
-          <circle cx={t.x} cy={t.y} r={t.r} fill="rgba(74,124,89,0.22)" stroke={GREEN} strokeWidth="1.3" />
-          <path d={`M${t.x - 4} ${t.y}H${t.x + 4}M${t.x} ${t.y - 4}V${t.y + 4}`} stroke={INK} strokeWidth="1" />
-          <T x={t.x + t.r * 0.5} y={t.y - t.r * 0.55} fontSize="7" fill={GREEN} fontWeight="700">{t.id}</T>
-        </g>
-      ))}
-      <rect x="425" y="208" width="215" height="9" fill="url(#earth)" stroke={INK} strokeWidth="1" />
-      <T x="640" y="226" fontSize="7" textAnchor="end">PROPOSED ROOT TRENCH (AIR SPADE)</T>
-      <g transform="translate(626 128) rotate(-30)" stroke={INK} strokeWidth="1" fill="#F2B705" fillOpacity="0.55">
-        <rect x="-10" y="-6" width="18" height="12" />
-        <rect x="8" y="-2" width="16" height="4" />
-      </g>
-      <T x="615" y="106" fontSize="7">MEX-02</T>
+      {/* ---------- 2. Cambridge Hall Demolition Site ---------- */}
+      {/* Adjoining Campus Complex (North Protected Structure) */}
+      <rect x="535" y="54" width="160" height="34" fill="#EAE6DA" stroke={INK} strokeWidth="1.2" />
+      <path d="M535 54 L 695 88 M535 88 L 695 54" stroke={INK} strokeWidth="0.5" opacity="0.25" />
+      <T x="615" y="69" fontSize="6.5" textAnchor="middle" fontWeight="700">ADJOINING ACADEMIC COMPLEX</T>
+      <T x="615" y="79" fontSize="5" textAnchor="middle" fill="#666">(PROTECTED EXISTING STRUCTURE — MAINTAIN BUFFER)</T>
+      <line x1="535" y1="91" x2="695" y2="91" stroke={ACCENT} strokeWidth="1.2" strokeDasharray="4 2" />
+      <T x="615" y="97" fontSize="4.5" fill={ACCENT} textAnchor="middle">5.0m PROTECTION BUFFER & DUST CURTAIN</T>
 
-      {/* ---------- 3. Site office ---------- */}
+      {/* Demolition Contractor Field Compound (Office / Welfare Cabins) */}
       {[
-        [795, 140, 'OFFICE'],
-        [838, 140, 'MESS'],
-        [881, 140, 'DRY RM'],
-        [795, 163, 'STORE'],
-        [838, 163, 'WC'],
-        [881, 163, 'FIRST AID'],
+        [800, 136, 'DEMO HQ'],
+        [842, 136, 'RTO CABIN'],
+        [884, 136, 'SAFETY/FA'],
+        [800, 158, 'MESS RM'],
+        [842, 158, 'AIR SENSOR'],
+        [884, 158, 'DECON/WC'],
       ].map(([x, y, label]) => (
         <g key={`${x}-${y}`}>
-          <rect x={x} y={y} width="40" height="20" fill="url(#hatch)" fillOpacity="0.5" stroke={INK} strokeWidth="1.1" />
-          <rect x={x + 2} y={y + 5} width="36" height="10" fill="#FBFAF6" />
-          <T x={x + 20} y={y + 13} fontSize="6" textAnchor="middle">{label}</T>
+          <rect x={x} y={y} width="38" height="18" fill="url(#hatch)" fillOpacity="0.5" stroke={INK} strokeWidth="1" />
+          <rect x={x + 2} y={y + 4} width="34" height="9" fill="#FBFAF6" />
+          <T x={x + 19} y={y + 11} fontSize="5.5" textAnchor="middle" fontWeight="700">{label}</T>
         </g>
       ))}
-      <T x="795" y="195" fontSize="7">TEMP. SITE FACILITIES</T>
+      <T x="861" y="186" fontSize="6.5" textAnchor="middle">DEMOLITION CONTRACTOR FIELD STATION</T>
 
-      {/* ---------- 4. Foundation ---------- */}
-      <rect x="570" y="272" width="180" height="120" fill="url(#concrete)" stroke={INK} strokeWidth="2.4" />
-      <rect x="570" y="272" width="60" height="120" fill="#DDD8C8" fillOpacity="0.85" stroke={INK} strokeWidth="0.8" />
-      <line x1="690" y1="272" x2="690" y2="392" stroke={INK} strokeWidth="0.8" strokeDasharray="4 3" />
-      <T x="600" y="380" fontSize="8" textAnchor="middle" fontWeight="700">POUR 1</T>
-      <T x="600" y="388" fontSize="5.5" textAnchor="middle">COMPLETE</T>
-      <T x="660" y="380" fontSize="8" textAnchor="middle" fontWeight="700">POUR 2</T>
-      <T x="660" y="388" fontSize="5.5" textAnchor="middle">IN PROGRESS</T>
-      <T x="720" y="380" fontSize="8" textAnchor="middle" fontWeight="700">POUR 3</T>
-      {/* Structural grid */}
-      <g stroke={INK} strokeWidth="0.7" strokeDasharray="10 2 2 2">
-        {[600, 660, 720].map((x) => (
-          <line key={x} x1={x} y1="258" x2={x} y2="400" />
-        ))}
-        {[300, 332, 364].map((y) => (
-          <line key={y} x1="556" y1={y} x2="760" y2={y} />
-        ))}
+      {/* Demolition Staging & Sorting Yard (Asphalt / Crushed-rock pad) */}
+      <polygon points="630,195 905,195 905,435 630,435" fill="#F7F5EE" stroke={INK} strokeWidth="1" strokeDasharray="5 3" />
+      <T x="767" y="208" fontSize="7" textAnchor="middle" fontWeight="700" letterSpacing="1">DEMOLITION STAGING & RECYCLING YARD</T>
+
+      {/* Cambridge Residence Hall Building Footprint (L-Shaped Masonry Dormitory) */}
+      {/* Outer L-shaped Demolition footprint */}
+      <polygon
+        points="540,132 730,132 730,195 620,195 620,370 540,370"
+        fill="url(#demohatch)"
+        stroke={INK}
+        strokeWidth="2.2"
+        strokeLinejoin="round"
+      />
+      {/* Mansard roof green band / eaves detailing */}
+      <polygon
+        points="540,132 730,132 730,144 552,144 552,370 540,370"
+        fill="rgba(74,124,89,0.22)"
+        stroke={GREEN}
+        strokeWidth="0.8"
+      />
+      <polygon
+        points="718,132 730,132 730,195 718,195"
+        fill="rgba(74,124,89,0.22)"
+        stroke={GREEN}
+        strokeWidth="0.8"
+      />
+      <polygon
+        points="608,195 620,195 620,370 608,370"
+        fill="rgba(74,124,89,0.22)"
+        stroke={GREEN}
+        strokeWidth="0.8"
+      />
+      {/* Roof hip & ridge drafting lines */}
+      <line x1="540" y1="132" x2="570" y2="155" stroke={INK} strokeWidth="0.7" strokeDasharray="3 2" />
+      <line x1="730" y1="132" x2="710" y2="155" stroke={INK} strokeWidth="0.7" strokeDasharray="3 2" />
+      <line x1="570" y1="155" x2="710" y2="155" stroke={INK} strokeWidth="0.8" strokeDasharray="6 3" />
+      <line x1="580" y1="155" x2="580" y2="350" stroke={INK} strokeWidth="0.8" strokeDasharray="6 3" />
+      <line x1="540" y1="370" x2="580" y2="350" stroke={INK} strokeWidth="0.7" strokeDasharray="3 2" />
+      <line x1="620" y1="370" x2="580" y2="350" stroke={INK} strokeWidth="0.7" strokeDasharray="3 2" />
+
+      {/* Structural Dormitory Room Bays (Bays 1 - 5) */}
+      {[175, 215, 255, 295, 335].map((y, idx) => (
+        <g key={y}>
+          <line x1="540" y1={y} x2="620" y2={y} stroke={INK} strokeWidth="0.7" strokeDasharray="3 2" />
+          <T x="546" y={y - 4} fontSize="5" fill="#666">BAY 0{idx + 1}</T>
+        </g>
+      ))}
+      <line x1="675" y1="132" x2="675" y2="195" stroke={INK} strokeWidth="0.7" strokeDasharray="3 2" />
+      <T x="675" y="150" fontSize="5.5" textAnchor="middle" fill="#666">NORTH WING</T>
+
+      {/* Cambridge Hall text labels */}
+      <rect x="548" y="228" width="64" height="42" fill="#FFFFFF" fillOpacity="0.88" stroke={INK} strokeWidth="0.8" />
+      <T x="580" y="240" fontSize="7.5" textAnchor="middle" fontWeight="700">CAMBRIDGE HALL</T>
+      <T x="580" y="250" fontSize="6" textAnchor="middle" fill="#B93829" fontWeight="700">4-STOREY RESIDENCE</T>
+      <T x="580" y="259" fontSize="5.5" textAnchor="middle">(FULL DEMOLITION)</T>
+      <T x="580" y="267" fontSize="5" textAnchor="middle" fill="#666">EGL 96.40 • HT 16.5m</T>
+
+      {/* Active Teardown Bite Face & Drop Zone */}
+      <path
+        d="M 620,265 C 612,275 610,290 614,305 C 610,318 615,330 620,340"
+        stroke="#B93829"
+        strokeWidth="2.5"
+        strokeDasharray="4 2"
+        fill="none"
+      />
+      {/* Exclusion drop radius arc */}
+      <path
+        d="M 620,245 A 70 70 0 0 1 620,365"
+        fill="rgba(200,90,50,0.08)"
+        stroke={ACCENT}
+        strokeWidth="1.2"
+        strokeDasharray="5 3"
+      />
+      <T x="655" y="305" fontSize="6" fill={ACCENT} fontWeight="700">EXCLUSION ZONE</T>
+      <T x="655" y="314" fontSize="5" fill={ACCENT}>R=15m COLLAPSE RADIUS</T>
+
+      {/* HRD-01: High-Reach Demolition Excavator (CAT 340 UHD, 28m Telescopic Boom) */}
+      <g stroke={INK} strokeWidth="1">
+        {/* Crawler treads */}
+        <rect x="682" y="286" width="30" height="20" fill="#2C3E50" rx="3" />
+        <line x1="682" y1="293" x2="712" y2="293" stroke="#F2B705" strokeWidth="2" />
+        <line x1="682" y1="300" x2="712" y2="300" stroke="#F2B705" strokeWidth="2" />
+        {/* Cab and rotating house */}
+        <rect x="688" y="288" width="18" height="15" fill="#F2B705" />
+        <rect x="686" y="290" width="7" height="8" fill="#AED6F1" stroke={INK} strokeWidth="0.8" />
+        {/* 3-piece high-reach boom extending to bite face */}
+        <line x1="695" y1="293" x2="655" y2="298" stroke="#F2B705" strokeWidth="4" />
+        <line x1="655" y1="298" x2="628" y2="306" stroke="#2C3E50" strokeWidth="2.8" />
+        {/* Hydraulic shear / crusher at tip */}
+        <polygon points="628,303 617,306 628,309" fill="#B93829" />
       </g>
-      {[
-        [600, 'A'],
-        [660, 'B'],
-        [720, 'C'],
-      ].map(([x, l]) => (
-        <g key={l}>
-          <circle cx={x} cy="259" r="6.5" fill="#fff" stroke={INK} />
-          <T x={x} y="262" fontSize="8" textAnchor="middle">{l}</T>
-        </g>
-      ))}
-      {[
-        [300, '1'],
-        [332, '2'],
-        [364, '3'],
-      ].map(([y, l]) => (
-        <g key={l}>
-          <circle cx="556" cy={y} r="6.5" fill="#fff" stroke={INK} />
-          <T x="556" y={y + 3} fontSize="8" textAnchor="middle">{l}</T>
-        </g>
-      ))}
-      {[600, 660, 720].flatMap((x) =>
-        [300, 332, 364].map((y) => <rect key={`${x}-${y}`} x={x - 4} y={y - 4} width="8" height="8" fill={INK} />),
-      )}
-      <T x="660" y="404" fontSize="7" textAnchor="middle">BLOCK A RAFT FOUNDATION</T>
+      <T x="718" y="293" fontSize="7" fontWeight="700">HRD-01</T>
+      <T x="718" y="302" fontSize="5.5" fill="#666">CAT 340 UHD (28m SHEAR)</T>
 
-      {/* ---------- 5. Crane ---------- */}
-      <rect x="800" y="235" width="100" height="100" fill="url(#concrete)" stroke={INK} strokeWidth="1.6" />
-      <circle cx="850" cy="285" r="80" fill="rgba(200,90,50,0.05)" stroke={ACCENT} strokeWidth="1" strokeDasharray="10 3 2 3" />
-      <line x1="850" y1="285" x2="926" y2="258" stroke={INK} strokeWidth="3" />
-      <line x1="850" y1="285" x2="818" y2="296" stroke={INK} strokeWidth="3" />
-      <rect x="810" y="291" width="10" height="10" fill={INK} transform="rotate(-20 815 296)" />
-      <rect x="844" y="279" width="12" height="12" fill="#fff" stroke={INK} strokeWidth="1.5" />
-      <path d="M846 281l8 8M854 281l-8 8" stroke={INK} strokeWidth="1" />
-      <T x="850" y="355" fontSize="7.5" textAnchor="middle" fontWeight="700">TC-01  R=45 m</T>
-      <T x="850" y="364" fontSize="6.5" textAnchor="middle">SWING RADIUS</T>
-      <rect x="800" y="342" width="100" height="5" fill="url(#hatch)" stroke={INK} strokeWidth="0.8" />
+      {/* EXC-02: Secondary Processing Excavator with Sorting Grapple */}
+      <g stroke={INK} strokeWidth="1">
+        <rect x="758" y="235" width="22" height="16" fill="#2C3E50" rx="2" />
+        <rect x="762" y="237" width="14" height="12" fill="#F2B705" />
+        <line x1="766" y1="243" x2="744" y2="252" stroke="#2C3E50" strokeWidth="2.4" />
+        <circle cx="742" cy="253" r="2.5" fill="#B93829" />
+      </g>
+      <T x="785" y="242" fontSize="7" fontWeight="700">EXC-02</T>
+      <T x="785" y="251" fontSize="5.5" fill="#666">PULVERIZER / LOAD</T>
+
+      {/* DUST-01: Dust Suppression Water Mist Cannon */}
+      <g stroke={INK} strokeWidth="0.8">
+        <circle cx="655" cy="235" r="4.5" fill="#3F6E9A" />
+        <rect x="653" y="232" width="7" height="6" fill="#fff" />
+        {/* Mist plume spraying toward bite face */}
+        <path d="M650 234 Q 635 230 622 245" fill="none" stroke="#3F6E9A" strokeWidth="1.4" strokeDasharray="2 2" />
+        <path d="M650 236 Q 632 238 620 255" fill="none" stroke="#3F6E9A" strokeWidth="1.2" strokeDasharray="2 2" />
+      </g>
+      <T x="664" y="236" fontSize="6" fill="#3F6E9A" fontWeight="700">DUST CANNON DC-40</T>
+
+      {/* Stockpiles & Roll-Off Containers */}
+      {/* Concrete & brick rubble */}
+      <ellipse cx="805" cy="305" rx="28" ry="16" fill="url(#gravel)" stroke={INK} strokeWidth="1" />
+      <T x="805" y="304" fontSize="6" textAnchor="middle" fontWeight="700">CRUSHED CONCRETE</T>
+      <T x="805" y="313" fontSize="5" textAnchor="middle">RECYCLE STOCKPILE</T>
+
+      <ellipse cx="868" cy="305" rx="24" ry="14" fill="url(#earth)" stroke={INK} strokeWidth="1" />
+      <T x="868" y="304" fontSize="6" textAnchor="middle" fontWeight="700">MASONRY SPOIL</T>
+      <T x="868" y="313" fontSize="5" textAnchor="middle">BRICK DEBRIS</T>
+
+      {/* Scrap metal roll-off bins */}
+      <rect x="800" y="338" width="40" height="17" fill="#7F8C8D" stroke={INK} strokeWidth="1" />
+      <T x="820" y="349" fontSize="5.5" textAnchor="middle" fill="#fff" fontWeight="700">SCRAP REBAR BIN 01</T>
+
+      <rect x="846" y="338" width="40" height="17" fill="#5D6D7E" stroke={INK} strokeWidth="1" />
+      <T x="866" y="349" fontSize="5.5" textAnchor="middle" fill="#fff" fontWeight="700">STRUCTURAL METALS 02</T>
+
+      {/* Debris Tipper Haul Truck */}
+      <g stroke={INK} strokeWidth="0.8">
+        <rect x="765" y="362" width="34" height="15" fill="#BDC3C7" />
+        <rect x="799" y="364" width="9" height="11" fill="#333" />
+        <circle cx="773" cy="378" r="3" fill="#222" />
+        <circle cx="793" cy="378" r="3" fill="#222" />
+      </g>
+      <T x="782" y="372" fontSize="5.5" textAnchor="middle">TIP-05 (HAUL)</T>
+
+      {/* Perimeter Dust & Acoustic Screen Hoarding along East Corridor */}
+      <line x1="915" y1="120" x2="915" y2="490" stroke={POWER} strokeWidth="1.5" strokeDasharray="6 3" />
+      <T x="922" y="300" fontSize="6.5" fill={POWER} transform="rotate(90 922 300)">3.0m DUST & ACOUSTIC SCREEN HOARDING</T>
+      <T x="938" y="300" fontSize="7.5" fill={INK} transform="rotate(90 938 300)" letterSpacing="2">S. DONAHUE DR (PUBLIC ROAD)</T>
+
+      {/* Preserved campus trees along eastern boundary */}
+      {[
+        [900, 130, 'TPZ-01'],
+        [900, 240, 'TPZ-02'],
+        [900, 440, 'TPZ-03'],
+      ].map(([x, y, id]) => (
+        <g key={id}>
+          <circle cx={x} cy={y} r="14" fill="none" stroke="#D96B1F" strokeWidth="0.9" strokeDasharray="3 3" />
+          <circle cx={x} cy={y} r="10" fill="rgba(74,124,89,0.2)" stroke={GREEN} strokeWidth="1.1" />
+          <T x={x} y={y + 2.5} fontSize="5" textAnchor="middle" fill={GREEN} fontWeight="700">{id}</T>
+        </g>
+      ))}
 
       {/* ---------- 6. Material laydown ---------- */}
       <rect x="80" y="345" width="310" height="125" fill="none" stroke={INK} strokeWidth="1.1" strokeDasharray="7 3" />
@@ -366,10 +461,12 @@ function Scenery() {
       <T x="262" y="476" fontSize="6.5" textAnchor="middle">REBAR RACK</T>
       <T x="352" y="476" fontSize="6.5" textAnchor="middle">BLOCKS</T>
 
-      {/* ---------- Hoarding, gate, wheel wash ---------- */}
-      <path d="M470 490 H 62 V 62 L 758 56 L 938 118 L 942 490 H 530" fill="none" stroke={INK} strokeWidth="3.2" strokeLinejoin="miter" />
-      <path d="M470 490 H 62 V 62 L 758 56 L 938 118 L 942 490 H 530" fill="none" stroke="#FBFAF6" strokeWidth="1" strokeDasharray="2 5" />
-      <T x="760" y="482" fontSize="7">2.4 m SITE HOARDING</T>
+      {/* ---------- Hoarding, Gate 1, Gate 2, wheel wash ---------- */}
+      <path d="M470 490 H 62 V 62 L 758 56 L 938 118 L 942 490 H 770 M730 490 H 530" fill="none" stroke={INK} strokeWidth="3.2" strokeLinejoin="miter" />
+      <path d="M470 490 H 62 V 62 L 758 56 L 938 118 L 942 490 H 770 M730 490 H 530" fill="none" stroke="#FBFAF6" strokeWidth="1" strokeDasharray="2 5" />
+      <T x="800" y="482" fontSize="7">2.4 m SITE HOARDING</T>
+
+      {/* Gate 1 (Civil Site Access) */}
       <g fill="none" stroke={INK} strokeWidth="1">
         <path d="M470 490 L 470 462 M530 490 L 530 462" strokeWidth="2.4" />
         <path d="M470 462 A 28 28 0 0 1 498 490" strokeDasharray="3 2" />
@@ -377,7 +474,17 @@ function Scenery() {
       </g>
       <rect x="482" y="436" width="36" height="20" fill="#fff" stroke={INK} strokeWidth="1.2" />
       <T x="500" y="449" fontSize="6.5" textAnchor="middle" fontWeight="700">WHEEL WASH</T>
-      <T x="500" y="508" fontSize="7" textAnchor="middle" fontWeight="700" fill={INK} stroke="#FBFAF6" strokeWidth="0.1">SITE ENTRANCE (GATE 1)</T>
+      <T x="500" y="508" fontSize="7" textAnchor="middle" fontWeight="700" fill={INK} stroke="#FBFAF6" strokeWidth="0.1">GATE 1 (CIVIL ACCESS)</T>
+
+      {/* Gate 2 (Demolition Haul Access with High-Vis Track-Out Pad) */}
+      <g fill="none" stroke={INK} strokeWidth="1">
+        <path d="M730 490 L 730 465 M770 490 L 770 465" strokeWidth="2.4" />
+        <path d="M730 465 A 20 20 0 0 1 750 490" strokeDasharray="3 2" />
+        <path d="M770 465 A 20 20 0 0 0 750 490" strokeDasharray="3 2" />
+      </g>
+      <rect x="732" y="445" width="36" height="22" fill="url(#yellowgrid)" stroke="#B7950B" strokeWidth="1.2" />
+      <T x="750" y="458" fontSize="5.5" textAnchor="middle" fontWeight="700" fill="#7D6608">TRACK-OUT PAD</T>
+      <T x="750" y="508" fontSize="7" textAnchor="middle" fontWeight="700" fill={INK} stroke="#FBFAF6" strokeWidth="0.1">GATE 2 (DEMO HAUL EXIT)</T>
 
       {/* Spot levels */}
       {[
@@ -424,21 +531,22 @@ function SheetFrame() {
       sym: <circle cx="17" cy="0" r="8" fill="none" stroke="#D96B1F" strokeDasharray="3 3" />,
     },
     {
-      label: 'UG POWER / WATER',
+      label: 'FIXED CCTV CAMERA',
       sym: (
-        <g strokeDasharray="8 4" strokeWidth="1.4">
-          <line x1="0" y1="-3" x2="34" y2="-3" stroke={POWER} />
-          <line x1="0" y1="3" x2="34" y2="3" stroke={WATER} />
+        <g stroke={WATER}>
+          <circle cx="17" cy="0" r="4.5" fill="#fff" strokeWidth="1.2" />
+          <circle cx="17" cy="0" r="1.8" fill={WATER} />
+          <path d="M 17 0 L 29 -5 L 29 5 Z" fill="rgba(63,110,154,0.2)" strokeWidth="0.8" strokeDasharray="2 1" />
         </g>
       ),
     },
     {
-      label: 'EXISTING CONTOUR',
-      sym: <path d="M0 3 C 10 -6, 24 8, 34 -3" fill="none" stroke={CONTOUR} strokeWidth="1" />,
+      label: 'STRUCTURE TO DEMOLISH',
+      sym: <rect x="0" y="-5" width="34" height="10" fill="url(#demohatch)" stroke={INK} strokeWidth="1" />,
     },
     {
-      label: 'CRANE SWING RADIUS',
-      sym: <line x1="0" y1="0" x2="34" y2="0" stroke={ACCENT} strokeDasharray="10 3 2 3" />,
+      label: 'DEMO EXCLUSION ZONE',
+      sym: <line x1="0" y1="0" x2="34" y2="0" stroke={ACCENT} strokeWidth="1.5" strokeDasharray="6 3" />,
     },
   ];
 
@@ -495,29 +603,46 @@ function SheetFrame() {
       <line x1="690" y1="610" x2="984" y2="610" stroke={INK} />
       <line x1="690" y1="636" x2="984" y2="636" stroke={INK} />
       <line x1="840" y1="636" x2="840" y2="664" stroke={INK} />
-      <T x="700" y="600" fontSize="9" fontWeight="700">SITE LAYOUT PLAN — STAGE 2 EARTHWORKS</T>
-      <T x="700" y="624" fontSize="7.5">CIVIL SITE CLEARANCE SYNTHESIS PLATFORM</T>
-      <T x="700" y="648" fontSize="7">DWG NO. SDS-SK-001   REV C</T>
-      <T x="700" y="658" fontSize="7">SCALE 1:500 @ A3</T>
-      <T x="850" y="648" fontSize="7">DATE 30/10/2026</T>
-      <T x="850" y="658" fontSize="7" fill={POWER}>DEMO — NOT FOR CONSTRUCTION</T>
+      <T x="700" y="600" fontSize="9" fontWeight="700">MULTI-SITE CLEARANCE & DEMOLITION</T>
+      <T x="700" y="624" fontSize="7.5">CIVIL SITE (DUAL-CAM) + SPIDLE & CAMBRIDGE</T>
+      <T x="700" y="648" fontSize="7">DWG NO. SDS-AU-003   REV 1</T>
+      <T x="700" y="658" fontSize="7">3 SITES • 4 VIDEO FEEDS</T>
+      <T x="850" y="648" fontSize="7">OCT 2025 – OCT 2026</T>
+      <T x="850" y="658" fontSize="7" fill={ACCENT}>UNIFIED SYNTHESIS PLATFORM</T>
     </g>
   );
 }
 
 export default function SiteMap({ onSelectZone }) {
+  const navigate = useNavigate();
   const [hovered, setHovered] = useState(null);
   const active = SITE_ZONES.find((z) => z.id === hovered);
 
+  const handleSelect = (z) => {
+    if (onSelectZone) {
+      onSelectZone(z);
+    } else {
+      navigate(`/site/${z.id}`);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col font-sans">
-      <header className="border-b border-line bg-panel px-6 py-4 flex items-center gap-3">
-        <div className="p-2.5 bg-accent/10 border border-accent/40 rounded-xl text-accent">
-          <Layers className="w-6 h-6" />
+      <header className="border-b border-line bg-panel px-6 py-4 flex items-center justify-between">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 bg-accent/10 border border-accent/40 rounded-xl text-accent">
+            <Layers className="w-6 h-6" />
+          </div>
+          <div>
+            <h1 className="text-xl font-bold tracking-tight">Spatial Design Studio: Site Synthesis Platform</h1>
+            <p className="text-xs text-muted font-mono">Unified CAD site map • Select any project zone to open its live operations console</p>
+          </div>
         </div>
-        <div>
-          <h1 className="text-xl font-bold tracking-tight">Civil Site Clearance Synthesis Platform</h1>
-          <p className="text-xs text-muted font-mono">Site layout plan (demo data) • Select an area to open its console</p>
+        <div className="flex items-center gap-2 text-xs font-mono">
+          <span className="px-2.5 py-1 bg-emerald-500/10 text-emerald-600 border border-emerald-500/30 rounded-md font-semibold flex items-center gap-1.5">
+            <Camera className="w-3.5 h-3.5" />
+            3 Sites Online • 4 Synchronized Cameras
+          </span>
         </div>
       </header>
 
@@ -553,6 +678,15 @@ export default function SiteMap({ onSelectZone }) {
                 <circle cx="1" cy="1" r="0.5" fill="#8F7A45" />
                 <circle cx="3.5" cy="3.5" r="0.5" fill="#8F7A45" />
               </pattern>
+              <pattern id="demohatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+                <line x1="0" y1="0" x2="0" y2="8" stroke="#B93829" strokeWidth="1.2" opacity="0.65" />
+                <line x1="0" y1="0" x2="8" y2="0" stroke="#B93829" strokeWidth="0.6" opacity="0.35" />
+              </pattern>
+              <pattern id="yellowgrid" width="6" height="6" patternUnits="userSpaceOnUse">
+                <rect width="6" height="6" fill="#F4D03F" />
+                <line x1="0" y1="0" x2="6" y2="6" stroke="#B7950B" strokeWidth="0.8" />
+                <line x1="6" y1="0" x2="0" y2="6" stroke="#B7950B" strokeWidth="0.8" />
+              </pattern>
             </defs>
 
             <rect width="1000" height="680" fill="#FFFFFF" />
@@ -560,6 +694,12 @@ export default function SiteMap({ onSelectZone }) {
             <g clipPath="url(#sheet)">
               <g transform="translate(24 24) scale(0.95)">
                 <Scenery />
+
+                {/* Fixed CCTV Camera Stations with live FOV cones */}
+                <CameraStation x={75} y={350} angle={35} label="CAM 01" active={hovered === 'civil'} />
+                <CameraStation x={385} y={470} angle={-65} label="CAM 02" active={hovered === 'civil'} />
+                <CameraStation x={385} y={285} angle={-125} label="CAM 03" active={hovered === 'spidle'} />
+                <CameraStation x={885} y={260} angle={-105} label="CAM 04" active={hovered === 'cambridge'} />
 
                 {/* Clickable layer */}
                 {SITE_ZONES.map((z, i) => {
@@ -571,11 +711,11 @@ export default function SiteMap({ onSelectZone }) {
                       tabIndex={0}
                       aria-label={`Open ${z.name}`}
                       className="cursor-pointer outline-none"
-                      onClick={() => onSelectZone(z)}
+                      onClick={() => handleSelect(z)}
                       onKeyDown={(e) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                           e.preventDefault();
-                          onSelectZone(z);
+                          handleSelect(z);
                         }
                       }}
                       onMouseEnter={() => setHovered(z.id)}
@@ -595,17 +735,37 @@ export default function SiteMap({ onSelectZone }) {
           </svg>
         </div>
 
-        <div className="h-12 flex items-center gap-2 text-sm text-muted font-mono">
-          <MapPin className="w-4 h-4 text-accent" />
-          {active ? (
-            <span>
-              <span className="text-ink font-semibold">
-                {SITE_ZONES.indexOf(active) + 1}. {active.name}
-              </span>{' '}
-              — {active.note}
-            </span>
-          ) : (
-            <span>Hover or tab to an area, then click to open it.</span>
+        <div className="min-h-14 py-3 flex items-center justify-between px-4 bg-panel border border-line rounded-xl text-sm font-mono">
+          <div className="flex items-center gap-2">
+            <MapPin className="w-4 h-4 text-accent" />
+            {active ? (
+              <span>
+                <span className="text-ink font-bold">
+                  {active.name}
+                </span>{' '}
+                — <span className="text-muted">{active.note}</span>
+              </span>
+            ) : (
+              <span className="text-muted">Hover over a teardown footprint, then click to open its daily forensic console.</span>
+            )}
+          </div>
+          {active && (
+            <div className="flex items-center gap-3">
+              <span className="px-2.5 py-1 bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/30 font-semibold text-xs rounded flex items-center gap-1.5 font-mono">
+                <Camera className="w-3.5 h-3.5" />
+                {active.cameraCount === 1 ? '1 Camera Feed' : `${active.cameraCount} Camera Feeds`}
+                <span className="text-muted font-normal">({active.cameras})</span>
+              </span>
+              <span className="px-2.5 py-1 bg-accent/10 text-accent font-semibold text-xs rounded border border-accent/30">
+                {active.period}
+              </span>
+              <button
+                onClick={() => handleSelect(active)}
+                className="text-xs font-semibold text-ink hover:text-white bg-canvas hover:bg-accent px-3 py-1.5 rounded border border-line hover:border-accent transition cursor-pointer"
+              >
+                Open Console &rarr;
+              </button>
+            </div>
           )}
         </div>
       </main>

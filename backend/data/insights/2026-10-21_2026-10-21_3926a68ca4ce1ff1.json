@@ -1,0 +1,18 @@
+{
+  "headline": "Site clearance progress remained flat at 7.0% for Week 55, with data drawn from a single camera due to Camera 2 tilting downward.",
+  "summary": "During Week 55 on 2026-10-21, site clearance progress showed no change, remaining at 7.0% since baseline. Ground clearing was unchanged as active construction focused on the building superstructure, including additional framing and sheathing around the clerestory roof structure. Surface scraped remained at 25.0% with boxed trees holding at 1. Camera 2 was excluded from the milestone calculation because it tilted downward toward the foreground road and landscaping, leaving Camera 1 as the only valid source.",
+  "key_findings": [
+    "Clearance progress remained at 7.0% on 2026-10-21, recording a change of +0.0.",
+    "Surface scraped stood at 25.0% and the highest count of boxed trees seen so far remained at 1.",
+    "Only one camera was counted for the 2026-10-21 milestone, triggering a SINGLE_SOURCE verdict after Camera 2 was left out due to view obstruction.",
+    "Ground areas showed no new earthwork or tree removal, with activity concentrated on exterior framing and sheathing around the clerestory roof."
+  ],
+  "recommendations": [
+    "Inspect and realign Camera 2 so its field of view covers the site clearing area instead of the foreground roadway and landscaping."
+  ],
+  "caveats": [
+    "The period verdict relies on a single counted camera (Camera 1) because Camera 2 was excluded due to an obstruction caused by downward tilt.",
+    "Data is based on a single snapshot taken near 12:00 on 2026-10-21, rather than continuous monitoring.",
+    "Reported figures are visual estimates evaluated against each camera's baseline image and only represent the visible portions of the site."
+  ]
+}
