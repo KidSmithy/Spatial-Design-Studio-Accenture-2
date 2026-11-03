@@ -1,5 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import logo from './logo.jpg';
 import { Layers, RefreshCw, Map, ChevronDown } from 'lucide-react';
 import { SITE_ZONES } from '../constants/zones';
 
@@ -56,9 +57,7 @@ export default function Header({
   return (
     <header className="border-b border-line bg-panel backdrop-blur px-6 py-4 flex flex-wrap items-center justify-between gap-4 sticky top-0 z-50">
       <div className="flex items-center space-x-3">
-        <div className="p-2.5 bg-accent/10 border border-accent/40 rounded-xl text-accent shadow-lg shadow-accent/10">
-          <Layers className="w-6 h-6" />
-        </div>
+        <img src={logo} alt="Logo" className="h-10 w-auto" />
         <div>
           <div className="flex items-center gap-2">
             <div className="relative inline-flex items-center">
