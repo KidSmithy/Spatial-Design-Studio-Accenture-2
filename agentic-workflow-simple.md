@@ -13,19 +13,30 @@ It uses **AI agents** in two distinct ways:
 ```mermaid
 flowchart TD
     subgraph INPUT["The Raw Footage"]
-        V1["Camera 1: 1 year of continuous time-lapse"]
-        V2["Camera 2: 1 year of continuous time-lapse"]
+        V1["Camera 1: Continuous Time-lapse"]
+        V2["Camera 2: Continuous Time-lapse"]
     end
 
-    subgraph ENGINE["The AI Process"]
-        EXTRACT["OpenCV cuts out still photos and 5.5s video clips"]
-        
-        subgraph TASKS["Two Types of Inspection"]
-            PHOTO_AI["Photo AI: FrameMeasurer\nCompares still photos over time\nto calculate % of ground cleared"]
-            VIDEO_AI["Video AI: ForensicVisionAnalyst\nWatches the 5.5s video clip\nto spot active machinery & workers"]
+    subgraph ENGINE["Parallel AI Inspection Engine"]
+        subgraph CAM1["Camera 1 Inspection"]
+            direction TB
+            C1_EXT["OpenCV: Extract Keyframe & Clip"]
+            C1_CV["Spatial CV Analysis: FrameMeasurer\nMeasures % ground cleared vs baseline"]
+            C1_VIDEO["Motion Analysis: ForensicVisionAnalyst\nWatches clip for active machinery"]
+            C1_EXT --> C1_CV
+            C1_EXT --> C1_VIDEO
         end
 
-        ARBITER["Dispute Arbiter AI\nCompares both cameras and explains any differences"]
+        subgraph CAM2["Camera 2 Inspection"]
+            direction TB
+            C2_EXT["OpenCV: Extract Keyframe & Clip"]
+            C2_CV["Spatial CV Analysis: FrameMeasurer\nMeasures % ground cleared vs baseline"]
+            C2_VIDEO["Motion Analysis: ForensicVisionAnalyst\nWatches clip for active machinery"]
+            C2_EXT --> C2_CV
+            C2_EXT --> C2_VIDEO
+        end
+
+        ARBITER["Dispute Arbiter AI\n:\n• Reconciles parallax and visual spread\n• Detects tree canopy occlusion\n• Adjudicates single ground truth"]
     end
 
     subgraph OUTPUT["What the User Sees"]
@@ -35,12 +46,10 @@ flowchart TD
         CHAT["AI Chatbot that answers questions"]
     end
 
-    V1 --> EXTRACT
-    V2 --> EXTRACT
-    EXTRACT --> PHOTO_AI
-    EXTRACT --> VIDEO_AI
-    PHOTO_AI --> ARBITER
-    VIDEO_AI --> ARBITER
+    V1 --> C1_EXT
+    V2 --> C2_EXT
+    C1_CV --> ARBITER
+    C2_CV --> ARBITER
     ARBITER --> DASH
     ARBITER --> TIMELINE
     ARBITER --> PLAYER
@@ -81,11 +90,11 @@ flowchart TD
         B8 --> B9
     end
 
-    subgraph JOB2["2. Investigating Any Date (Moving Video + Photos)"]
+    subgraph JOB2["2. Investigating Any Date (Moving Video + Keyframe CV)"]
         I1["User chooses any date & site (Civil, Spidle, or Cambridge)"]
         I2["Backend cuts a short video clip (5.5s Civil, 2.5s Demolition)"]
-        I3["Video AI watches the clip for motion: active vs idle gear, workers, hauling"]
-        I4["Photo AI checks the keyframe to verify clearance %"]
+        I3["Temporal Motion AI watches clip: active vs idle gear, workers, hauling"]
+        I4["Spatial CV Analysis checks keyframe to verify clearance %"]
         I5["AI Arbiter writes the final daily summary"]
         I6["Frontend plays the video alongside the motion report"]
 

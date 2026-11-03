@@ -1,0 +1,447 @@
+import React, { useMemo } from 'react';
+import {
+  Building2,
+  Layers,
+  TrendingUp,
+  ShieldCheck,
+  RefreshCw,
+  MessageCircle,
+  Camera,
+  Video,
+  Shovel,
+  TreePine,
+  AlertTriangle,
+  ArrowRight,
+  Calendar,
+  CheckCircle2,
+} from 'lucide-react';
+import BeforeAfterSlider from './BeforeAfterSlider';
+import ClipPlayer from './ClipPlayer';
+import CameraOfflinePlaceholder from './CameraOfflinePlaceholder';
+import ErrorBox from './ErrorBox';
+
+/**
+ * UnifiedMilestoneVerification
+ * 
+ * Order of sections:
+ * 1. Header (Date, Verdict, Re-run)
+ * 2. Recorded Camera Footage (Playable Shift Clips) at the top
+ * 3. Executive Headline Banner
+ * 4. Side-by-Side Progress Comparison (Previous Week/Month vs Current Week/Month)
+ * 5. Before vs Now Visual Slider
+ * 6. Action Footer (Ask AI, Forensic Seek)
+ */
+export default function UnifiedMilestoneVerification({
+  milestone,
+  timelineMilestones = [],
+  baselineCameras = [],
+  zone = 'civil',
+  mode = 'week',
+  insightsData,
+  narrativeState,
+  onRegenerate,
+  onAsk,
+  onOpenCameras,
+}) {
+  const isDemolition = zone === 'spidle' || zone === 'cambridge';
+
+  // Active milestone and camera data
+  const milestoneCameras = milestone?.cameras || [];
+  const activeCameras = milestoneCameras.filter((c) => c.status === 'ACTIVE');
+  const offlineCameras = milestoneCameras.filter((c) => c.status !== 'ACTIVE');
+
+  // Milestone lookup for previous milestone
+  const milestoneIndex = useMemo(() => {
+    if (!timelineMilestones || !milestone) return -1;
+    return timelineMilestones.findIndex((m) => m.date === milestone.date);
+  }, [timelineMilestones, milestone]);
+
+  const prevWeekMilestone = useMemo(() => {
+    if (milestoneIndex > 0) {
+      return timelineMilestones[milestoneIndex - 1];
+    }
+    return null;
+  }, [timelineMilestones, milestoneIndex]);
+
+  const prevMonthMilestone = useMemo(() => {
+    if (milestoneIndex <= 0) return null;
+    const curDate = new Date(milestone.date);
+    for (let i = milestoneIndex - 1; i >= 0; i--) {
+      const d = new Date(timelineMilestones[i].date);
+      const diffDays = (curDate - d) / (1000 * 60 * 60 * 24);
+      if (diffDays >= 25) {
+        return timelineMilestones[i];
+      }
+    }
+    return timelineMilestones[0];
+  }, [timelineMilestones, milestoneIndex, milestone]);
+
+  const refMilestone = mode === 'week' ? prevWeekMilestone : prevMonthMilestone;
+
+  // Find corresponding insight milestone from insightsData for change vs reference
+  const insightMilestone = useMemo(() => {
+    if (!insightsData?.milestones) return null;
+    return (
+      insightsData.milestones.find((m) => m.date === milestone?.date) ||
+      insightsData.milestones[insightsData.milestones.length - 1]
+    );
+  }, [insightsData, milestone]);
+
+  // Quantitative values
+  const currentClearance = milestone?.clearance_percent ?? 0;
+  const scrapingPct = milestone?.surface_scraped_pct ?? 0;
+  const treesBoxed = milestone?.trees_boxed ?? 0;
+
+  // Comparison metrics
+  const changeVsRef =
+    insightMilestone?.change_vs_reference ??
+    (refMilestone ? roundToOne(currentClearance - refMilestone.clearance_percent) : null);
+
+  const priorClearance =
+    refMilestone?.clearance_percent ??
+    (changeVsRef != null ? Math.max(0, currentClearance - changeVsRef) : null);
+
+  const priorDate = refMilestone?.date || (mode === 'week' ? 'Previous Week' : '1 Month Earlier');
+  const priorWeekNum = refMilestone?.week;
+
+  // Frame comparisons for active cameras (STRICTLY filter out dummy 'Baseline reference.' probes)
+  const cameraComparisons = useMemo(() => {
+    const sourceFrames =
+      insightMilestone?.frames && insightMilestone.frames.length > 0
+        ? insightMilestone.frames
+        : activeCameras.map((c) => ({
+            camera_id: c.camera_id,
+            camera_label: c.camera_label,
+            comparison:
+              mode === 'week'
+                ? c.change_since_previous_week
+                : c.change_since_previous_month || c.change_since_previous_week,
+            is_baseline: c.camera_id?.endsWith('_baseline'),
+          }));
+
+    return sourceFrames.filter((f) => {
+      if (!f.comparison) return false;
+      if (f.is_baseline || f.camera_id?.endsWith('_baseline')) return false;
+      const lower = f.comparison.toLowerCase().trim();
+      if (lower === 'baseline reference.' || lower === 'baseline reference' || lower === 'baseline.') return false;
+      return true;
+    });
+  }, [insightMilestone, activeCameras, mode]);
+
+  if (!milestone) return null;
+
+  const totalVideoCards = activeCameras.length + offlineCameras.length;
+
+  return (
+    <article
+      aria-label="RTO Milestone Progress & Verification Console"
+      className="bg-panel border border-line rounded-xl p-5 md:p-6 space-y-5 shadow-sm"
+    >
+      {/* 1. Header Bar: Title, Milestone Tag, Arbiter Verdict & Re-run */}
+      <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-line">
+        <div className="flex items-center gap-2.5">
+          {isDemolition ? (
+            <Building2 className="w-5 h-5 text-accent" />
+          ) : (
+            <Layers className="w-5 h-5 text-accent" />
+          )}
+          <div>
+            <div className="flex items-center gap-2">
+              <h2 className="text-base font-semibold text-ink">
+                {isDemolition ? 'Demolition Teardown & Site Verification' : 'Site Clearance Progress Verification'}
+              </h2>
+              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded border border-line bg-canvas text-muted uppercase">
+                Week {milestone.week} · {milestone.date}
+              </span>
+            </div>
+            <p className="text-xs text-muted mt-0.5">
+              Verified ground truth from fixed-camera vision measurement and video footage
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2">
+          {/* Arbiter verdict badge */}
+          <span
+            className={`inline-flex items-center gap-1.5 text-xs font-mono font-bold px-2.5 py-1 rounded border uppercase ${
+              milestone.verdict === 'CONCURRENT_AGREEMENT'
+                ? 'bg-forest/10 text-forest border-forest/30'
+                : milestone.verdict === 'DISPUTE'
+                ? 'bg-critical/10 text-critical border-critical/30'
+                : 'bg-muted/10 text-muted border-line'
+            }`}
+          >
+            <ShieldCheck className="w-3.5 h-3.5" />
+            {milestone.verdict ? milestone.verdict.replace(/_/g, ' ') : 'VERIFIED'}
+          </span>
+
+          {narrativeState?.data && (
+            <button
+              onClick={onRegenerate}
+              className="flex items-center gap-1.5 text-xs font-mono text-muted hover:text-ink px-2 py-1 rounded border border-line bg-canvas transition"
+              title="Re-run synthesis from stored measurements"
+            >
+              <RefreshCw className="w-3.5 h-3.5" /> Re-run
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* 2. Recorded Camera Footage (MOVED TO TOP) */}
+      <section aria-label="Recorded Camera Shift Footage" className="space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Video className="w-4 h-4 text-accent" />
+            <h3 className="text-xs font-mono font-semibold text-ink uppercase tracking-wider">
+              Recorded Camera Footage ({milestone.date})
+            </h3>
+          </div>
+          <span className="text-[11px] font-mono text-muted">
+            Press play on any camera to watch the 5.5-second shift time-lapse video
+          </span>
+        </div>
+
+        <div className={`grid ${totalVideoCards > 1 ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1 max-w-2xl mx-auto'} gap-3`}>
+          {activeCameras.map((c) => (
+            <figure key={c.camera_id} className="space-y-1.5">
+              <div className="relative aspect-video rounded-lg overflow-hidden bg-ink border border-line">
+                <ClipPlayer
+                  date={milestone.date}
+                  cameraId={c.camera_id}
+                  poster={c.frame_url}
+                  label={c.camera_label}
+                />
+                <span className="absolute top-2 left-2 bg-ink/80 text-white text-[10px] font-mono px-2 py-0.5 rounded pointer-events-none">
+                  {c.camera_label} · {c.timestamp ? c.timestamp.slice(11, 19) : '12:00:00'}
+                </span>
+              </div>
+              <figcaption className="text-[11px] text-muted flex items-center justify-between font-mono">
+                <span>
+                  <span className={c.included ? 'text-forest font-semibold' : 'text-warn font-semibold'}>
+                    {c.included ? 'Counted' : 'Excluded'}
+                  </span>
+                  {' · '}
+                  {c.clearance_pct != null ? `${c.clearance_pct.toFixed(1)}% cleared` : ''}
+                </span>
+                <span>{c.camera_label}</span>
+              </figcaption>
+            </figure>
+          ))}
+
+          {offlineCameras.map((c) => (
+            <figure key={c.camera_id} className="space-y-1.5">
+              <div className="relative aspect-video rounded-lg overflow-hidden bg-ink border border-line">
+                <CameraOfflinePlaceholder
+                  cameraLabel={c.camera_label}
+                  date={milestone.date}
+                  detail={c.exclusion_detail}
+                />
+                <span className="absolute top-2 left-2 bg-ink/80 text-white text-[10px] font-mono px-2 py-0.5 rounded pointer-events-none">
+                  {c.camera_label}
+                </span>
+              </div>
+              <figcaption className="text-[11px] text-muted flex items-center justify-between font-mono">
+                <span className="text-critical font-semibold uppercase">
+                  CAMERA OFFLINE
+                </span>
+                <span>{c.camera_label}</span>
+              </figcaption>
+            </figure>
+          ))}
+        </div>
+      </section>
+
+      {/* Loading & Error States for Synthesis */}
+      {narrativeState?.loading && (
+        <div role="status" className="space-y-2 py-1 animate-pulse">
+          <div className="h-4 bg-line rounded w-3/4" />
+          <div className="h-3 bg-line rounded w-full" />
+          <p className="text-xs text-muted font-mono">Synthesizing briefing from measurements…</p>
+        </div>
+      )}
+      {narrativeState?.error && (
+        <ErrorBox title="Synthesis briefing unavailable" error={narrativeState.error} />
+      )}
+
+      {/* 3. Executive Headline */}
+      {narrativeState?.data?.headline && (
+        <div className="bg-canvas/60 p-3 rounded-lg border border-line/70">
+          <p className="text-sm font-semibold text-ink leading-snug">
+            {narrativeState.data.headline}
+          </p>
+        </div>
+      )}
+
+      {/* 4. In-Depth Side-by-Side Comparison: Previous Week/Month vs Current Week/Month */}
+      <section
+        aria-label="Side-by-side progress comparison"
+        className="rounded-lg border border-accent/25 bg-accent/5 p-4 space-y-3 pt-3 border-t border-line"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-accent/20">
+          <div className="flex items-center gap-2">
+            <TrendingUp className="w-4 h-4 text-accent" />
+            <h3 className="text-xs font-mono font-semibold text-accent uppercase tracking-wider">
+              Side-by-Side Progress Comparison ({mode === 'week' ? 'Week-over-Week' : 'Month-over-Month'})
+            </h3>
+          </div>
+
+          {/* Central Velocity Delta Badge */}
+          <div className="flex items-center gap-2 font-mono text-xs">
+            <span className="text-muted">Net Gain:</span>
+            <span className="px-2 py-0.5 rounded bg-forest/15 border border-forest/30 text-forest font-bold">
+              {changeVsRef != null
+                ? `${changeVsRef > 0 ? '+' : ''}${changeVsRef.toFixed(1)} pts`
+                : 'Baseline Week'}
+            </span>
+            <span className="text-muted">
+              ({priorClearance != null ? `${priorClearance.toFixed(1)}%` : '0%'} ➔ {currentClearance.toFixed(1)}%)
+            </span>
+          </div>
+        </div>
+
+        {/* Two-Column Side-by-Side Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {/* Left Card: Previous Week / Month */}
+          <div className="bg-panel border border-line rounded-lg p-3.5 space-y-2">
+            <div className="flex items-center justify-between pb-1.5 border-b border-line/60">
+              <span className="text-xs font-mono font-semibold text-muted uppercase flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5" />
+                {mode === 'week' ? 'Previous Week' : 'Previous Month Benchmark'}
+              </span>
+              <span className="text-[11px] font-mono text-muted">
+                {priorWeekNum ? `Week ${priorWeekNum} · ` : ''}{priorDate}
+              </span>
+            </div>
+
+            <div className="flex items-baseline justify-between">
+              <div>
+                <span className="text-[10px] uppercase font-mono text-muted block">Clearance Status</span>
+                <span className="text-2xl font-bold text-ink">
+                  {priorClearance != null ? `${priorClearance.toFixed(1)}%` : '—'}
+                </span>
+              </div>
+              <span className="text-[11px] font-mono text-muted bg-canvas px-2 py-0.5 rounded border border-line">
+                Benchmark Point
+              </span>
+            </div>
+
+            <div className="pt-2 border-t border-line/60 space-y-1">
+              <span className="text-[10px] uppercase font-mono font-semibold text-muted tracking-wider block">
+                Observed Physical State:
+              </span>
+              <p className="text-sm text-ink leading-relaxed font-sans">
+                {cleanPhysicalCondition(refMilestone?.notes) ||
+                  `Site condition prior to this milestone (${priorDate}).`}
+              </p>
+            </div>
+          </div>
+
+          {/* Right Card: Current Week / Month */}
+          <div className="bg-panel border border-accent/40 rounded-lg p-3.5 space-y-2.5 shadow-xs">
+            <div className="flex items-center justify-between pb-1.5 border-b border-accent/20">
+              <span className="text-xs font-mono font-semibold text-accent uppercase flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                {mode === 'week' ? 'Current Week' : 'Current Month'}
+              </span>
+              <span className="text-[11px] font-mono text-muted">
+                Week {milestone.week} · {milestone.date}
+              </span>
+            </div>
+
+            <div className="flex items-baseline justify-between">
+              <div>
+                <span className="text-[10px] uppercase font-mono text-muted block">Measured Clearance</span>
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-2xl font-bold text-accent">{currentClearance.toFixed(1)}%</span>
+                  {changeVsRef != null && (
+                    <span className="text-xs font-bold text-forest font-mono">
+                      (+{changeVsRef.toFixed(1)} pts)
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="text-right font-mono text-[11px]">
+                <span className="text-muted block text-[10px] uppercase">
+                  {isDemolition ? 'Debris / Scraping' : 'Surface Scraped'}
+                </span>
+                <span className="font-semibold text-ink">{scrapingPct.toFixed(1)}%</span>
+              </div>
+            </div>
+
+            {/* Camera-Verified Physical Changes (High contrast, readable font) */}
+            <div className="pt-2 border-t border-accent/20 space-y-1">
+              <span className="text-[10px] uppercase font-mono font-semibold text-accent tracking-wider block">
+                Camera-Verified Physical Changes:
+              </span>
+              <div className="space-y-1.5 text-sm text-ink leading-relaxed font-sans">
+                {cameraComparisons.length > 0 ? (
+                  cameraComparisons.map((c) => (
+                    <p key={c.camera_id}>
+                      {activeCameras.length > 1 && (
+                        <span className="font-semibold text-accent font-mono text-xs mr-1.5">
+                          [{c.camera_label}]:
+                        </span>
+                      )}
+                      {c.comparison}
+                    </p>
+                  ))
+                ) : (
+                  <p>
+                    {cleanPhysicalCondition(milestone.notes) || 'Measured and verified from active site cameras.'}
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 6. Visual Evidence: Before vs Now Comparison Slider */}
+      <section aria-label="Visual Progress Comparison Slider" className="space-y-2 pt-2 border-t border-line">
+        <BeforeAfterSlider
+          milestone={milestone}
+          baselineCameras={baselineCameras}
+          zone={zone}
+        />
+      </section>
+
+      {/* 7. Action Footer: Ask AI & Daily Forensic Seek */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line">
+        <div className="flex items-center gap-2">
+          <button
+            onClick={() => onAsk(`Analyze milestone week ${milestone.week} (${milestone.date}): progress reached ${currentClearance.toFixed(1)}% with verdict ${milestone.verdict}. What are the key verification observations?`)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent text-white text-xs font-medium hover:opacity-90 transition shadow-xs"
+          >
+            <MessageCircle className="w-3.5 h-3.5" /> Ask AI about this milestone
+          </button>
+          <button
+            onClick={() => onOpenCameras(milestone.date)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-canvas border border-line text-xs font-medium hover:bg-line transition"
+          >
+            <Camera className="w-3.5 h-3.5" /> Daily forensic seek
+          </button>
+        </div>
+
+        <p className="text-[11px] font-mono text-muted">
+          Milestone: {milestone.date} · Verdict: {milestone.verdict || 'SINGLE_SOURCE'}
+        </p>
+      </div>
+    </article>
+  );
+}
+
+function roundToOne(n) {
+  return Math.round(n * 10) / 10;
+}
+
+/**
+ * Strips leading camera sensor and percentage metadata from milestone reasoning,
+ * leaving only the physical on-ground clearance observations.
+ */
+function cleanPhysicalCondition(text = '') {
+  if (!text) return '';
+  return text
+    .replace(/^(Single|Two|Three|\d+)\s+[^.]+monitoring[^.]*\.\s*/i, '')
+    .replace(/^(Demolition|Clearance|Site)?\s*progress\s+measured\s+at\s+[\d.]+%?[^.]*\.\s*/i, '')
+    .trim();
+}

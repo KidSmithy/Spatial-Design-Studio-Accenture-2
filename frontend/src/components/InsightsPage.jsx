@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   FileText, ChevronLeft, ChevronRight, RefreshCw, TrendingUp, TrendingDown, AlertTriangle, EyeOff, TreePine,
-  Video, VideoOff, MessageCircle, Camera, ChevronDown, Info,
+  Video, VideoOff, MessageCircle, Camera, ChevronDown, Info, Building2,
 } from 'lucide-react';
 import { api, showTimestamp } from '../api';
 import ErrorBox from './ErrorBox';
 import ClipPlayer from './ClipPlayer';
 import CameraOfflinePlaceholder from './CameraOfflinePlaceholder';
+import UnifiedMilestoneVerification from './UnifiedMilestoneVerification';
 
 const EVENT_STYLE = {
   PROGRESS: { icon: TrendingUp, label: 'Progress' },
@@ -75,14 +76,53 @@ function Stat({ label, value, sub, tone = 'text-ink' }) {
   );
 }
 
-function Narrative({ state, onRegenerate }) {
+function formatRTOFindings(summary = '', keyFindings = [], isDemolition = false) {
+  const sentences = summary
+    .split(/(?<=[.?!])\s+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const deltaKeywords = /\b(progress|rose|dropped|increased|increase|points?|scraping|scraped|percent|%|trees?|boxed)\b/i;
+
+  const progressDeltaItems = [];
+  const clearedSiteItems = [];
+
+  sentences.forEach((sentence) => {
+    if (deltaKeywords.test(sentence)) {
+      progressDeltaItems.push(sentence);
+    } else {
+      clearedSiteItems.push(sentence);
+    }
+  });
+
+  keyFindings.forEach((kf) => {
+    if (deltaKeywords.test(kf)) {
+      if (!progressDeltaItems.includes(kf)) progressDeltaItems.push(kf);
+    } else {
+      if (!clearedSiteItems.includes(kf)) clearedSiteItems.push(kf);
+    }
+  });
+
+  if (clearedSiteItems.length === 0 && keyFindings.length > 0) {
+    clearedSiteItems.push(...keyFindings);
+  }
+
+  return { progressDeltaItems, clearedSiteItems };
+}
+
+function Narrative({ state, onRegenerate, isDemolition = false }) {
+  const { progressDeltaItems, clearedSiteItems } = useMemo(() => {
+    if (!state.data) return { progressDeltaItems: [], clearedSiteItems: [] };
+    return formatRTOFindings(state.data.summary, state.data.key_findings, isDemolition);
+  }, [state.data, isDemolition]);
+
   return (
-    <section aria-label="Period briefing" className="bg-panel border border-line rounded-xl p-5 md:p-6 space-y-4">
+    <section aria-label="RTO Period Briefing" className="bg-panel border border-line rounded-xl p-5 md:p-6 space-y-4">
       <div className="flex items-center justify-between gap-3 pb-3 border-b border-line">
         <div className="flex items-center gap-2.5">
           <FileText className="w-4 h-4 text-ink/70" />
           <h2 className="text-sm font-semibold tracking-wide uppercase text-ink">
-            Period Synthesis & Inspection Dispatch
+            RTO Period Synthesis & Site Progress Verification
           </h2>
         </div>
         {state.data && (
@@ -112,39 +152,32 @@ function Narrative({ state, onRegenerate }) {
         <div className="space-y-4 text-sm">
           <div>
             <p className="text-base font-semibold text-ink leading-snug">{state.data.headline}</p>
-            <p className="text-ink/90 leading-relaxed mt-1.5">{state.data.summary}</p>
           </div>
 
-          {state.data.key_findings.length > 0 && (
+          {/* Section 1: Progress Delta */}
+          {progressDeltaItems.length > 0 && (
             <div className="pt-2 border-t border-line/60">
-              <p className="text-[11px] font-mono font-medium text-muted uppercase tracking-wider mb-2">Key findings</p>
-              <ul className="list-disc pl-5 space-y-1 text-ink/85">
-                {state.data.key_findings.map((f) => (
-                  <li key={f}>{f}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {state.data.recommendations.length > 0 && (
-            <div className="pt-2 border-t border-line/60">
-              <p className="text-[11px] font-mono font-medium text-muted uppercase tracking-wider mb-2">Suggested checks & action items</p>
-              <ul className="list-disc pl-5 space-y-1 text-ink/85">
-                {state.data.recommendations.map((f) => (
-                  <li key={f}>{f}</li>
-                ))}
-              </ul>
-            </div>
-          )}
-
-          {state.data.caveats.length > 0 && (
-            <div className="rounded-lg bg-canvas border border-line p-3 text-xs text-muted mt-3">
-              <p className="flex items-center gap-1.5 font-medium text-ink mb-1">
-                <Info className="w-3.5 h-3.5" /> Limits of this data
+              <p className="text-[11px] font-mono font-semibold text-accent uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                <TrendingUp className="w-3.5 h-3.5" /> Progress Delta
               </p>
-              <ul className="list-disc pl-5 space-y-1">
-                {state.data.caveats.map((f) => (
-                  <li key={f}>{f}</li>
+              <ul className="list-disc pl-5 space-y-1.5 text-ink/90 font-medium">
+                {progressDeltaItems.map((item, idx) => (
+                  <li key={idx} className="leading-relaxed">{item}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          {/* Section 2: What was cleared from the site */}
+          {clearedSiteItems.length > 0 && (
+            <div className="pt-2 border-t border-line/60">
+              <p className="text-[11px] font-mono font-semibold text-ink uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                <Building2 className="w-3.5 h-3.5" />
+                {isDemolition ? 'What was cleared & demolished on site' : 'What was cleared from the site'}
+              </p>
+              <ul className="list-disc pl-5 space-y-1.5 text-ink/85">
+                {clearedSiteItems.map((item, idx) => (
+                  <li key={idx} className="leading-relaxed">{item}</li>
                 ))}
               </ul>
             </div>
@@ -415,8 +448,10 @@ export default function InsightsPage({ timeline, selectedDate, onSelectDate, onA
   const currentOfflineCameras = currentMilestone?.cameras?.filter((c) => c.status !== 'ACTIVE') || [];
 
   const [start, end] = !weekDate ? ['', ''] : mode === 'week' ? [weekDate, weekDate] : monthRange(month);
+  const isDemolition = zone === 'spidle' || zone === 'cambridge';
   const query = start ? `start=${start}&end=${end}&compare=${mode}&zone=${encodeURIComponent(zone)}` : '';
   const insights = useRequest(query ? `/api/insights?${query}` : null);
+  const baselines = useRequest(zone ? `/api/baselines?zone=${encodeURIComponent(zone)}` : '/api/baselines');
   // Regenerate applies only to the period it was clicked for; `n` makes each click a new request
   const forceRefresh = refresh.query === query ? `&refresh=true&n=${refresh.n}` : '';
   const narrative = useRequest(query ? `/api/insights/narrative?${query}${forceRefresh}` : null);
@@ -509,75 +544,19 @@ export default function InsightsPage({ timeline, selectedDate, onSelectDate, onA
 
       {data && (
         <>
-          {/* Full-width Incidents and events */}
-          <section aria-label="Incidents and events" className="space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="text-base font-semibold">Incidents and events</h2>
-                <p className="text-xs text-muted">
-                  Found by comparing consecutive weekly readings. Press play on any camera to watch the footage for that date.
-                </p>
-              </div>
-              {routineCount > 0 && (
-                <button
-                  onClick={() => setShowRoutine(!showRoutine)}
-                  aria-pressed={showRoutine}
-                  className="text-xs px-3 py-1.5 rounded-lg border border-line bg-canvas hover:bg-line transition"
-                >
-                  {showRoutine ? 'Hide' : 'Show'} {routineCount} routine notice{routineCount === 1 ? '' : 's'}
-                </button>
-              )}
-            </div>
-
-            {visibleEvents.length === 0 && (
-              <div className="bg-panel border border-line rounded-xl p-5 text-sm text-muted">
-                No notable events in {data.label}. Progress changed by less than 8 points, the cameras agreed, and no camera was
-                lost. {routineCount > 0 ? 'Routine notices are hidden.' : ''}
-              </div>
-            )}
-            {visibleEvents.length === 0 && currentOfflineCameras.length > 0 && (
-              <EventCard
-                key={`offline-${currentMilestone.date}`}
-                event={{
-                  id: `offline-${currentMilestone.date}`,
-                  type: 'CAMERA_OFFLINE',
-                  severity: 'warning',
-                  week: currentMilestone.week,
-                  date: currentMilestone.date,
-                  title: `${currentOfflineCameras.map((c) => c.camera_label).join(' & ')} Offline`,
-                  detail: currentMilestone.notes || currentOfflineCameras.map((c) => c.exclusion_detail).filter(Boolean).join(' ') || 'Camera feed is offline on this milestone date.',
-                  frames: currentMilestone.cameras.filter((c) => c.status === 'ACTIVE').map((c) => ({
-                    camera_id: c.camera_id,
-                    camera_label: c.camera_label,
-                    timestamp: c.timestamp,
-                    frame_url: c.frame_url,
-                    included: c.included,
-                    evidence: c.evidence,
-                    clearance_percent: c.clearance_pct,
-                    baseline_frame_url: c.baseline_frame_url,
-                    comparison: c.change_since_previous_week,
-                  })),
-                }}
-                onAsk={onAsk}
-                onOpenCameras={onOpenCameras}
-                compareLabel={mode === 'week' ? 'the previous week' : 'a month earlier'}
-                milestone={currentMilestone}
-              />
-            )}
-            {visibleEvents.map((e) => (
-              <EventCard
-                key={e.id}
-                event={e}
-                onAsk={onAsk}
-                onOpenCameras={onOpenCameras}
-                compareLabel={mode === 'week' ? 'the previous week' : 'a month earlier'}
-                milestone={timeline?.data?.milestones?.find((m) => m.date === e.date)}
-              />
-            ))}
-          </section>
-
-          {/* Period synthesis dispatch below incidents */}
-          <Narrative state={narrative} onRegenerate={() => setRefresh({ query, n: refresh.n + 1 })} />
+          {/* Unified RTO Milestone Progress & Verification Console */}
+          <UnifiedMilestoneVerification
+            milestone={currentMilestone}
+            timelineMilestones={milestones}
+            baselineCameras={baselines.data?.cameras || []}
+            zone={zone}
+            mode={mode}
+            insightsData={data}
+            narrativeState={narrative}
+            onRegenerate={() => setRefresh({ query, n: refresh.n + 1 })}
+            onAsk={onAsk}
+            onOpenCameras={onOpenCameras}
+          />
 
           <section aria-label="Period figures" className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
             <Stat
