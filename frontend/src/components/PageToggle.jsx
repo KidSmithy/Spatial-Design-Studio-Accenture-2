@@ -1,0 +1,26 @@
+import React from 'react';
+import { Link } from 'react-router-dom';
+
+const PAGES = [
+  { id: 'map', label: 'Site Map', to: '/' },
+  { id: 'clearance', label: 'Clearance', to: '/clearance' },
+];
+
+// [ Site Map | Clearance ] at the top of the site map and the all-sites Clearance page
+export default function PageToggle({ current }) {
+  return (
+    <nav aria-label="Pages" className="flex items-center gap-1 p-1 rounded-lg bg-canvas border border-line text-sm font-sans">
+      {PAGES.map(({ id, label, to }) =>
+        id === current ? (
+          <span key={id} aria-current="page" className="px-4 py-1.5 rounded-md font-medium bg-accent text-white shadow-sm">
+            {label}
+          </span>
+        ) : (
+          <Link key={id} to={to} className="px-4 py-1.5 rounded-md font-medium text-muted hover:text-ink hover:bg-line transition">
+            {label}
+          </Link>
+        ),
+      )}
+    </nav>
+  );
+}

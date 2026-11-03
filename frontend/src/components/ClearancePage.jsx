@@ -4,6 +4,7 @@ import { AlertTriangle, HardHat } from 'lucide-react';
 import ErrorBox from './ErrorBox';
 import ZoneCard, { FOCUS, STATUS_STYLE } from './ZoneCard';
 import ZoneEvidenceDialog from './ZoneEvidenceDialog';
+import ZoneRow from './ZoneRow';
 import { evaluate, needsRto, toZones } from '../clearanceModel.js';
 
 const FILTERS = [
@@ -29,7 +30,15 @@ function clockText(d) {
   return `${p.weekday} ${p.day} ${p.month} ${p.year}, ${p.hour}:${p.minute}`;
 }
 
-export default function ClearancePage({ timeline }) {
+const latestWeek = (g) => (g.data.weeks.length ? g.data.weeks[g.data.weeks.length - 1] : null);
+const dataAge = (g) => (g.cards.length ? g.cards[0].ageDays : null);
+const daysText = (n) => (n === 1 ? '1 day' : `${n} days`);
+
+// `sites` is [{ id, name, timeline }]: one site on a site's Clearance tab, every site on the all-sites page, where
+// the cards are grouped by site. Filters and counts cover every card shown.
+export default function ClearancePage({ sites }) {
+  const many = sites.length > 1;
+  const loading = sites.some((s) => s.timeline.loading);
   const [now, setNow] = useState(() => new Date());
   const [filter, setFilter] = useState('all');
   // A card named in the URL (?zone=cam1, from a camera on the site map) starts marked and is scrolled to once loaded
@@ -61,13 +70,19 @@ export default function ClearancePage({ timeline }) {
     };
   }, []);
 
-  // Re-evaluated when the data or the calendar day changes (the age of the data), not on every clock tick
+  // One group per site that loaded, shown once every site has answered. Re-evaluated when the data or the calendar
+  // day changes (the age of the data), not on every clock tick.
   const day = now.toDateString();
   const view = useMemo(() => {
-    if (!timeline.data) return null;
-    const data = toZones(timeline.data);
-    return { data, cards: data.zones.map((zone) => evaluate(zone, data, now)) };
-  }, [timeline.data, day]);
+    if (loading) return null;
+    const groups = sites
+      .filter((s) => s.timeline.data)
+      .map((site) => {
+        const data = toZones(site.timeline.data);
+        return { site, data, cards: data.zones.map((zone) => evaluate(zone, data, now)) };
+      });
+    return groups.length ? { groups, cards: groups.flatMap((g) => g.cards) } : null;
+  }, [sites, loading, day]);
 
   // Cleared first, then set, so the same message is read out again
   const announce = (text) => {
@@ -97,9 +112,11 @@ export default function ClearancePage({ timeline }) {
 
   const active = FILTERS.find((f) => f.id === filter);
   const shown = view ? view.cards.filter((v) => matches(active, v)) : [];
-  const latest = view && view.data.weeks.length ? view.data.weeks[view.data.weeks.length - 1] : null;
-  const age = view && view.cards.length ? view.cards[0].ageDays : null;
-  const openedCard = opened && view ? view.cards.find((v) => v.zone.id === opened.zoneId) : null;
+  // One site shows its latest week at the top; several show it above each site's cards
+  const latest = view && !many ? latestWeek(view.groups[0]) : null;
+  const age = view && !many ? dataAge(view.groups[0]) : null;
+  const openedGroup = opened && view ? view.groups.find((g) => g.cards.some((v) => v.zone.id === opened.zoneId)) : null;
+  const openedCard = openedGroup ? openedGroup.cards.find((v) => v.zone.id === opened.zoneId) : null;
 
   return (
     <div className="space-y-6">
@@ -109,7 +126,7 @@ export default function ClearancePage({ timeline }) {
       >
         <div>
           <h2 id="clearance-title" className="text-lg font-bold text-ink tracking-tight">
-            Site clearance, Lead RTO view
+            {many ? 'All sites clearance, Lead RTO view' : 'Site clearance, Lead RTO view'}
           </h2>
           <p className="text-xs font-mono text-muted-ink">
             <time dateTime={now.toISOString()}>{clockText(now)}</time>
@@ -122,7 +139,7 @@ export default function ClearancePage({ timeline }) {
               Week {latest.week} · {latest.date}
             </dd>
             <dt className="text-muted-ink">Data age</dt>
-            <dd className="text-ink">{age === 1 ? '1 day' : `${age} days`}</dd>
+            <dd className="text-ink">{daysText(age)}</dd>
           </dl>
         )}
       </section>
@@ -132,17 +149,34 @@ export default function ClearancePage({ timeline }) {
           <h3 id="zones-title" className="text-base font-semibold text-ink">
             Zones
           </h3>
-          <p className="text-xs font-mono text-muted-ink">Tap a number or a camera to see its view and clip.</p>
+          <p className="text-xs font-mono text-muted-ink">
+            {many ? 'Tap a zone to see its cameras, clip and weeks.' : 'Tap a number or a camera to see its view and clip.'}
+          </p>
         </div>
 
-        {timeline.loading && (
-          <div role="status" aria-label="Loading the clearance view" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            <div className="h-96 rounded-xl bg-line motion-safe:animate-pulse" />
-            <div className="h-96 rounded-xl bg-line motion-safe:animate-pulse" />
-          </div>
-        )}
+        {loading &&
+          (many ? (
+            <div role="status" aria-label="Loading the clearance view" className="space-y-2">
+              <div className="h-20 rounded-xl bg-line motion-safe:animate-pulse" />
+              <div className="h-20 rounded-xl bg-line motion-safe:animate-pulse" />
+              <div className="h-20 rounded-xl bg-line motion-safe:animate-pulse" />
+            </div>
+          ) : (
+            <div role="status" aria-label="Loading the clearance view" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="h-96 rounded-xl bg-line motion-safe:animate-pulse" />
+              <div className="h-96 rounded-xl bg-line motion-safe:animate-pulse" />
+            </div>
+          ))}
 
-        {timeline.error && <ErrorBox title="Could not load the clearance view" error={timeline.error} />}
+        {sites
+          .filter((s) => s.timeline.error)
+          .map((s) => (
+            <ErrorBox
+              key={s.id}
+              title={many ? `Could not load ${s.name}` : 'Could not load the clearance view'}
+              error={s.timeline.error}
+            />
+          ))}
 
         {view && (
           <>
@@ -197,27 +231,51 @@ export default function ClearancePage({ timeline }) {
             )}
             {view.cards.length > 0 && shown.length === 0 && <p className="text-sm text-ink">No card matches this filter.</p>}
 
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-              {shown.map((v) => (
-                <ZoneCard
-                  key={v.zone.id}
-                  v={v}
-                  data={view.data}
-                  selected={selectedId === v.zone.id}
-                  onOpen={openEvidence}
-                />
-              ))}
-            </div>
+            {view.groups.map((g) => {
+              const cards = g.cards.filter((v) => matches(active, v));
+              if (many && !cards.length) return null;
+              if (!many) {
+                return (
+                  <div key={g.site.id} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    {cards.map((v) => (
+                      <ZoneCard key={v.zone.id} v={v} data={g.data} selected={selectedId === v.zone.id} onOpen={openEvidence} />
+                    ))}
+                  </div>
+                );
+              }
+              const week = latestWeek(g);
+              return (
+                <section key={g.site.id} aria-labelledby={`site-${g.site.id}-title`} className="space-y-2 pt-2">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-1.5">
+                    <h4 id={`site-${g.site.id}-title`} className="text-sm font-bold text-ink">
+                      {g.site.name}
+                    </h4>
+                    {week && (
+                      <p className="text-xs font-mono text-muted-ink">
+                        Latest stored week {week.week} · {week.date} · data age {daysText(dataAge(g))}
+                      </p>
+                    )}
+                  </div>
+                  <ul className="space-y-2">
+                    {cards.map((v) => (
+                      <li key={v.zone.id}>
+                        <ZoneRow v={v} data={g.data} selected={selectedId === v.zone.id} onOpen={openEvidence} />
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
 
             <p className="text-xs font-mono text-muted-ink">
-              Each card is one camera's view until the data has zones. Rule values are mock and still to be agreed.
+              Each {many ? 'row' : 'card'} is one camera's view until the data has zones. Rule values are mock and still to be agreed.
             </p>
           </>
         )}
       </section>
 
       {opened && openedCard && (
-        <ZoneEvidenceDialog key={opened.zoneId} v={openedCard} data={view.data} initial={opened} onClose={closeEvidence} />
+        <ZoneEvidenceDialog key={opened.zoneId} v={openedCard} data={openedGroup.data} initial={opened} onClose={closeEvidence} />
       )}
 
       <div className="sr-only" role="status" aria-live="polite">

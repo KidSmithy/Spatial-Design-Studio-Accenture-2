@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Layers, MapPin, Camera } from 'lucide-react';
 import { SITE_ZONES } from '../constants/zones';
+import PageToggle from './PageToggle';
 
 export { SITE_ZONES };
 
@@ -624,11 +625,9 @@ function SheetFrame() {
 export default function SiteMap({ onSelectZone }) {
   const navigate = useNavigate();
   const [hovered, setHovered] = useState(null);
-  // The site last pointed at stays in the bar below the map, and is the one the header's Clearance toggle opens (the first
-  // site until one is pointed at)
+  // The site last pointed at stays in the bar below the map
   const [lastSite, setLastSite] = useState(null);
   const active = SITE_ZONES.find((z) => z.id === lastSite);
-  const clearanceSite = active || SITE_ZONES[0];
 
   const point = (id) => {
     setHovered(id);
@@ -643,11 +642,11 @@ export default function SiteMap({ onSelectZone }) {
     }
   };
 
-  const openCameraZone = (c) => navigate(`/site/${c.site}/clearance?zone=${c.zone}`);
+  const openCameraZone = (c) => navigate(`/clearance?zone=${c.zone}`);
 
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col font-sans">
-      <header className="border-b border-line bg-panel px-6 py-4 flex items-center justify-between">
+      <header className="border-b border-line bg-panel px-6 py-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="p-2.5 bg-accent/10 border border-accent/40 rounded-xl text-accent">
             <Layers className="w-6 h-6" />
@@ -657,19 +656,8 @@ export default function SiteMap({ onSelectZone }) {
             <p className="text-xs text-muted font-mono">Unified CAD site map • Select any project zone to open its Clearance tab</p>
           </div>
         </div>
-        <div className="flex items-center gap-2 text-xs font-mono">
-          <nav aria-label="Pages" className="flex items-center gap-1 p-1 rounded-lg bg-canvas border border-line text-sm font-sans">
-            <span aria-current="page" className="px-4 py-1.5 rounded-md font-medium bg-accent text-white shadow-sm">
-              Site Map
-            </span>
-            <button
-              onClick={() => handleSelect(clearanceSite)}
-              title={`${clearanceSite.name} Clearance tab`}
-              className="px-4 py-1.5 rounded-md font-medium text-muted hover:text-ink hover:bg-line transition cursor-pointer"
-            >
-              Clearance
-            </button>
-          </nav>
+        <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+          <PageToggle current="map" />
           <span className="px-2.5 py-1 bg-emerald-500/10 text-emerald-600 border border-emerald-500/30 rounded-md font-semibold flex items-center gap-1.5">
             <Camera className="w-3.5 h-3.5" />
             3 Sites Online • 4 Synchronized Cameras
