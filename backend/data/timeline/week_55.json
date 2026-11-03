@@ -11,16 +11,16 @@
       "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "share_of_remaining_cleared_percent": 7.0,
+        "share_of_remaining_cleared_percent": 8.0,
         "surface_scraped_percent": 25.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "Work on the building exterior continued with additional framing and sheathing around the clerestory roof structure, while ground clearing remained unchanged.",
-        "change_since_previous_month": "The exterior yellow wall sheathing has been extended across upper roof monitors, the exterior steel staircase structure was erected, and site equipment has shifted around the perimeter.",
+        "change_since_previous_week": "Clerestory monitor sheathing and roof detailing advanced along the upper structure, while ground equipment shifted slightly with no visible change in ground clearing.",
+        "change_since_previous_month": "Roof panels and wall sheathing across the building envelope have advanced, and equipment staging on the ground around the building has shifted.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "Visible ground areas in the foreground and perimeter show no new earthwork or tree removal compared to last week; active construction remains focused on the building superstructure.",
-        "clearance_percent": 7.0
+        "evidence": "Ground conditions around the perimeter of the building remain unchanged from the previous week with no newly cleared areas, supporting keeping the share of remaining cleared ground at 8.0%.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     },
@@ -30,19 +30,19 @@
       "timestamp": "2026-10-21T12:09:35",
       "frame_url": "/media/frames/cam2_20261021_120935.jpg",
       "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
-      "baseline_anchor_percent": 7.0,
+      "baseline_anchor_percent": 8.0,
       "measurement": {
         "site_in_view": true,
         "share_of_remaining_cleared_percent": 0.0,
         "surface_scraped_percent": 2.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": true,
-        "change_since_previous_week": "The camera view has shifted downwards significantly, focusing primarily on the foreground roadway and perimeter trees with only the upper construction area visible.",
-        "change_since_previous_month": "The camera angle has tilted downwards substantially to show the foreground roadway and surroundings, while the building structure at the top edge shows finished roof and framing progress.",
+        "change_since_previous_week": "The camera has tilted significantly downward, framing mostly the foreground roadway, sidewalk, and trees, with only the lower portion of the construction site and pavilion visible at the top.",
+        "change_since_previous_month": "The camera perspective has shifted downward away from the main site; in the top edge of the frame, the building structure has advanced compared to the previous month.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "Due to the camera tilting downward, most of the frame now captures the foreground road and landscaping, while only the edge of the construction site and new building remains visible at the top with no additional ground clearing observed.",
-        "clearance_percent": 7.0
+        "evidence": "Camera re-aiming places most of the construction site out of view, with foreground trees and roadway dominating the frame. In the small visible strip of the site along the top edge, no additional clearing has occurred.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     }
@@ -57,13 +57,13 @@
       {
         "camera_id": "cam2",
         "code": "OCCLUDED",
-        "detail": "Due to the camera tilting downward, most of the frame now captures the foreground road and landscaping, while only the edge of the construction site and new building remains visible at the top with no additional ground clearing observed."
+        "detail": "Camera re-aiming places most of the construction site out of view, with foreground trees and roadway dominating the frame. In the small visible strip of the site along the top edge, no additional clearing has occurred."
       }
     ],
-    "clearance_percent": 7.0,
-    "clearance_min_pct": 7.0,
-    "clearance_max_pct": 7.0,
+    "clearance_percent": 8.0,
+    "clearance_min_pct": 8.0,
+    "clearance_max_pct": 8.0,
     "spread_pct": 0.0,
-    "reasoning": "Camera 2 was excluded because its view was obstructed by a downward tilt that shifted focus to the foreground road and landscaping rather than the clearing area. Consequently, Camera 1 was the only qualifying measurement at 7.0% progress since baseline. This leaves a single valid camera reading, resulting in the SINGLE_SOURCE verdict."
+    "reasoning": "Camera 2 was excluded because its evidence shows an obstructed view with most of the construction site out of view behind foreground trees and roadway. As a result, Camera 1 was the only eligible camera counted with a progress reading of 8.0%. Because only one valid camera source remained, the project rules determined a SINGLE_SOURCE verdict."
   }
 }

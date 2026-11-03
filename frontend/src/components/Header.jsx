@@ -28,9 +28,10 @@ export default function Header({ backendReachable, onRefresh, refreshing, projec
         </div>
       </div>
 
-      <nav aria-label="Pages" className="flex items-center gap-1 p-1 rounded-lg bg-canvas border border-line text-sm">
+      <nav aria-label="Pages" className="flex flex-wrap items-center gap-1 p-1 rounded-lg bg-canvas border border-line text-sm">
         {[
           ['overview', 'Overview'],
+          ['clearance', 'Clearance'],
           ['insights', 'Insights'],
           ['cameras', 'Cameras'],
           ['baseline', 'Baseline'],

@@ -5,44 +5,44 @@
     {
       "camera_id": "cam1",
       "camera_label": "Camera 1",
-      "timestamp": "2026-09-23T12:09:34",
-      "frame_url": "/media/frames/cam1_20260923_120934.jpg",
+      "timestamp": "2026-09-23T12:14:34",
+      "frame_url": "/media/frames/cam1_20260923_121434.jpg",
       "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
       "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "share_of_remaining_cleared_percent": 7.0,
-        "surface_scraped_percent": 25.0,
+        "share_of_remaining_cleared_percent": 8.0,
+        "surface_scraped_percent": 60.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "Roof decking has been installed across the eastern timber frame wing, and exterior wall sheathing installation continues along the lower facade.",
-        "change_since_previous_month": "Extensive yellow exterior wall sheathing has been mounted along the front exterior, and roof decking now fully covers both the main hall and the adjacent timber frame wing.",
+        "change_since_previous_week": "Roof decking and sheathing have been placed over the previously exposed timber framework on the building's right wing. Ground conditions, active equipment, and cleared areas remain largely unchanged from the previous week.",
+        "change_since_previous_month": "Extensive structural framing and roof decking now cover the entire building footprint, with yellow exterior sheathing installed across large portions of the facade.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "No new ground clearing has occurred, leaving share of remaining cleared steady at 7.0%. Visual changes are vertical construction including newly installed roof decking over the east wing timber framing and mobile cranes/lifts positioned on the apron.",
-        "clearance_percent": 7.0
+        "evidence": "The building now occupies the center where the baseline boxed tree was located, while the remaining perimeter trees seen in the baseline remain largely intact, keeping cleared share steady at 8.0%.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     },
     {
       "camera_id": "cam2",
       "camera_label": "Camera 2",
-      "timestamp": "2026-09-23T12:09:37",
-      "frame_url": "/media/frames/cam2_20260923_120937.jpg",
+      "timestamp": "2026-09-23T12:14:37",
+      "frame_url": "/media/frames/cam2_20260923_121437.jpg",
       "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
-      "baseline_anchor_percent": 7.0,
+      "baseline_anchor_percent": 8.0,
       "measurement": {
         "site_in_view": true,
         "share_of_remaining_cleared_percent": 0.0,
-        "surface_scraped_percent": 5.0,
+        "surface_scraped_percent": 10.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "The large crawler crane in the background has been dismantled and removed from the site. Minor ongoing work is visible around the roof and perimeter of the main timber building.",
-        "change_since_previous_month": "Roofing on the central angular building is largely finished, framing on the background structures has advanced, and the crane has departed.",
+        "change_since_previous_week": "The tall lattice crawler crane behind the main building and the mobile crane to the right have been demobilized. Work on the pavilion roof and background framing continues with only minor equipment shifts on the ground.",
+        "change_since_previous_month": "Roof panels and clerestory framing on the central pavilion have been enclosed and finished, background timber framing has advanced, and major crane equipment has departed.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "No uncleared baseline ground or tree groves have been cleared, leaving remaining cleared share at 0.0%. The primary visible change since last week is the removal of the tall crawler crane.",
-        "clearance_percent": 7.0
+        "evidence": "The building footprint sits entirely within the area already cleared in the baseline, while surrounding mature tree groves remain intact and preserved with no additional baseline ground cleared.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     }
@@ -55,10 +55,10 @@
       "cam2"
     ],
     "excluded_cameras": [],
-    "clearance_percent": 7.0,
-    "clearance_min_pct": 7.0,
-    "clearance_max_pct": 7.0,
+    "clearance_percent": 8.0,
+    "clearance_min_pct": 8.0,
+    "clearance_max_pct": 8.0,
     "spread_pct": 0.0,
-    "reasoning": "Both Camera 1 and Camera 2 had unobstructed views of the site and were included with equal weight. With both cameras reporting an identical progress since baseline of 7.0%, the spread of 0.0% remained well below the 15.0% dispute threshold. Consequently, the project rules yielded a verdict of CONCURRENT_AGREEMENT with a mean progress of 7.0%."
+    "reasoning": "Both Camera 1 and Camera 2 had unobstructed views of the site, allowing their respective progress readings of 8.0% to be counted with equal weight. With a range of 8.0% to 8.0%, the calculated spread of 0.0% falls well within the 15.0% dispute threshold. Therefore, the combined mean progress of 8.0% leads directly to the verdict of CONCURRENT_AGREEMENT."
   }
 }

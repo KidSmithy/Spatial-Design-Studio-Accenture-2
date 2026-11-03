@@ -12,14 +12,14 @@
       "measurement": {
         "site_in_view": true,
         "share_of_remaining_cleared_percent": 0.0,
-        "surface_scraped_percent": 50.0,
+        "surface_scraped_percent": 55.0,
         "boxed_trees_visible": 1,
         "canopy_occlusion_observed": false,
         "change_since_previous_week": "Baseline frame.",
         "change_since_previous_month": "Baseline frame.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "Initial baseline frame displaying cleared and scraped dirt across the central-left area, remnant paved surfaces and equipment on the right, and one tree prepared in a root containment ring.",
+        "evidence": "Initial baseline frame displaying an active site with substantial unpaved/scraped dirt area across the foreground and a central tree wrapped with a root containment collar.",
         "clearance_percent": 0.0
       },
       "original_measurement": null
@@ -35,13 +35,13 @@
       {
         "camera_id": "cam2",
         "code": "NO_FOOTAGE",
-        "detail": "Camera 2: 2025-10-08T12:00:00 is outside its footage (2025-10-24T08:04:01 to 2026-10-27T18:59:34)"
+        "detail": "Camera 2: 2025-10-08T12:00:00 is outside its footage (2025-10-24T08:04:01 to 2026-11-01T18:59:37)"
       }
     ],
     "clearance_percent": 0.0,
     "clearance_min_pct": 0.0,
     "clearance_max_pct": 0.0,
     "spread_pct": 0.0,
-    "reasoning": "Camera 2 was excluded because the timestamp fell outside its footage range, leaving Camera 1 as the only camera with an unobstructed view of the site. Because only a single camera provided valid progress data of 0.0%, the evaluation results in a SINGLE_SOURCE verdict under the project rules."
+    "reasoning": "Camera 2 was excluded because the target time was outside its recorded footage, leaving Camera 1 as the sole reporting camera with 0.0% progress since baseline. With only one camera providing valid readings for the site, no cross-camera comparison or spread calculation could be performed. Consequently, following project rules, the evaluation determined a SINGLE_SOURCE verdict with a mean progress of 0.0%."
   }
 }

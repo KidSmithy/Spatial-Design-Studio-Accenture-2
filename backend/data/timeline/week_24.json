@@ -11,37 +11,37 @@
       "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "share_of_remaining_cleared_percent": 7.0,
-        "surface_scraped_percent": 70.0,
+        "share_of_remaining_cleared_percent": 8.0,
+        "surface_scraped_percent": 80.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "Formwork and reinforcement grids for the floor deck have expanded across the foreground, while additional concrete columns and core forms have been erected. No new clearing of original surface or vegetation occurred.",
-        "change_since_previous_month": "Substructure and superstructure construction has progressed significantly from lower-level foundation piers to an extensive elevated deck, rebar mats, and vertical concrete walls and columns.",
+        "change_since_previous_week": "Formwork and rebar grid placement have expanded significantly over the lower slab section, and standing rainwater from the previous week in the column grid area has dried up.",
+        "change_since_previous_month": "Substructure columns and walls have been erected across the right side, and extensive suspended or ground slab formwork and rebar installations have progressed over the lower-left area.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "Deck formwork and rebar placement have advanced in the lower foreground, while the boundaries of the cleared construction pad against preserved trees and distant parking remain unchanged.",
-        "clearance_percent": 7.0
+        "evidence": "No additional baseline uncleared ground or tree clusters have been removed since last week, keeping the cleared share steady at 8.0%. Active work remains focused on formwork, concrete placement, and rebar tying within the previously excavated footprint.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     },
     {
       "camera_id": "cam2",
       "camera_label": "Camera 2",
-      "timestamp": "2026-03-18T11:54:36",
-      "frame_url": "/media/frames/cam2_20260318_115436.jpg",
+      "timestamp": "2026-03-18T12:09:36",
+      "frame_url": "/media/frames/cam2_20260318_120936.jpg",
       "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
-      "baseline_anchor_percent": 7.0,
+      "baseline_anchor_percent": 8.0,
       "measurement": {
         "site_in_view": false,
         "share_of_remaining_cleared_percent": 0.0,
         "surface_scraped_percent": 0.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "The camera has tilted sharply downwards towards the ground below its mount, pointing at a perimeter wall, utility area, and roadway instead of the construction site.",
-        "change_since_previous_month": "The camera has moved away from the construction site, aiming down at the immediate foreground street and building perimeter.",
+        "change_since_previous_week": "The camera has panned or tilted steeply downward, showing a brick wall, roadway, and utility enclosure instead of the construction site.",
+        "change_since_previous_month": "The camera angle has shifted completely away from the construction site, pointing down toward an adjacent road and utility vault structure.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "The construction site is not in view; the camera angle has shifted completely downwards to show only a roof/retaining wall, utility access alcove, landscaping, and the adjacent roadway.",
+        "evidence": "The construction site is entirely out of view; the frame shows only a brick retaining wall, a paved roadway, landscaping, and a concrete utility enclosure.",
         "clearance_percent": 0.0
       },
       "original_measurement": null
@@ -57,13 +57,13 @@
       {
         "camera_id": "cam2",
         "code": "SITE_NOT_IN_VIEW",
-        "detail": "The construction site is not in view; the camera angle has shifted completely downwards to show only a roof/retaining wall, utility access alcove, landscaping, and the adjacent roadway."
+        "detail": "The construction site is entirely out of view; the frame shows only a brick retaining wall, a paved roadway, landscaping, and a concrete utility enclosure."
       }
     ],
-    "clearance_percent": 7.0,
-    "clearance_min_pct": 7.0,
-    "clearance_max_pct": 7.0,
+    "clearance_percent": 8.0,
+    "clearance_min_pct": 8.0,
+    "clearance_max_pct": 8.0,
     "spread_pct": 0.0,
-    "reasoning": "Camera 2 was excluded from the calculation because its angle shifted and the construction site was no longer in view. This left Camera 1 as the only valid observation, reporting a progress since baseline of 7.0%. Consequently, the SINGLE_SOURCE verdict follows directly under project rules since only one camera could be counted."
+    "reasoning": "Camera 2 was excluded because the construction site was entirely out of view, leaving Camera 1 as the only eligible camera. With only Camera 1 evaluated to establish the 8.0% progress measurement, the SINGLE_SOURCE verdict directly follows from project rules."
   }
 }

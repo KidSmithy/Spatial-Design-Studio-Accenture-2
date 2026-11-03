@@ -5,43 +5,43 @@
     {
       "camera_id": "cam1",
       "camera_label": "Camera 1",
-      "timestamp": "2026-04-29T12:09:34",
-      "frame_url": "/media/frames/cam1_20260429_120934.jpg",
+      "timestamp": "2026-04-29T11:54:34",
+      "frame_url": "/media/frames/cam1_20260429_115434.jpg",
       "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
       "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "share_of_remaining_cleared_percent": 7.0,
-        "surface_scraped_percent": 75.0,
+        "share_of_remaining_cleared_percent": 8.0,
+        "surface_scraped_percent": 40.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "Structural framing and upper-level floor decking have progressed across the building, while ground clearing boundaries remain unchanged.",
-        "change_since_previous_month": "Substantial vertical construction has advanced with columns, shoring, and elevated slab forms erected over the foundation footprint.",
+        "change_since_previous_week": "Formwork, decking, and rebar installation have advanced across the upper levels of the foreground building structure. No noticeable change or new clearing has occurred on the surrounding ground.",
+        "change_since_previous_month": "Substantial vertical structural framing, columns, and upper-level elevated slabs have been erected across the foreground site where foundation work was underway a month ago.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "Rain spots are visible on the camera lens, but building frame progress is clearly observed while the tree grove and cleared site perimeter remain the same as last week.",
-        "clearance_percent": 7.0
+        "evidence": "Work is focused on upper-floor framing and formwork of the multi-story structure; the ground limits, uncleared tree groves, and perimeter remain identical to the previous week.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     },
     {
       "camera_id": "cam2",
       "camera_label": "Camera 2",
-      "timestamp": "2026-04-29T11:59:31",
-      "frame_url": "/media/frames/cam2_20260429_115931.jpg",
+      "timestamp": "2026-04-29T12:09:37",
+      "frame_url": "/media/frames/cam2_20260429_120937.jpg",
       "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
-      "baseline_anchor_percent": 7.0,
+      "baseline_anchor_percent": 8.0,
       "measurement": {
         "site_in_view": false,
         "share_of_remaining_cleared_percent": 0.0,
         "surface_scraped_percent": 0.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "The camera has tilted downward completely away from the construction site, capturing only the foreground building structure, trees, and roadway.",
-        "change_since_previous_month": "The camera angle shifted down from the construction site to face the immediate building wall, courtyard trees, and street.",
+        "change_since_previous_week": "The camera has tilted downward significantly, showing the adjacent building wall, areaway, and street instead of the active construction site.",
+        "change_since_previous_month": "The camera view shifted completely away from the construction site to point down at the immediate foreground structure and roadway.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "The construction site is entirely out of frame; the camera is pointed downward showing only a brick retaining wall, concrete utility area, trees, and adjacent roadway.",
+        "evidence": "The camera has been re-aimed or tilted steeply downwards, showing only a brick parapet, a utility area with hatches, landscaping trees, and a road, with none of the construction area in view.",
         "clearance_percent": 0.0
       },
       "original_measurement": null
@@ -57,13 +57,13 @@
       {
         "camera_id": "cam2",
         "code": "SITE_NOT_IN_VIEW",
-        "detail": "The construction site is entirely out of frame; the camera is pointed downward showing only a brick retaining wall, concrete utility area, trees, and adjacent roadway."
+        "detail": "The camera has been re-aimed or tilted steeply downwards, showing only a brick parapet, a utility area with hatches, landscaping trees, and a road, with none of the construction area in view."
       }
     ],
-    "clearance_percent": 7.0,
-    "clearance_min_pct": 7.0,
-    "clearance_max_pct": 7.0,
+    "clearance_percent": 8.0,
+    "clearance_min_pct": 8.0,
+    "clearance_max_pct": 8.0,
     "spread_pct": 0.0,
-    "reasoning": "Camera 2 was excluded because the construction site was entirely out of view, leaving Camera 1 as the only valid observation. With only Camera 1 counting, the mean progress since baseline is 7.0% with zero spread. Because just one camera provided usable footage of the site, the project rules determined a SINGLE_SOURCE verdict."
+    "reasoning": "Camera 2 was excluded from the assessment because it was tilted downwards and did not show the construction site in view. Consequently, Camera 1 was the only eligible camera, providing a progress reading of 8.0% since its baseline. With only one valid camera remaining, the project rules determined the SINGLE_SOURCE verdict at 8.0% mean progress."
   }
 }

@@ -18,7 +18,15 @@ export default {
         positive: '#4A7C59', // muted sage
         warn: '#D99B26',     // amber
         critical: '#B93829', // rust
+        // Darker text shades: 4.5:1 or better on panel, canvas and their own /10 tints
+        'accent-ink': '#AD4E2B',
+        'warn-ink': '#8F6619',
+        'muted-ink': '#6D6B64',
       },
+      // Grey hatching for "unsure" statuses. Use ink text on it: muted text falls below 4.5:1 on the darker stripe.
+      backgroundImage: ({ theme }) => ({
+        hatch: `repeating-linear-gradient(135deg, ${theme('colors.canvas')} 0 6px, ${theme('colors.line')} 6px 8px)`,
+      }),
     },
   },
   plugins: [],

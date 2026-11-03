@@ -11,16 +11,16 @@
       "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "share_of_remaining_cleared_percent": 1.0,
+        "share_of_remaining_cleared_percent": 3.0,
         "surface_scraped_percent": 55.0,
         "boxed_trees_visible": 1,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "Deep trenching and mass excavation have started along the left side using two excavators. The large boxed tree previously standing in the center foreground has been relocated toward the right side of the lot.",
+        "change_since_previous_week": "A large trench is being excavated along the left side by two excavators, and the boxed tree formerly in the center of the clearing has been relocated to the right.",
         "change_since_previous_month": "No frame from a month or more earlier is available for this camera.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "Two excavators are visible digging an extensive trench on the left, and the white-wrapped boxed tree has shifted position from center to the right, leaving the surrounding tree groves intact.",
-        "clearance_percent": 1.0
+        "evidence": "Two excavators are active cutting deep trenches into the scraped dirt area on the left, while the root-wrapped tree in the center has been shifted toward the right side.",
+        "clearance_percent": 3.0
       },
       "original_measurement": null
     }
@@ -35,13 +35,13 @@
       {
         "camera_id": "cam2",
         "code": "NO_FOOTAGE",
-        "detail": "Camera 2: 2025-10-15T12:00:00 is outside its footage (2025-10-24T08:04:01 to 2026-10-27T18:59:34)"
+        "detail": "Camera 2: 2025-10-15T12:00:00 is outside its footage (2025-10-24T08:04:01 to 2026-11-01T18:59:37)"
       }
     ],
-    "clearance_percent": 1.0,
-    "clearance_min_pct": 1.0,
-    "clearance_max_pct": 1.0,
+    "clearance_percent": 3.0,
+    "clearance_min_pct": 3.0,
+    "clearance_max_pct": 3.0,
     "spread_pct": 0.0,
-    "reasoning": "Camera 2 was excluded because the evaluation timestamp fell outside its recorded footage range, leaving Camera 1 as the sole valid observer for the site. With Camera 1 reporting a progress reading of 1.0% and no other eligible cameras to corroborate or dispute the measurement, only one source is active. Under the project rules, relying on this solitary reading directly leads to the SINGLE_SOURCE verdict."
+    "reasoning": "Camera 2 was excluded because the target timestamp fell outside its footage range, leaving Camera 1 as the only available camera. Camera 1 had an unobstructed view of the site and reported 3.0% progress since baseline. Consequently, the project rules established a SINGLE_SOURCE verdict from this lone valid measurement."
   }
 }

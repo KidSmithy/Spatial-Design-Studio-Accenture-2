@@ -8,6 +8,7 @@ import InsightsPage from './components/InsightsPage';
 import ChatWidget from './components/ChatWidget';
 import InspectionChat from './components/InspectionChat';
 import BaselinePage from './components/BaselinePage';
+import ClearancePage from './components/ClearancePage';
 import { api } from './api';
 
 const loading = { data: null, error: null, loading: true };
@@ -136,6 +137,8 @@ export default function App() {
         )}
 
         {page === 'baseline' && <BaselinePage onRebuilt={loadOverview} />}
+
+        {page === 'clearance' && <ClearancePage timeline={timeline} />}
 
         {page === 'cameras' && (
           <>

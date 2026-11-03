@@ -11,16 +11,16 @@
       "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "share_of_remaining_cleared_percent": 7.0,
-        "surface_scraped_percent": 30.0,
+        "share_of_remaining_cleared_percent": 8.0,
+        "surface_scraped_percent": 25.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "Work has progressed on the rooftop clerestory and parapet walls with additional yellow exterior sheathing installed, and the large yellow mobile crane is no longer on site. Ground conditions around the building foundation remain essentially unchanged with staging of boom lifts and materials.",
-        "change_since_previous_month": "Roof decking and structural framing now span the entire length of the facility, replacing the open timber framing seen a month ago, and rooftop pop-ups are sheathed. Exterior wall sheathing and mechanical framing have advanced significantly while ground boundaries remain stable.",
+        "change_since_previous_week": "The large mobile crane previously active on the right has left the visible area, and yellow sheathing panels have been installed along the rooftop monitor structure.",
+        "change_since_previous_month": "Structural framing and roof decking across the facility have advanced substantially, exterior wall sheathing is extensive, and the multi-story stair tower on the right has been erected.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "Ground clearing and surface stripping remain static compared to the previous week, matching the prior 7.0% estimate. The main active work is focused on upper-level structural framing and exterior sheathing rather than civil site clearing.",
-        "clearance_percent": 7.0
+        "evidence": "Ground conditions remain identical to the previous week with no new clearing or grubbing observed; work is entirely concentrated on building framing, roof completion, and facade sheathing.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     },
@@ -30,40 +30,35 @@
       "timestamp": "2026-10-14T12:14:41",
       "frame_url": "/media/frames/cam2_20261014_121441.jpg",
       "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
-      "baseline_anchor_percent": 7.0,
+      "baseline_anchor_percent": 8.0,
       "measurement": {
         "site_in_view": true,
         "share_of_remaining_cleared_percent": 0.0,
         "surface_scraped_percent": 15.0,
         "boxed_trees_visible": 0,
-        "canopy_occlusion_observed": true,
-        "change_since_previous_week": "Work focused on the front building's roof, where bright white membrane or insulation panels now cover the eastern roof plane and the central clerestory structure. Ground conditions remain unchanged with no new clearing.",
-        "change_since_previous_month": "Roof covering and framing across both the foreground and background structures have advanced significantly since mid-September, with roof underlayment and white membrane installed over what was bare corrugated decking.",
+        "canopy_occlusion_observed": false,
+        "change_since_previous_week": "Work continues on the roof of the faceted building, where additional light-colored membrane and insulation panels have been installed across the upper deck. Staging and equipment positions in the courtyard have slightly adjusted.",
+        "change_since_previous_month": "Roof structure and covering on the faceted building have advanced considerably since last month, while structural framing and floor assemblies on the rear building have progressed.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "No baseline-preserved vegetation or tree zones have been cleared, maintaining the remaining cleared share at 0.0%. Large mature tree canopies in the foreground continue to occlude substantial portions of the ground surface.",
-        "clearance_percent": 7.0
+        "evidence": "Vertical construction is well underway on both building structures within the previously excavated footprint. No additional clearing or tree removal has taken place in the undisturbed tree zones since the baseline.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     }
   ],
   "arbitration": {
-    "verdict": "SINGLE_SOURCE",
+    "verdict": "CONCURRENT_AGREEMENT",
     "revised_after_discussion": false,
     "included_cameras": [
-      "cam1"
+      "cam1",
+      "cam2"
     ],
-    "excluded_cameras": [
-      {
-        "camera_id": "cam2",
-        "code": "OCCLUDED",
-        "detail": "No baseline-preserved vegetation or tree zones have been cleared, maintaining the remaining cleared share at 0.0%. Large mature tree canopies in the foreground continue to occlude substantial portions of the ground surface."
-      }
-    ],
-    "clearance_percent": 7.0,
-    "clearance_min_pct": 7.0,
-    "clearance_max_pct": 7.0,
+    "excluded_cameras": [],
+    "clearance_percent": 8.0,
+    "clearance_min_pct": 8.0,
+    "clearance_max_pct": 8.0,
     "spread_pct": 0.0,
-    "reasoning": "Camera 2 was excluded because its view of the ground was obstructed by large mature tree canopies in the foreground, leaving Camera 1 as the only valid observation. With only Camera 1 reporting a clear reading of 7.0% progress since baseline, the result relies on a single camera. Consequently, the project rules determine a SINGLE_SOURCE verdict."
+    "reasoning": "Both Camera 1 and Camera 2 maintained unobstructed views of the site and were counted with equal weight. With each camera reporting 8.0% progress since baseline, the resulting spread of 0.0% is well within the 15.0% dispute threshold. This exact alignment across both cameras yields a mean progress of 8.0% and confirms the verdict of CONCURRENT_AGREEMENT."
   }
 }

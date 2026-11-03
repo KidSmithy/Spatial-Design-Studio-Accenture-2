@@ -5,22 +5,22 @@
     {
       "camera_id": "cam1",
       "camera_label": "Camera 1",
-      "timestamp": "2026-01-07T12:09:30",
-      "frame_url": "/media/frames/cam1_20260107_120930.jpg",
+      "timestamp": "2026-01-07T12:14:30",
+      "frame_url": "/media/frames/cam1_20260107_121430.jpg",
       "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
       "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "share_of_remaining_cleared_percent": 7.0,
-        "surface_scraped_percent": 88.0,
+        "share_of_remaining_cleared_percent": 8.0,
+        "surface_scraped_percent": 70.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "Numerous vertical foundation columns and piers have been formed across the stepped excavation on the left, while the drilling rig and crane have relocated to the upper right section of the site.",
-        "change_since_previous_month": "Substantial foundation pier construction and ground work have taken place inside the excavated foundation area on the left, with heavy equipment active throughout.",
+        "change_since_previous_week": "Numerous vertical concrete foundation piers and rebar cages have been installed throughout the excavated basin on the left. The drilling rig and mobile crane have moved to the upper right quadrant of the site.",
+        "change_since_previous_month": "The stepped foundation pit has been fully established and pier installation is well underway across the excavated site footprint.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "Concrete foundation piers are visibly erected throughout the excavated terrace on the left; no new baseline vegetation or tree stands were cleared this week.",
-        "clearance_percent": 7.0
+        "evidence": "Concrete piers are visible in the western excavation pit while the central tree grove and perimeter buffer remain undisturbed, leaving the cumulative clearing figure unchanged from last week at 8.0%.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     },
@@ -30,19 +30,19 @@
       "timestamp": "2026-01-07T12:09:37",
       "frame_url": "/media/frames/cam2_20260107_120937.jpg",
       "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
-      "baseline_anchor_percent": 7.0,
+      "baseline_anchor_percent": 8.0,
       "measurement": {
         "site_in_view": true,
         "share_of_remaining_cleared_percent": 0.0,
         "surface_scraped_percent": 35.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "The large vertical drill rig has moved off the primary excavation pad, where rows of completed drilled piers and foundation markers are now exposed.",
-        "change_since_previous_month": "The tall drilling and crane equipment from last month has largely demobilized, leaving a pattern of installed foundation piles across the excavated pit.",
+        "change_since_previous_week": "The tall drilling rig and yellow mobile crane have left the site, while foundation pile heads and rebar cages are now visible across the excavated footprint.",
+        "change_since_previous_month": "Deep foundation drilling and shoring equipment from the previous month have been removed, replaced by laid-out foundation piers, footings, and grade work.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "The tree lines and outer site boundaries match the baseline with no further tree removal or site expansion. Foundation piles are clearly visible across the stripped central excavation area.",
-        "clearance_percent": 7.0
+        "evidence": "The perimeter tree groves and site boundaries remain untouched since the baseline, keeping newly cleared ground at 0%. Activity remains confined to foundation and substructure works within the previously excavated pit.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     }
@@ -55,10 +55,10 @@
       "cam2"
     ],
     "excluded_cameras": [],
-    "clearance_percent": 7.0,
-    "clearance_min_pct": 7.0,
-    "clearance_max_pct": 7.0,
+    "clearance_percent": 8.0,
+    "clearance_min_pct": 8.0,
+    "clearance_max_pct": 8.0,
     "spread_pct": 0.0,
-    "reasoning": "Both Camera 1 and Camera 2 provided unobstructed views of the site, meaning both readings were included with equal weight. Because each camera recorded an identical progress reading of 7.0%, the resulting spread was 0.0%, which is well below the 15.0% dispute threshold. This complete consensus between the cameras directly confirms the CONCURRENT_AGREEMENT verdict."
+    "reasoning": "Both Camera 1 and Camera 2 provided unobstructed views of the site and independently reported identical progress of 8.0% since baseline. With a spread of 0.0% between the two readings, the cameras remain well below the 15.0% dispute threshold, yielding a mean progress of 8.0%. Consequently, the project rules determine a verdict of CONCURRENT_AGREEMENT based on this consensus."
   }
 }
