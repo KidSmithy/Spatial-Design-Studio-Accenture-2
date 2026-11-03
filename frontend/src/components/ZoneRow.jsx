@@ -36,15 +36,18 @@ export default function ZoneRow({ v, data, selected, onOpen }) {
           </span>
           <span className="text-sm text-ink sm:truncate">{v.reason}</span>
         </span>
-        <span className="sm:shrink-0 flex flex-wrap items-baseline gap-x-2 sm:flex-col sm:items-end sm:text-right">
-          <span
-            className={`font-bold tabular-nums ${figure.kind === 'none' ? 'text-sm' : 'text-xl'} ${
-              v.kind === 'stale' ? 'text-muted-ink' : 'text-ink'
-            }`}
-          >
-            {figure.text}
+        <span className="sm:shrink-0 flex flex-col sm:items-end sm:text-right">
+          {figure.kind === 'none' ? (
+            <span className="text-sm font-bold text-ink">{figure.text}</span>
+          ) : (
+            <span className={`flex items-baseline gap-1.5 sm:justify-end ${v.kind === 'stale' ? 'text-muted-ink' : 'text-ink'}`}>
+              <span className="text-xl font-bold tabular-nums">{figure.text}</span>
+              <span className="text-sm font-semibold">cleared</span>
+            </span>
+          )}
+          <span className="text-[11px] font-mono text-muted-ink">
+            {figure.kind === 'none' ? figure.sub : `since baseline · ${figure.sub}`}
           </span>
-          <span className="text-[11px] font-mono text-muted-ink">{figure.sub}</span>
         </span>
       </span>
       <span className="shrink-0 pr-3 flex items-center text-muted-ink">

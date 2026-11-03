@@ -100,7 +100,7 @@ export function clearedFigure(v, data) {
   return {
     kind: 'none',
     text: 'No safe number',
-    sub: v.lastGood ? `Last good ${v.lastGood.pct}% · week ${v.lastGood.week}` : 'No earlier good reading',
+    sub: v.lastGood ? `Last good ${v.lastGood.pct}% cleared · week ${v.lastGood.week}` : 'No earlier good reading',
   };
 }
 
