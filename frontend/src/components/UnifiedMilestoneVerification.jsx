@@ -14,6 +14,7 @@ import {
   ArrowRight,
   Calendar,
   CheckCircle2,
+  Eye,
 } from 'lucide-react';
 import BeforeAfterSlider from './BeforeAfterSlider';
 import ClipPlayer from './ClipPlayer';
@@ -47,7 +48,10 @@ export default function UnifiedMilestoneVerification({
 
   // Active milestone and camera data
   const milestoneCameras = milestone?.cameras || [];
-  const activeCameras = milestoneCameras.filter((c) => c.status === 'ACTIVE');
+  // Active live monitoring cameras (excluding day-1 baseline reference anchors)
+  const activeCameras = milestoneCameras.filter(
+    (c) => c.status === 'ACTIVE' && !c.is_baseline && !c.camera_id?.endsWith('_baseline')
+  );
   const offlineCameras = milestoneCameras.filter((c) => c.status !== 'ACTIVE');
 
   // Milestone lookup for previous milestone
@@ -325,14 +329,15 @@ export default function UnifiedMilestoneVerification({
               </span>
             </div>
 
-            <div className="pt-2 border-t border-line/60 space-y-1">
-              <span className="text-[10px] uppercase font-mono font-semibold text-muted tracking-wider block">
-                Observed Physical State:
+            <div className="pt-2 border-t border-line/60 space-y-1.5">
+              <span className="text-xs font-mono font-semibold text-muted uppercase tracking-wider flex items-center gap-1.5">
+                <Eye className="w-3.5 h-3.5 text-muted" />
+                Physical Site Condition
               </span>
-              <p className="text-sm text-ink leading-relaxed font-sans">
+              <div className="p-3 rounded-lg bg-canvas/80 border border-line text-[14.5px] text-ink leading-relaxed font-sans shadow-2xs">
                 {cleanPhysicalCondition(refMilestone?.notes) ||
                   `Site condition prior to this milestone (${priorDate}).`}
-              </p>
+              </div>
             </div>
           </div>
 
@@ -369,24 +374,25 @@ export default function UnifiedMilestoneVerification({
             </div>
 
             {/* Camera-Verified Physical Changes (High contrast, readable font) */}
-            <div className="pt-2 border-t border-accent/20 space-y-1">
-              <span className="text-[10px] uppercase font-mono font-semibold text-accent tracking-wider block">
-                Camera-Verified Physical Changes:
+            <div className="pt-2 border-t border-accent/20 space-y-1.5">
+              <span className="text-xs font-mono font-semibold text-accent uppercase tracking-wider flex items-center gap-1.5">
+                <Camera className="w-3.5 h-3.5 text-accent" />
+                Camera-Verified Physical Changes
               </span>
-              <div className="space-y-1.5 text-sm text-ink leading-relaxed font-sans">
+              <div className="p-3 rounded-lg bg-canvas border-l-3 border-accent text-[14.5px] text-ink leading-relaxed font-sans shadow-2xs space-y-2">
                 {cameraComparisons.length > 0 ? (
                   cameraComparisons.map((c) => (
-                    <p key={c.camera_id}>
+                    <p key={c.camera_id} className="leading-relaxed">
                       {activeCameras.length > 1 && (
-                        <span className="font-semibold text-accent font-mono text-xs mr-1.5">
-                          [{c.camera_label}]:
+                        <span className="inline-block text-[11px] font-semibold text-accent font-mono bg-accent/10 border border-accent/25 px-1.5 py-0.5 rounded mr-1.5 uppercase">
+                          {c.camera_label?.replace(/\s*\([^)]*\)/g, '') || c.camera_id}
                         </span>
                       )}
-                      {c.comparison}
+                      {cleanCameraComparison(c.comparison)}
                     </p>
                   ))
                 ) : (
-                  <p>
+                  <p className="leading-relaxed">
                     {cleanPhysicalCondition(milestone.notes) || 'Measured and verified from active site cameras.'}
                   </p>
                 )}
@@ -444,4 +450,13 @@ function cleanPhysicalCondition(text = '') {
     .replace(/^(Single|Two|Three|\d+)\s+[^.]+monitoring[^.]*\.\s*/i, '')
     .replace(/^(Demolition|Clearance|Site)?\s*progress\s+measured\s+at\s+[\d.]+%?[^.]*\.\s*/i, '')
     .trim();
+}
+
+/**
+ * Strips bracketed camera headers (e.g. `[Spidle Hall Demolition (Current)]: `)
+ * from pre-composed camera comparison text.
+ */
+function cleanCameraComparison(text = '') {
+  if (!text) return '';
+  return text.replace(/^\[.*?\]:\s*/, '').trim();
 }
