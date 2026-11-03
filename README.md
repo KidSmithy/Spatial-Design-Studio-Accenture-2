@@ -8,10 +8,10 @@ Tracks civil construction site-clearance and structural demolition progress acro
    - Real-world dual CCTV views (`video1.mp4`, `video2.mp4`) with burned-in clock timestamps.
    - Dual-camera arbitration (`CONCURRENT_AGREEMENT`, `DISPUTE`, `SINGLE_SOURCE`).
 2. **Spidle Hall Full Demolition** (Single Elevated Timelapse Rig)
-   - Comprehensive multi-week structural teardown (`Spidle Hall full demolition! [xCbJcuo0Fp4].mp4`).
+   - Comprehensive multi-week structural teardown (`spidle_hall.mp4`).
    - Time-proportional milestone mapping, keyframe extraction, and demolition progress tracking.
 3. **Cambridge Hall Full Demolition** (Single Elevated Timelapse Rig)
-   - Multi-month residential hall demolition (`Cambridge Hall Full Demolition Timelapse, January 2026 through March 2026! [VkA5Fi1W3T4].mp4`).
+   - Multi-month residential hall demolition (`cambridge_hall.mp4`).
    - Independent timeline, weekly keyframe caching, and forensic investigation.
 
 ## Features
@@ -42,8 +42,8 @@ Tracks civil construction site-clearance and structural demolition progress acro
 - Source videos placed directly in the project root directory:
   - `video1.mp4` (Civil Camera 1)
   - `video2.mp4` (Civil Camera 2)
-  - `Spidle Hall full demolition! [xCbJcuo0Fp4].mp4` (Spidle Hall)
-  - `Cambridge Hall Full Demolition Timelapse, January 2026 through March 2026! [VkA5Fi1W3T4].mp4` (Cambridge Hall)
+  - `spidle_hall.mp4` (Spidle Hall)
+  - `cambridge_hall.mp4` (Cambridge Hall)
   *(Configured under `backend/config.py`)*
 
 ## Setup
