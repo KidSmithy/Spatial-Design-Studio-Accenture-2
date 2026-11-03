@@ -130,6 +130,42 @@ class Settings(BaseSettings):
         CameraConfig(id="cam2", label="Camera 2", path=PROJECT_ROOT / "video2.mp4"),
     ]
 
+    def get_cameras(self, zone_id: Optional[str] = None) -> List[CameraConfig]:
+        zone = self.get_zone(zone_id)
+        if zone.id == "civil":
+            return self.CAMERAS
+        elif zone.id == "spidle":
+            return [
+                CameraConfig(
+                    id="spidle_cam",
+                    label="Spidle Hall Demolition Camera",
+                    path=zone.video_path,
+                )
+            ]
+        elif zone.id == "cambridge":
+            return [
+                CameraConfig(
+                    id="cambridge_cam",
+                    label="Cambridge Hall Demolition Camera",
+                    path=zone.video_path,
+                )
+            ]
+        return self.CAMERAS
+
+    def get_all_cameras(self) -> List[CameraConfig]:
+        all_cams: List[CameraConfig] = []
+        for zid in self.ZONES:
+            for cam in self.get_cameras(zid):
+                if not any(existing.id == cam.id for existing in all_cams):
+                    all_cams.append(cam)
+        return all_cams
+
+    def get_camera_zone(self, camera_id: str) -> Optional[str]:
+        for zid in self.ZONES:
+            if any(cam.id == camera_id for cam in self.get_cameras(zid)):
+                return zid
+        return None
+
     # Output media
     CLIP_FRAMES: int = 165          # frames per investigation clip (5.5 s at 30 fps)
     JPEG_QUALITY: int = 95
@@ -162,6 +198,10 @@ class Settings(BaseSettings):
 
 
 settings = Settings()
+
+if settings.GEMINI_API_KEY:
+    os.environ["GEMINI_API_KEY"] = settings.GEMINI_API_KEY
+    os.environ["GOOGLE_API_KEY"] = settings.GEMINI_API_KEY
 
 # Ensure media storage directories exist
 settings.MEDIA_DIR.mkdir(parents=True, exist_ok=True)

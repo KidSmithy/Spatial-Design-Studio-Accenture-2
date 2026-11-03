@@ -18,10 +18,10 @@ export default function Header({
 
   const status =
     backendReachable === null
-      ? { text: 'Backend: CHECKING', dot: 'bg-concrete' }
+      ? { text: 'Backend: CHECKING', short: 'CHECKING', dot: 'bg-concrete' }
       : backendReachable
-        ? { text: 'Backend: CONNECTED', dot: 'bg-positive' }
-        : { text: 'Backend: UNREACHABLE', dot: 'bg-critical' };
+        ? { text: 'Backend: CONNECTED', short: 'CONNECTED', dot: 'bg-positive' }
+        : { text: 'Backend: UNREACHABLE', short: 'DISCONNECTED', dot: 'bg-critical' };
 
   const handleSiteChange = (newSiteId) => {
     if (newSiteId === siteId) return;
@@ -53,18 +53,19 @@ export default function Header({
   ];
 
   return (
-    <header className="border-b border-line bg-panel backdrop-blur px-6 py-4 flex flex-wrap items-center justify-between gap-4 sticky top-0 z-50">
-      <div className="flex items-center space-x-3">
-        <div className="p-2.5 bg-accent/10 border border-accent/40 rounded-xl text-accent shadow-lg shadow-accent/10">
-          <Layers className="w-6 h-6" />
+    <header className="border-b border-line bg-panel backdrop-blur px-4 lg:px-6 py-2.5 flex items-center justify-between gap-3 sticky top-0 z-50">
+      {/* Left section: Icon, Site dropdown, subtitle */}
+      <div className="flex items-center space-x-3 min-w-0 flex-shrink">
+        <div className="p-2 bg-accent/10 border border-accent/40 rounded-xl text-accent shadow-sm flex-shrink-0">
+          <Layers className="w-5 h-5" />
         </div>
-        <div>
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
             <div className="relative inline-flex items-center">
               <select
                 value={siteId}
                 onChange={(e) => handleSiteChange(e.target.value)}
-                className="appearance-none bg-canvas border border-line hover:border-accent text-ink font-bold text-base md:text-lg rounded-lg pl-3 pr-8 py-1 transition cursor-pointer outline-none focus:ring-1 focus:ring-accent"
+                className="appearance-none bg-canvas border border-line hover:border-accent text-ink font-bold text-sm md:text-base rounded-lg pl-2.5 pr-7 py-1 transition cursor-pointer outline-none focus:ring-1 focus:ring-accent max-w-[200px] sm:max-w-xs md:max-w-none truncate"
                 aria-label="Switch Project Site"
               >
                 {SITE_ZONES.map((z) => (
@@ -73,19 +74,20 @@ export default function Header({
                   </option>
                 ))}
               </select>
-              <ChevronDown className="w-4 h-4 text-muted pointer-events-none absolute right-2.5" />
+              <ChevronDown className="w-3.5 h-3.5 text-muted pointer-events-none absolute right-2" />
             </div>
-            <span className="text-xs px-2.5 py-0.5 rounded-full font-mono bg-accent/10 text-accent border border-accent/40 hidden md:inline-block">
+            <span className="text-[11px] px-2 py-0.5 rounded-full font-mono bg-accent/10 text-accent border border-accent/40 hidden xl:inline-block whitespace-nowrap">
               {currentZone.tag || 'Active Operations'} • {currentZone.cameraCount === 1 ? '1 Camera' : `${currentZone.cameraCount} Cameras`}
             </span>
           </div>
-          <p className="text-xs text-muted font-mono mt-0.5">
+          <p className="text-[11px] text-muted font-mono mt-0.5 truncate hidden sm:block">
             Lead Resident Technical Officer (RTO) Console{projectRange ? ` • Footage ${projectRange}` : ''}
           </p>
         </div>
       </div>
 
-      <nav aria-label="Pages" className="flex items-center gap-1 p-1 rounded-lg bg-canvas border border-line text-sm">
+      {/* Center: Tabs */}
+      <nav aria-label="Pages" className="flex items-center gap-1 p-1 rounded-lg bg-canvas border border-line text-xs md:text-sm flex-shrink-0">
         {navItems.map(({ id, label }) => {
           const isActive = tab === id;
           return (
@@ -93,7 +95,7 @@ export default function Header({
               key={id}
               onClick={() => handleTabClick(id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`px-4 py-1.5 rounded-md font-medium transition ${
+              className={`px-3 md:px-4 py-1 md:py-1.5 rounded-md font-medium transition whitespace-nowrap ${
                 isActive ? 'bg-accent text-white shadow-sm' : 'text-muted hover:text-ink hover:bg-line'
               }`}
             >
@@ -103,14 +105,16 @@ export default function Header({
         })}
       </nav>
 
-      <div className="flex items-center gap-3">
+      {/* Right: Actions & status badge */}
+      <div className="flex items-center gap-2 flex-shrink-0">
         <button
           onClick={() => navigate('/')}
           title="Return to Master Site Map"
-          className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-canvas hover:bg-line border border-line text-xs font-mono transition text-ink"
+          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-canvas hover:bg-line border border-line text-xs font-mono transition text-ink whitespace-nowrap"
         >
-          <Map className="w-4 h-4 text-accent" />
-          <span>Master Site Map</span>
+          <Map className="w-3.5 h-3.5 text-accent flex-shrink-0" />
+          <span className="hidden md:inline">Master Site Map</span>
+          <span className="md:hidden">Map</span>
         </button>
 
         <button
@@ -119,12 +123,13 @@ export default function Header({
           title="Reload KPIs and timeline"
           className="p-1.5 rounded-lg bg-canvas hover:bg-line border border-line text-ink hover:text-ink transition disabled:opacity-50"
         >
-          <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin text-accent' : ''}`} />
+          <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-accent' : ''}`} />
         </button>
 
-        <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-canvas border border-line text-xs font-mono">
-          <span className={`inline-flex rounded-full h-2 w-2 ${status.dot}`}></span>
-          <span>{status.text}</span>
+        <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-canvas border border-line text-xs font-mono whitespace-nowrap">
+          <span className={`inline-flex rounded-full h-2 w-2 flex-shrink-0 ${status.dot}`}></span>
+          <span className="hidden lg:inline">{status.text}</span>
+          <span className="lg:hidden">{status.short}</span>
         </div>
       </div>
     </header>

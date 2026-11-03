@@ -1,13 +1,99 @@
-import React from 'react';
-import { Play, Truck, HardHat, Activity, TreePine } from 'lucide-react';
+import React, { useState } from 'react';
+import { Play, Truck, HardHat, Activity, TreePine, Compass, Maximize2, Image as ImageIcon } from 'lucide-react';
 import { showTimestamp } from '../api';
+import ImageLightboxModal from './ImageLightboxModal';
 
 const yesNo = (v) => (v ? 'Yes' : 'No');
 
 // One camera's result from /api/investigate: the clip on the left, the ADK vision findings on the right
 export default function CameraFindings({ cam }) {
+  const [lightboxOpen, setLightboxOpen] = useState(false);
   const a = cam.machinery_analysis;
   const m = cam.measurement;
+  const isBaseline = Boolean(cam.is_baseline || cam.camera_id?.endsWith('_baseline') || !cam.video_url);
+
+  if (isBaseline) {
+    return (
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-7 bg-ink rounded-xl overflow-hidden border border-line flex flex-col shadow-md">
+          <div className="bg-canvas px-3.5 py-2 flex items-center justify-between text-xs font-mono text-ink border-b border-line">
+            <span className="flex items-center gap-1.5 font-bold">
+              <Compass className="w-3.5 h-3.5 text-accent" />
+              {cam.camera_label} (Day 1 Pre-Demolition Reference)
+            </span>
+            <span className="px-2 py-0.5 rounded bg-accent/10 text-accent border border-accent/40 text-[10px] font-bold">
+              BASELINE STILL
+            </span>
+          </div>
+          <div
+            role="button"
+            tabIndex={0}
+            onClick={() => setLightboxOpen(true)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setLightboxOpen(true);
+              }
+            }}
+            className="relative aspect-video bg-ink flex items-center justify-center overflow-hidden group cursor-pointer border-b border-line focus:outline-none focus:ring-2 focus:ring-accent"
+          >
+            <img
+              src={cam.frame_url || cam.baseline_frame_url}
+              alt={`${cam.camera_label} reference`}
+              className="w-full h-full object-contain transition-transform duration-300 group-hover:scale-105"
+            />
+            <div className="absolute top-2 right-2 bg-ink/80 px-2.5 py-1 rounded text-[11px] font-mono text-white pointer-events-none">
+              {showTimestamp(cam.timestamp).slice(0, 10)} (Day 1)
+            </div>
+            <div className="absolute inset-0 bg-ink/30 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+              <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-ink/80 text-white text-xs font-medium shadow-md">
+                <Maximize2 className="w-3.5 h-3.5 text-accent" /> Click to enlarge baseline
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="lg:col-span-5 bg-canvas border border-line rounded-xl p-4 space-y-3 shadow-md">
+          <div className="flex items-center justify-between border-b border-line pb-2">
+            <span className="text-xs font-bold text-ink uppercase tracking-wider flex items-center gap-1.5">
+              <ImageIcon className="w-4 h-4 text-accent" /> Baseline Pre-Demolition Benchmark
+            </span>
+            <span className="px-2 py-0.5 rounded bg-accent/10 text-accent border border-accent/30 text-[10px] font-mono font-bold">
+              Benchmark State
+            </span>
+          </div>
+
+          <p className="text-xs text-ink leading-relaxed bg-canvas p-3 rounded-lg border border-line">
+            {a?.gemini_summary || `Day 1 baseline reference condition of ${cam.camera_label}.`}
+          </p>
+
+          <div className="bg-canvas p-3 rounded-lg border border-line text-xs font-mono space-y-1.5">
+            <div className="flex justify-between">
+              <span className="text-muted">Benchmark Condition:</span>
+              <span className="text-accent font-bold">0.0% demolished (Intact)</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted">Reference Date:</span>
+              <span className="text-ink">{showTimestamp(cam.timestamp).slice(0, 10)}</span>
+            </div>
+            <p className="text-[11px] text-muted font-sans pt-1">
+              This photograph captures the intact building and site condition prior to structural teardown. The Dispute Arbiter compares all subsequent milestone footage against this benchmark.
+            </p>
+          </div>
+        </div>
+
+        <ImageLightboxModal
+          isOpen={lightboxOpen}
+          onClose={() => setLightboxOpen(false)}
+          src={cam.frame_url || cam.baseline_frame_url}
+          title={`${cam.camera_label} (Day 1 Pre-Demolition Reference)`}
+          timestamp={showTimestamp(cam.timestamp)}
+          note={a?.gemini_summary || 'Day 1 baseline pre-demolition condition benchmark.'}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
       <div className="lg:col-span-7 bg-ink rounded-xl overflow-hidden border border-line flex flex-col shadow-md">

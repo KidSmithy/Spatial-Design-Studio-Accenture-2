@@ -170,7 +170,9 @@ export default function SiteConsole({ tab = 'overview' }) {
           />
         )}
 
-        {tab === 'baseline' && <BaselinePage onRebuilt={loadOverview} />}
+        {tab === 'baseline' && (
+          <BaselinePage siteId={siteId} currentZone={currentZone} onRebuilt={loadOverview} />
+        )}
 
         {tab === 'cameras' && (
           <>

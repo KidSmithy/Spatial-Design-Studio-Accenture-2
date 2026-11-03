@@ -1,7 +1,7 @@
 import logging
 from typing import List, Optional
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, HTTPException, Query, Request
 
 from backend.config import settings
 from backend.models.schemas import BaselineInfo, BaselinesResponse, RebuildStatus
@@ -10,6 +10,7 @@ from backend.services.rebuild_job import RebuildBusy, RebuildNotReady, rebuild_j
 from backend.services.reference_frames import usable_readings
 from backend.services.timeline_service import timeline_service
 from backend.services.week_store import TimelineCacheError
+from backend.services.zone_service import zone_service
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -21,28 +22,43 @@ def _guard_idle() -> None:
 
 
 @router.get("/baselines", response_model=BaselinesResponse, summary="Each camera's baseline image")
-def get_baselines():
+def get_baselines(zone: Optional[str] = Query("civil", description="Zone ID: civil | spidle | cambridge")):
     """
     The baseline each camera is measured against: an uploaded image if there is one, otherwise the camera's
     first usable frame in the stored timeline. `rebuild_needed` is true when the stored weeks were measured
     against a different baseline than the one now set.
     """
-    # Weeks saved before baselines existed no longer validate; the page must still open so a rebuild can be started.
     timeline_error: Optional[str] = None
-    try:
-        _, weeks = timeline_service.load_checked()
-    except TimelineCacheError as exc:
-        weeks = []
-        if "validation error" in str(exc):
-            timeline_error = (
-                "The stored weeks were saved before baselines existed and can no longer be read. "
-                "Rebuild the timeline to replace them."
-            )
-        else:
+    target_zone = settings.get_zone(zone)
+    weeks = []
+
+    if target_zone.id == "civil":
+        try:
+            _, weeks = timeline_service.load_checked()
+        except TimelineCacheError as exc:
+            weeks = []
+            if "validation error" in str(exc):
+                timeline_error = (
+                    "The stored weeks were saved before baselines existed and can no longer be read. "
+                    "Rebuild the timeline to replace them."
+                )
+            else:
+                timeline_error = str(exc)
+    else:
+        try:
+            store = zone_service.get_store(target_zone.id)
+            manifest = store.load_manifest()
+            weeks = store.list_weeks()
+            if manifest is None and not weeks:
+                timeline_error = f"Timeline for {target_zone.name} is not built yet."
+        except Exception as exc:
             timeline_error = str(exc)
+
     uploaded = baseline_store.all()
     cameras: List[BaselineInfo] = []
-    for cam in settings.CAMERAS:
+    zone_cameras = settings.get_cameras(target_zone.id)
+
+    for cam in zone_cameras:
         usable = usable_readings(weeks, cam.id)
         first = usable[0] if usable else None
         in_timeline = first[1].baseline_frame_url if first else None
@@ -83,18 +99,20 @@ async def upload_baseline(camera_id: str, request: Request, anchor_percent: floa
         baseline_store.save(camera_id, data, anchor_percent, filename or "upload")
     except BaselineError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
-    return next(c for c in get_baselines().cameras if c.camera_id == camera_id)
+    zone_id = settings.get_camera_zone(camera_id)
+    return next(c for c in get_baselines(zone=zone_id).cameras if c.camera_id == camera_id)
 
 
 @router.delete("/baselines/{camera_id}", response_model=BaselineInfo, summary="Remove an uploaded baseline")
 def delete_baseline(camera_id: str):
     """Goes back to the camera's first usable frame in the footage. Run a rebuild afterwards."""
     _guard_idle()
-    if camera_id not in {c.id for c in settings.CAMERAS}:
+    zone_id = settings.get_camera_zone(camera_id)
+    if not zone_id:
         raise HTTPException(status_code=404, detail=f"Unknown camera '{camera_id}'.")
     if not baseline_store.remove(camera_id):
         raise HTTPException(status_code=404, detail=f"Camera '{camera_id}' has no uploaded baseline.")
-    return next(c for c in get_baselines().cameras if c.camera_id == camera_id)
+    return next(c for c in get_baselines(zone=zone_id).cameras if c.camera_id == camera_id)
 
 
 @router.get("/rebuild", response_model=RebuildStatus, summary="Progress of the timeline rebuild")
@@ -103,14 +121,14 @@ def rebuild_status():
 
 
 @router.post("/rebuild", response_model=RebuildStatus, summary="Measure every week again")
-async def start_rebuild(weeks: Optional[int] = None):
+async def start_rebuild(weeks: Optional[int] = None, zone: Optional[str] = Query(None, description="Zone to rebuild (civil, spidle, cambridge, or all)")):
     """
     Starts a full rebuild in the background (or only the first `weeks` milestones, for a trial). The current
     timeline stays live and is replaced only when every week has been measured; it is then kept as
     `timeline_backup`. 409 if one is already running.
     """
     try:
-        return rebuild_job.start(weeks)
+        return rebuild_job.start(weeks=weeks, zone=zone)
     except RebuildBusy as exc:
         raise HTTPException(status_code=409, detail=str(exc))
     except RebuildNotReady as exc:

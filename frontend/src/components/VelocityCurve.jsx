@@ -111,7 +111,7 @@ export default function VelocityCurve({ state, selectedDate, onSelectDate }) {
               <g key={`${b.cam.id}-${b.from}`}>
                 <rect x={x0} y={PY} width={x1 - x0} height={plotH} fill={b.cam.color} fillOpacity="0.08" stroke={b.cam.color} strokeOpacity="0.35" strokeWidth="1" />
                 <text x={(x0 + x1) / 2} y={PY + 12 + b.ci * 11} fill={b.cam.color} fontSize="9" fontFamily="monospace" textAnchor="middle">
-                  {b.cam.label}: no footage
+                  {b.cam.label}: camera offline
                 </text>
               </g>
             );
@@ -165,7 +165,7 @@ export default function VelocityCurve({ state, selectedDate, onSelectDate }) {
                 {c.camera_label}:{' '}
                 {c.status === 'ACTIVE'
                   ? `${c.clearance_pct}%${c.included ? '' : ' (excluded)'}`
-                  : 'no footage'}
+                  : 'camera offline'}
               </div>
             ))}
           </div>

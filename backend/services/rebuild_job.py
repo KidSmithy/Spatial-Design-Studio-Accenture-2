@@ -39,19 +39,20 @@ class RebuildJob:
     def status(self) -> RebuildStatus:
         return self._status.model_copy(deep=True)
 
-    def start(self, weeks: Optional[int] = None) -> RebuildStatus:
+    def start(self, weeks: Optional[int] = None, zone: Optional[str] = None) -> RebuildStatus:
         if self._task is not None and not self._task.done():
             raise RebuildBusy("A rebuild is already running.")
         if not settings.GEMINI_API_KEY:
             raise RebuildNotReady("GEMINI_API_KEY is not set, so the cameras cannot be measured.")
-        missing = [str(c.path) for c in settings.CAMERAS if not c.path.exists()]
+        target_cams = settings.get_cameras(zone) if (zone and zone != "all") else settings.get_all_cameras()
+        missing = [str(c.path) for c in target_cams if not c.path.exists()]
         if missing:
             raise RebuildNotReady(f"Source video not found: {', '.join(missing)}")
         if weeks is not None and weeks < 1:
             raise RebuildNotReady("weeks must be at least 1.")
 
         self._status = RebuildStatus(state="RUNNING", started_at=_now(), trial_weeks=weeks)
-        self._task = asyncio.get_running_loop().create_task(self._run(weeks))
+        self._task = asyncio.get_running_loop().create_task(self._run(weeks, zone))
         return self.status()
 
     def cancel(self) -> bool:
@@ -73,9 +74,9 @@ class RebuildJob:
         )
         self._status.recent = [week] + self._status.recent[: RECENT_WEEKS - 1]
 
-    async def _run(self, weeks: Optional[int]) -> None:
+    async def _run(self, weeks: Optional[int], zone: Optional[str] = None) -> None:
         try:
-            await rebuild(weeks, on_start=self._on_start, on_week_done=self._on_week)
+            await rebuild(weeks, site=zone, on_start=self._on_start, on_week_done=self._on_week)
             self._status.state = "SUCCEEDED"
         except asyncio.CancelledError:
             self._status.state = "CANCELLED"

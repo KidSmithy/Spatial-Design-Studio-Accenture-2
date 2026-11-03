@@ -1,0 +1,26 @@
+{
+  "headline": "Site progress rose to 1.0% (+1.0 pts) on 2025-10-15 with trenching underway (Single camera source: Cam 1)",
+  "key_changes": [
+    {
+      "category": "EXCAVATION",
+      "text": "Two excavators initiated deep trenching and mass excavation along the left side of the lot."
+    },
+    {
+      "category": "CLEARING",
+      "text": "Surface scraping reached 55.0% across the evaluated site area."
+    },
+    {
+      "category": "OPERATIONS",
+      "text": "One white-wrapped boxed tree was relocated from the center foreground toward the right side."
+    }
+  ],
+  "action_items": [
+    "Verify Camera 2 recording schedule and footage range to ensure coverage during weekly evaluation timestamps.",
+    "Confirm alignment and completion status of the mass trenching underway along the left boundary."
+  ],
+  "disclaimers": [
+    "Findings rely entirely on a single counted camera (Camera 1) due to Camera 2 footage timestamp mismatch.",
+    "Site evaluated from a single frame nearest noon per week rather than continuous monitoring.",
+    "Progress values reflect visual model estimates restricted to Camera 1 field of view."
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "headline": "Demolition progress at Cambridge Hall reached 8.0% (+8.0 pts) on 2026-01-22 (Single camera source)",
+  "key_changes": [
+    {
+      "category": "DEMOLITION",
+      "text": "Structural teardown initiated at the far left wing, leaving an active excavator and a large pile of brick and concrete rubble."
+    },
+    {
+      "category": "FACADE",
+      "text": "Window panes and frames were completely removed across all visible stories of the brick facade."
+    },
+    {
+      "category": "CLEARING",
+      "text": "Surface scraped remained at 0.0% with no boxed trees observed on-site."
+    }
+  ],
+  "action_items": [
+    "Confirm on-site teardown sequencing and debris removal logistics for the far left wing rubble pile.",
+    "Cross-check physical demolition milestones against the vision model's 8.0% estimate."
+  ],
+  "disclaimers": [
+    "Milestone evaluated using a single counted camera source.",
+    "Progress reflects a single weekly noon snapshot rather than continuous monitoring.",
+    "Estimates are vision-model derived and limited to camera-visible site areas."
+  ]
+}

@@ -65,7 +65,7 @@ class BaselineStore:
         return self.directory / item.filename
 
     def save(self, camera_id: str, data: bytes, anchor_percent: float, original_name: str) -> UploadedBaseline:
-        if camera_id not in {c.id for c in settings.CAMERAS}:
+        if camera_id not in {c.id for c in settings.get_all_cameras()}:
             raise BaselineError(f"Unknown camera '{camera_id}'.")
         if not 0 <= anchor_percent <= 100:
             raise BaselineError("anchor_percent must be between 0 and 100.")

@@ -1,10 +1,12 @@
-import React from 'react';
-import { Camera, ShieldCheck, AlertCircle, Calendar } from 'lucide-react';
+import React, { useState } from 'react';
+import { Camera, ShieldCheck, AlertCircle, Calendar, Compass, Maximize2 } from 'lucide-react';
 import { showTimestamp } from '../api';
 import ClipPlayer from './ClipPlayer';
+import CameraOfflinePlaceholder from './CameraOfflinePlaceholder';
+import ImageLightboxModal from './ImageLightboxModal';
 
 const EXCLUSION_TEXT = {
-  NO_FOOTAGE: 'NO FOOTAGE',
+  NO_FOOTAGE: 'CAMERA OFFLINE',
   OCCLUDED: 'EXCLUDED: VIEW OBSTRUCTED',
   SITE_NOT_IN_VIEW: 'EXCLUDED: SITE NOT IN VIEW',
 };
@@ -40,6 +42,7 @@ function fromMilestone(m) {
       dropped: !!c.progress_dropped,
       dropExplanation: c.drop_explanation,
       originalClearance: c.original_clearance_pct,
+      isBaseline: Boolean(c.is_baseline || c.camera_id?.endsWith('_baseline')),
     })),
   };
 }
@@ -73,12 +76,83 @@ function fromInvestigation(r) {
       dropped: c.measurement ? c.measurement.progress_dropped : false,
       dropExplanation: c.measurement ? c.measurement.drop_explanation : null,
       originalClearance: null,
+      isBaseline: Boolean(c.is_baseline || c.camera_id?.endsWith('_baseline')),
     })),
   };
 }
 
-function CameraPanel({ cam, date }) {
+function CameraPanel({ cam, date, onOpenLightbox }) {
   const active = cam.status === 'ACTIVE';
+
+  if (cam.isBaseline) {
+    return (
+      <div className="bg-panel border border-line rounded-xl overflow-hidden flex flex-col shadow-sm">
+        <div className="px-4 py-2.5 bg-canvas border-b border-line flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Compass className="w-3.5 h-3.5 text-accent" />
+            <span className="text-xs font-bold text-ink tracking-wide uppercase">{cam.label}</span>
+          </div>
+          <span className="text-[10px] font-mono px-2 py-0.5 rounded bg-accent/10 text-accent border border-accent/30 font-bold flex items-center gap-1">
+            DAY 1 REFERENCE
+          </span>
+        </div>
+
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={() =>
+            onOpenLightbox &&
+            onOpenLightbox({
+              src: cam.frameUrl || cam.baselineUrl,
+              title: `${cam.label} (Pre-Demolition State)`,
+              timestamp: showTimestamp(cam.timestamp),
+              note: cam.evidence || 'Day 1 pre-demolition baseline reference image.',
+            })
+          }
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onOpenLightbox &&
+                onOpenLightbox({
+                  src: cam.frameUrl || cam.baselineUrl,
+                  title: `${cam.label} (Pre-Demolition State)`,
+                  timestamp: showTimestamp(cam.timestamp),
+                  note: cam.evidence || 'Day 1 pre-demolition baseline reference image.',
+                });
+            }
+          }}
+          className="relative aspect-video bg-ink flex items-center justify-center overflow-hidden group cursor-pointer border-b border-line focus:outline-none focus:ring-2 focus:ring-accent"
+        >
+          <img
+            src={cam.frameUrl || cam.baselineUrl}
+            alt={`${cam.label} baseline`}
+            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+          />
+          <div className="absolute top-2 right-2 bg-ink/80 px-2.5 py-1 rounded text-[11px] font-mono text-white pointer-events-none">
+            {showTimestamp(cam.timestamp).slice(0, 10)} (Day 1)
+          </div>
+          <div className="absolute inset-0 bg-ink/30 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
+            <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-ink/80 text-white text-xs font-medium shadow-md">
+              <Maximize2 className="w-3.5 h-3.5 text-accent" /> Click to enlarge baseline
+            </span>
+          </div>
+        </div>
+
+        <div className="p-3 bg-panel text-xs border-t border-line font-mono space-y-1.5">
+          <div className="flex justify-between items-center">
+            <span className="text-muted">Benchmark Condition</span>
+            <span className="text-accent font-bold">0.0% cleared (Intact)</span>
+          </div>
+          <p className="text-[11px] text-muted font-sans leading-relaxed pt-1">
+            {cam.evidence || 'Baseline pre-demolition condition used to benchmark subsequent teardown.'}
+          </p>
+          <p className="text-[10px] text-muted font-sans italic">
+            Day 1 static benchmark image. Dynamic video playback is available on the current inspection camera.
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="bg-panel border border-line rounded-xl overflow-hidden flex flex-col shadow-sm">
@@ -99,14 +173,14 @@ function CameraPanel({ cam, date }) {
         )}
       </div>
 
-      <div className={`relative aspect-video ${active ? 'bg-ink' : 'bg-canvas'} flex items-center justify-center overflow-hidden`}>
+      <div className="relative aspect-video bg-ink flex items-center justify-center overflow-hidden">
         {active && <ClipPlayer date={date} cameraId={cam.id} poster={cam.frameUrl} label={cam.label} />}
         {!active && (
-          <div className="p-6 text-center">
-            <Camera className="w-8 h-8 mx-auto mb-2 text-muted" />
-            <p className="text-sm font-bold text-critical font-mono">NO FOOTAGE</p>
-            <p className="text-xs text-muted mt-2 max-w-sm">{cam.exclusionDetail}</p>
-          </div>
+          <CameraOfflinePlaceholder
+            cameraLabel={cam.label}
+            date={date}
+            detail={cam.exclusionDetail}
+          />
         )}
         {active && (
           <div className="absolute top-2 right-2 bg-ink/80 px-2.5 py-1 rounded text-[11px] font-mono text-white pointer-events-none">
@@ -166,6 +240,8 @@ export default function DualViewport({
   investigation,
   timelineState,
 }) {
+  const [lightboxImage, setLightboxImage] = useState(null);
+
   const view =
     investigation && investigation.date === selectedDate
       ? fromInvestigation(investigation)
@@ -225,9 +301,23 @@ export default function DualViewport({
         <>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {view.cameras.map((cam) => (
-              <CameraPanel key={`${view.heading}-${view.date}-${cam.id}`} cam={cam} date={view.date} />
+              <CameraPanel
+                key={`${view.heading}-${view.date}-${cam.id}`}
+                cam={cam}
+                date={view.date}
+                onOpenLightbox={setLightboxImage}
+              />
             ))}
           </div>
+
+          <ImageLightboxModal
+            isOpen={Boolean(lightboxImage)}
+            onClose={() => setLightboxImage(null)}
+            src={lightboxImage?.src}
+            title={lightboxImage?.title}
+            timestamp={lightboxImage?.timestamp}
+            note={lightboxImage?.note}
+          />
 
           <div className="bg-panel border border-line rounded-lg p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs font-mono">
             <div className="max-w-3xl">

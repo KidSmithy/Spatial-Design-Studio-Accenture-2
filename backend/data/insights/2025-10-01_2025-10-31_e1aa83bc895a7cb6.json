@@ -1,0 +1,19 @@
+{
+  "headline": "Demolition of Spidle Hall progressed from 0.0% to 95.0% during October 2025, leveling all above-ground structures to ground level.",
+  "summary": "During the first week ending 2025-10-08, demolition progress remained at 0.0% while excavation equipment performed trenching and shifted dirt piles in the courtyard. Teardown of the superstructure began the following week, reaching 25.0% on 2025-10-15 as the multi-story left wing was completely collapsed. Progress increased to 68.0% by 2025-10-22 after the east half of the main block was sheared off, and reached 95.0% by 2025-10-29 with all walls and roof sections leveled. At the close of the period, excavators were sorting piles of brick, concrete, and rebar debris, and surface scraping reached 35.0%.",
+  "key_findings": [
+    "Between 2025-10-01 and 2025-10-08, progress remained at 0.0% with Spidle Hall's superstructure 100% standing.",
+    "On 2025-10-15, progress rose by 25 points to 25.0% following the knockdown of the multi-story left wing.",
+    "On 2025-10-22, progress rose 43 points to 68.0% as over half of the main building mass was reduced to rubble.",
+    "On 2025-10-29, progress reached 95.0% with zero above-ground walls standing, 0 boxed trees recorded, and surface scraping measured at 35.0%."
+  ],
+  "recommendations": [
+    "Review logistics for clearing the remaining stockpiles of concrete, brick, and rebar debris being sorted along the north and perimeter sections.",
+    "Inspect site clearing operations to coordinate next steps for advancing surface scraping from the current 35.0%."
+  ],
+  "caveats": [
+    "All 5 milestones were assessed using a single counted camera (verdict SINGLE_SOURCE), offering no cross-angle verification.",
+    "Data collection relies on a single visual snapshot near 12:00 once per week rather than continuous monitoring.",
+    "Reported percentages are visual estimates made by a vision model relative to the baseline camera frame."
+  ]
+}

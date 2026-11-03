@@ -61,17 +61,18 @@ def _frames(m: MilestoneItem, compare: str = "week") -> List[InsightFrame]:
             baseline_frame_url=c.baseline_frame_url,
             comparison=c.change_since_previous_week if compare == "week" else c.change_since_previous_month,
             progress_dropped=bool(c.progress_dropped), drop_explanation=c.drop_explanation,
+            is_baseline=bool(getattr(c, "is_baseline", False) or c.camera_id.endswith("_baseline")),
         )
         for c in m.cameras if c.status == "ACTIVE"
     ]
 
 
 def _best_camera(m: MilestoneItem) -> Optional[str]:
-    """The camera whose reading counted, else any camera with footage."""
-    counted = [c for c in m.cameras if c.included]
-    active = [c for c in m.cameras if c.status == "ACTIVE"]
+    """The camera whose reading counted, prioritizing active cameras over baseline reference."""
+    counted = [c for c in m.cameras if c.included and not getattr(c, "is_baseline", False) and not c.camera_id.endswith("_baseline")]
+    active = [c for c in m.cameras if c.status == "ACTIVE" and not getattr(c, "is_baseline", False) and not c.camera_id.endswith("_baseline")]
     chosen = counted or active
-    return chosen[0].camera_id if chosen else None
+    return chosen[0].camera_id if chosen else (m.cameras[0].camera_id if m.cameras else None)
 
 
 def _event(m: MilestoneItem, kind: str, severity: str, title: str, detail: str, camera_id: Optional[str], compare: str = "week") -> InsightEvent:

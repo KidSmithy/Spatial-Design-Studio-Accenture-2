@@ -1,0 +1,18 @@
+{
+  "headline": "Demolition progress reached 100.0% on 2025-11-05 as the entire brick superstructure was completely leveled and primary above-ground debris was cleared.",
+  "summary": "Site progress rose by +5.0 points from 95.0% before the period to 100.0% at Week 6 on 2025-11-05. The entire brick superstructure from the baseline image has been completely dismantled, leaving the basement excavation pit open and accessible. Excavators on site are actively grading the excavated pit and removing remaining basement foundation segments and slab concrete. At the end of the period, surface scraped was recorded at 88.0%, with 0 boxed trees recorded to date.",
+  "key_findings": [
+    "Demolition progress reached 100.0% on 2025-11-05, reflecting a +5.0 point increase over the previous week's 95.0%.",
+    "Surface scraping was measured at 88.0% at the close of Week 6 (2025-11-05).",
+    "The count for boxed trees remained at 0 across the period."
+  ],
+  "recommendations": [
+    "Check on-site progress of the excavators grading the pit and removing the remaining basement foundation segments and slab concrete.",
+    "Verify the remaining ground clearance needed to complete the final 12.0% of surface scraping."
+  ],
+  "caveats": [
+    "Reporting relies on a single counted camera (SINGLE_SOURCE), with no secondary camera view available to confirm the observations.",
+    "Data is derived from a single weekly snapshot taken nearest 12:00 rather than continuous monitoring.",
+    "Progress values are visual estimates produced by a vision model and cover only the specific areas visible to the elevated camera."
+  ]
+}

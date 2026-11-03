@@ -195,15 +195,17 @@ function BaselineCard({ info, locked, onChanged }) {
   );
 }
 
-function RebuildPanel({ status, anyRebuildNeeded, onStart, onCancel, starting, error }) {
+function RebuildPanel({ status, anyRebuildNeeded, siteId, currentZone, onStart, onCancel, starting, error }) {
   const [confirming, setConfirming] = useState(false);
   const [trial, setTrial] = useState('');
+  const [scope, setScope] = useState('current');
   const running = status && status.state === 'RUNNING';
   const total = status ? status.total_weeks : 0;
   const done = status ? status.weeks_done : 0;
   const percent = total > 0 ? Math.round((100 * done) / total) : 0;
   const trialWeeks = trial === '' ? null : Number(trial);
   const trialValid = trialWeeks === null || (Number.isInteger(trialWeeks) && trialWeeks >= 1);
+  const siteName = currentZone?.shortName || currentZone?.name || siteId;
 
   return (
     <section aria-label="Rebuild" className="bg-panel border border-line rounded-xl p-5 space-y-4">
@@ -227,42 +229,71 @@ function RebuildPanel({ status, anyRebuildNeeded, onStart, onCancel, starting, e
       )}
 
       {!running && !confirming && (
-        <div className="flex flex-wrap items-end gap-3">
-          <button
-            onClick={() => setConfirming(true)}
-            disabled={starting}
-            className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-accent text-white text-sm font-medium hover:opacity-90 transition disabled:opacity-40"
-          >
-            <Play className="w-4 h-4" /> Rebuild all weeks
-          </button>
-          <div>
-            <label className="block text-[11px] text-muted mb-1" htmlFor="trial-weeks">Trial: first N weeks only (optional)</label>
-            <input
-              id="trial-weeks"
-              type="number"
-              min="1"
-              step="1"
-              placeholder="all"
-              value={trial}
-              onChange={(e) => setTrial(e.target.value)}
-              className="w-28 bg-canvas border border-line rounded-lg px-3 py-1.5 font-mono text-sm focus:outline-none focus:border-accent"
-            />
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-4 text-xs font-medium">
+            <span className="text-muted uppercase tracking-wider text-[11px]">Rebuild Target:</span>
+            <label className="inline-flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="radio"
+                name="rebuildScope"
+                value="current"
+                checked={scope === 'current'}
+                onChange={() => setScope('current')}
+                className="text-accent focus:ring-accent"
+              />
+              <span className="text-ink">Current site ({siteName})</span>
+            </label>
+            <label className="inline-flex items-center gap-1.5 cursor-pointer">
+              <input
+                type="radio"
+                name="rebuildScope"
+                value="all"
+                checked={scope === 'all'}
+                onChange={() => setScope('all')}
+                className="text-accent focus:ring-accent"
+              />
+              <span className="text-ink">All sites</span>
+            </label>
           </div>
-          {!trialValid && <p className="text-xs text-critical">Enter a whole number of 1 or more.</p>}
+
+          <div className="flex flex-wrap items-end gap-3 pt-1">
+            <button
+              onClick={() => setConfirming(true)}
+              disabled={starting}
+              className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-accent text-white text-sm font-medium hover:opacity-90 transition disabled:opacity-40"
+            >
+              <Play className="w-4 h-4" /> Rebuild {scope === 'all' ? 'all sites' : siteName}
+            </button>
+            <div>
+              <label className="block text-[11px] text-muted mb-1" htmlFor="trial-weeks">Trial: first N weeks only (optional)</label>
+              <input
+                id="trial-weeks"
+                type="number"
+                min="1"
+                step="1"
+                placeholder="all"
+                value={trial}
+                onChange={(e) => setTrial(e.target.value)}
+                className="w-28 bg-canvas border border-line rounded-lg px-3 py-1.5 font-mono text-sm focus:outline-none focus:border-accent"
+              />
+            </div>
+            {!trialValid && <p className="text-xs text-critical">Enter a whole number of 1 or more.</p>}
+          </div>
         </div>
       )}
 
       {!running && confirming && (
         <div role="alertdialog" aria-label="Confirm rebuild" className="rounded-lg border border-warn/40 bg-warn/10 p-4 text-sm space-y-3">
           <p className="text-ink">
-            {trialWeeks ? `Measure the first ${trialWeeks} weeks` : 'Measure every week'} again and replace the current timeline?
+            {trialWeeks ? `Measure the first ${trialWeeks} weeks of ` : 'Measure every week of '}
+            <strong>{scope === 'all' ? 'all sites' : siteName}</strong> again and replace the current timeline?
             {trialWeeks ? ' Weeks after that will be missing, and the dashboard will say the timeline is incomplete.' : ''}
           </p>
           <div className="flex gap-2">
             <button
               onClick={() => {
                 setConfirming(false);
-                onStart(trialWeeks);
+                onStart(trialWeeks, scope === 'all' ? 'all' : siteId);
               }}
               disabled={!trialValid}
               className="px-4 py-1.5 rounded-lg bg-accent text-white font-medium hover:opacity-90 transition disabled:opacity-40"
@@ -347,7 +378,7 @@ function RebuildPanel({ status, anyRebuildNeeded, onStart, onCancel, starting, e
   );
 }
 
-export default function BaselinePage({ onRebuilt }) {
+export default function BaselinePage({ siteId = 'civil', currentZone, onRebuilt }) {
   const [baselines, setBaselines] = useState({ data: null, error: null, loading: true });
   const [status, setStatus] = useState(null);
   const [rebuildError, setRebuildError] = useState(null);
@@ -356,12 +387,13 @@ export default function BaselinePage({ onRebuilt }) {
 
   const loadBaselines = useCallback(async () => {
     try {
-      const data = await api('/api/baselines');
+      const q = siteId ? `?zone=${encodeURIComponent(siteId)}` : '';
+      const data = await api(`/api/baselines${q}`);
       setBaselines({ data, error: null, loading: false });
     } catch (error) {
       setBaselines({ data: null, error, loading: false });
     }
-  }, []);
+  }, [siteId]);
 
   const loadStatus = useCallback(async () => {
     try {
@@ -395,11 +427,14 @@ export default function BaselinePage({ onRebuilt }) {
     previousState.current = now;
   }, [status, loadBaselines, onRebuilt]);
 
-  const start = async (weeks) => {
+  const start = async (weeks, targetZone = siteId) => {
     setStarting(true);
     setRebuildError(null);
     try {
-      setStatus(await api(`/api/rebuild${weeks ? `?weeks=${weeks}` : ''}`, { method: 'POST' }));
+      const params = new URLSearchParams();
+      if (targetZone) params.set('zone', targetZone);
+      if (weeks) params.set('weeks', String(weeks));
+      setStatus(await api(`/api/rebuild?${params.toString()}`, { method: 'POST' }));
     } catch (error) {
       setRebuildError(error);
     } finally {
@@ -420,15 +455,17 @@ export default function BaselinePage({ onRebuilt }) {
   const data = baselines.data;
   const anyRebuildNeeded = !!data && (!!data.timeline_error || data.cameras.some((c) => c.rebuild_needed));
 
+  const siteTitle = currentZone ? `${currentZone.name} Baselines` : 'Baseline images';
+  const siteDesc = currentZone?.note
+    ? `${currentZone.note}. Progress is measured against each camera's baseline: 0% is how that camera first saw the site, and 100% means fully cleared or demolished. By default the baseline is the camera's first usable frame in the footage. Upload an image to use a different starting view instead.`
+    : "Progress is measured against each camera's baseline: 0% is how that camera first saw the site, and 100% means everything that was not cleared in the baseline is now cleared. By default the baseline is the camera's first usable frame in the footage. Upload an image to use a different starting view instead. If the image already shows cleared ground, enter how much, so later weeks start from that figure. After changing a baseline, rebuild the timeline.";
+
   return (
     <div className="space-y-6">
       <section aria-label="About baselines" className="bg-panel border border-line rounded-xl p-5">
-        <h2 className="text-base font-semibold text-ink">Baseline images</h2>
+        <h2 className="text-base font-semibold text-ink">{siteTitle}</h2>
         <p className="text-xs text-muted mt-1 max-w-3xl">
-          Progress is measured against each camera's baseline: 0% is how that camera first saw the site, and 100% means
-          everything that was not cleared in the baseline is now cleared. By default the baseline is the camera's first usable
-          frame in the footage. Upload an image to use a different starting view instead. If the image already shows
-          cleared ground, enter how much, so later weeks start from that figure. After changing a baseline, rebuild the timeline.
+          {siteDesc}
         </p>
       </section>
 
@@ -467,6 +504,8 @@ export default function BaselinePage({ onRebuilt }) {
       <RebuildPanel
         status={status}
         anyRebuildNeeded={anyRebuildNeeded}
+        siteId={siteId}
+        currentZone={currentZone}
         onStart={start}
         onCancel={cancel}
         starting={starting}

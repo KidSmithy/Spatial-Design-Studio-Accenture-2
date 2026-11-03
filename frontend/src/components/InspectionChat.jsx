@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { MessageSquareText, Send, Loader2, AlertTriangle, CalendarDays, Bot } from 'lucide-react';
 import CameraFindings from './CameraFindings';
+import CameraOfflinePlaceholder from './CameraOfflinePlaceholder';
 
 // Suggestions tailored for demolition and site clearing operations
 const SUGGESTIONS = [
@@ -32,9 +33,18 @@ function Reply({ result, query }) {
       </div>
 
       {missing.map((c) => (
-        <p key={c.camera_id} className="text-xs text-warn font-mono">
-          {c.camera_label}: no footage. {c.exclusion_detail}
-        </p>
+        <div key={c.camera_id} className="space-y-1.5">
+          <p className="text-xs text-warn font-mono">
+            {c.camera_label}: no footage. {c.exclusion_detail}
+          </p>
+          <div className="max-w-xl aspect-video rounded-xl overflow-hidden border border-line">
+            <CameraOfflinePlaceholder
+              cameraLabel={c.camera_label}
+              date={result.date}
+              detail={c.exclusion_detail}
+            />
+          </div>
+        </div>
       ))}
 
       {active.map((c) => (

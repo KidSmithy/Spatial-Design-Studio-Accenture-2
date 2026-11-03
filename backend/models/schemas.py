@@ -132,6 +132,7 @@ class MilestoneCamera(BaseModel):
     camera_label: str
     status: str = Field(description="ACTIVE | NO_FOOTAGE")
     included: bool = Field(description="True if this camera's reading counted toward the milestone")
+    is_baseline: bool = Field(False, description="True for baseline reference image cameras")
     exclusion_code: Optional[str] = None
     exclusion_detail: Optional[str] = None
     timestamp: Optional[str] = None
@@ -208,6 +209,7 @@ class InvestigateCamera(BaseModel):
     camera_label: str
     status: str = Field(description="ACTIVE | NO_FOOTAGE")
     included: bool
+    is_baseline: bool = Field(False, description="True for baseline reference image cameras")
     exclusion_code: Optional[str] = None
     exclusion_detail: Optional[str] = None
     timestamp: Optional[str] = None
@@ -252,6 +254,7 @@ class InsightFrame(BaseModel):
     timestamp: str
     frame_url: str
     included: bool
+    is_baseline: bool = Field(False, description="True for baseline reference image cameras")
     evidence: Optional[str] = None
     clearance_percent: Optional[float] = None
     baseline_frame_url: Optional[str] = None
@@ -317,13 +320,27 @@ class InsightsResponse(BaseModel):
     milestones: List[InsightMilestone]
 
 
+class CategorizedChange(BaseModel):
+    category: str = Field(description="Short uppercase category e.g. EXCAVATION, CLEARING, OPERATIONS, MONITORING")
+    text: str = Field(description="Direct, one-sentence description of the physical change or status")
+
+
+class ExecutiveBriefing(BaseModel):
+    """Secondary ADK executive summary pass output."""
+    headline: str = Field(description="Punchy headline with progress and source count e.g. Site progress rose to 5.0% (+2.0 pts) on 2025-10-29 (Single camera source: Cam 1)")
+    key_changes: List[CategorizedChange] = Field(description="Two to four categorized direct bullet points of physical on-site changes")
+    action_items: List[str] = Field(default_factory=list, description="Zero to three high-priority action checks for the site team")
+    disclaimers: List[str] = Field(default_factory=list, description="Short technical caveats or limitations of this period's data")
+
+
 class InsightsNarrative(BaseModel):
-    """ADK InsightsAnalyst output."""
+    """ADK InsightsAnalyst output with optional executive briefing."""
     headline: str = Field(description="One sentence stating the main finding for the period")
     summary: str = Field(description="Three to five sentences explaining what happened, using only the supplied facts")
     key_findings: List[str] = Field(description="Two to five short bullet points, each tied to a date or number from the facts")
     recommendations: List[str] = Field(description="Zero to three practical next checks for the site team, grounded in the facts")
     caveats: List[str] = Field(description="Limits of the data that affect how far the findings can be trusted. May be empty.")
+    executive: Optional[ExecutiveBriefing] = Field(default=None, description="Condensed executive briefing derived from the narrative")
 
 
 # --- Chat ---

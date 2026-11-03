@@ -6,6 +6,7 @@ import {
 import { api, showTimestamp } from '../api';
 import ErrorBox from './ErrorBox';
 import ClipPlayer from './ClipPlayer';
+import CameraOfflinePlaceholder from './CameraOfflinePlaceholder';
 
 const EVENT_STYLE = {
   PROGRESS: { icon: TrendingUp, label: 'Progress' },
@@ -214,11 +215,13 @@ function TrendChart({ series, events }) {
   );
 }
 
-function EventCard({ event, onAsk, onOpenCameras, compareLabel }) {
+function EventCard({ event, onAsk, onOpenCameras, compareLabel, milestone }) {
   const style = EVENT_STYLE[event.type] || EVENT_STYLE.OCCLUSION;
   const Icon = style.icon;
   // The camera that best shows the event goes first
   const frames = [...event.frames].sort((a, b) => (b.camera_id === event.camera_id) - (a.camera_id === event.camera_id));
+  const offlineCameras = milestone?.cameras?.filter((c) => c.status !== 'ACTIVE') || [];
+  const totalCards = frames.length + offlineCameras.length;
 
   return (
     <article className={`bg-panel border border-line border-l-4 ${SEVERITY_STYLE[event.severity]} rounded-xl p-4 space-y-3`}>
@@ -242,7 +245,7 @@ function EventCard({ event, onAsk, onOpenCameras, compareLabel }) {
         </div>
       )}
 
-      <div className={`grid ${frames.length > 1 ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'} gap-4`}>
+      <div className={`grid ${totalCards > 1 ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'} gap-4`}>
         {frames.map((f) => (
           <figure key={f.camera_id} className="space-y-1.5">
             <div className="relative aspect-video rounded-lg overflow-hidden bg-ink">
@@ -262,6 +265,32 @@ function EventCard({ event, onAsk, onOpenCameras, compareLabel }) {
               {f.comparison && <p><span className="font-semibold text-ink">Compared with {compareLabel}:</span> {f.comparison}</p>}
               {f.progress_dropped && (
                 <p className="text-critical"><span className="font-semibold">Progress dropped.</span> {f.drop_explanation}</p>
+              )}
+            </figcaption>
+          </figure>
+        ))}
+
+        {offlineCameras.map((c) => (
+          <figure key={c.camera_id} className="space-y-1.5">
+            <div className="relative aspect-video rounded-lg overflow-hidden bg-ink">
+              <CameraOfflinePlaceholder
+                cameraLabel={c.camera_label}
+                date={event.date}
+                detail={c.exclusion_detail}
+              />
+              <span className="absolute top-2 left-2 bg-ink/80 text-white text-[10px] font-mono px-2 py-0.5 rounded pointer-events-none">
+                {c.camera_label}
+              </span>
+            </div>
+            <figcaption className="text-[11px] text-muted leading-snug space-y-1">
+              <p>
+                <span className="text-critical font-semibold uppercase font-mono">
+                  CAMERA OFFLINE
+                </span>
+                <span className="text-muted font-mono"> • excluded from clearance</span>
+              </p>
+              {c.exclusion_detail && (
+                <p className="text-[10px] text-muted font-mono">{c.exclusion_detail}</p>
               )}
             </figcaption>
           </figure>
@@ -286,9 +315,10 @@ function EventCard({ event, onAsk, onOpenCameras, compareLabel }) {
   );
 }
 
-function MilestoneRow({ m }) {
+function MilestoneRow({ m, milestone }) {
   const [open, setOpen] = useState(false);
   const change = m.change_vs_reference;
+  const offlineCameras = milestone?.cameras?.filter((c) => c.status !== 'ACTIVE') || [];
   return (
     <div className="border-b border-line last:border-b-0">
       <button
@@ -342,6 +372,20 @@ function MilestoneRow({ m }) {
                 </div>
               </li>
             ))}
+            {offlineCameras.map((c) => (
+              <li key={c.camera_id} className="flex gap-3">
+                <div className="shrink-0 w-28 aspect-video rounded overflow-hidden border border-line bg-ink">
+                  <CameraOfflinePlaceholder cameraLabel={c.camera_label} date={m.date} detail={c.exclusion_detail} />
+                </div>
+                <div className="space-y-0.5">
+                  <p>
+                    <span className="font-semibold text-ink">{c.camera_label}</span>{' '}
+                    <span className="text-critical font-mono font-bold text-[10px] uppercase px-1.5 py-0.5 rounded bg-critical/10 border border-critical/30">CAMERA OFFLINE</span>
+                  </p>
+                  <p className="text-xs text-muted font-mono">{c.exclusion_detail || 'No footage recorded near the evaluation timestamp.'}</p>
+                </div>
+              </li>
+            ))}
           </ul>
         </div>
       )}
@@ -361,6 +405,9 @@ export default function InsightsPage({ timeline, selectedDate, onSelectDate, onA
   const weekIndex = dates.indexOf(weekDate);
   const months = useMemo(() => [...new Set(dates.map((d) => d.slice(0, 7)))], [dates.join(',')]);
   const month = months.includes(monthPick) ? monthPick : weekDate ? weekDate.slice(0, 7) : '';
+
+  const currentMilestone = timeline?.data?.milestones?.find((m) => m.date === weekDate);
+  const currentOfflineCameras = currentMilestone?.cameras?.filter((c) => c.status !== 'ACTIVE') || [];
 
   const [start, end] = !weekDate ? ['', ''] : mode === 'week' ? [weekDate, weekDate] : monthRange(month);
   const query = start ? `start=${start}&end=${end}&compare=${mode}&zone=${encodeURIComponent(zone)}` : '';
@@ -483,8 +530,44 @@ export default function InsightsPage({ timeline, selectedDate, onSelectDate, onA
                 lost. {routineCount > 0 ? 'Routine notices are hidden.' : ''}
               </div>
             )}
+            {visibleEvents.length === 0 && currentOfflineCameras.length > 0 && (
+              <EventCard
+                key={`offline-${currentMilestone.date}`}
+                event={{
+                  id: `offline-${currentMilestone.date}`,
+                  type: 'CAMERA_OFFLINE',
+                  severity: 'warning',
+                  week: currentMilestone.week,
+                  date: currentMilestone.date,
+                  title: `${currentOfflineCameras.map((c) => c.camera_label).join(' & ')} Offline`,
+                  detail: currentMilestone.notes || currentOfflineCameras.map((c) => c.exclusion_detail).filter(Boolean).join(' ') || 'Camera feed is offline on this milestone date.',
+                  frames: currentMilestone.cameras.filter((c) => c.status === 'ACTIVE').map((c) => ({
+                    camera_id: c.camera_id,
+                    camera_label: c.camera_label,
+                    timestamp: c.timestamp,
+                    frame_url: c.frame_url,
+                    included: c.included,
+                    evidence: c.evidence,
+                    clearance_percent: c.clearance_pct,
+                    baseline_frame_url: c.baseline_frame_url,
+                    comparison: c.change_since_previous_week,
+                  })),
+                }}
+                onAsk={onAsk}
+                onOpenCameras={onOpenCameras}
+                compareLabel={mode === 'week' ? 'the previous week' : 'a month earlier'}
+                milestone={currentMilestone}
+              />
+            )}
             {visibleEvents.map((e) => (
-              <EventCard key={e.id} event={e} onAsk={onAsk} onOpenCameras={onOpenCameras} compareLabel={mode === 'week' ? 'the previous week' : 'a month earlier'} />
+              <EventCard
+                key={e.id}
+                event={e}
+                onAsk={onAsk}
+                onOpenCameras={onOpenCameras}
+                compareLabel={mode === 'week' ? 'the previous week' : 'a month earlier'}
+                milestone={timeline?.data?.milestones?.find((m) => m.date === e.date)}
+              />
             ))}
           </section>
 
@@ -520,7 +603,11 @@ export default function InsightsPage({ timeline, selectedDate, onSelectDate, onA
             <h2 className="text-base font-semibold">Week-by-week reasoning</h2>
             <div className="bg-panel border border-line rounded-xl overflow-hidden">
               {data.milestones.map((m) => (
-                <MilestoneRow key={m.date} m={m} />
+                <MilestoneRow
+                  key={m.date}
+                  m={m}
+                  milestone={timeline?.data?.milestones?.find((item) => item.date === m.date)}
+                />
               ))}
             </div>
           </section>

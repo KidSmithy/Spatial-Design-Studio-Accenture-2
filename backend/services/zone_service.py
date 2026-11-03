@@ -26,6 +26,7 @@ from backend.models.schemas import (
     MilestoneItem, ProgressRead, TimelineManifest, TimelineResponse,
     VERDICT_SINGLE_SOURCE, WeekRecord,
 )
+from backend.services.baseline_store import baseline_store
 from backend.services.week_store import WeekStore
 
 log = logging.getLogger("zone_service")
@@ -162,6 +163,10 @@ class ZoneService:
             raise RuntimeError(f"Timeline for zone '{zone.id}' is not built yet. Run build_timeline first.")
 
         milestones: List[MilestoneItem] = []
+        up_baseline = baseline_store.get(f"{zone.id}_cam")
+        custom_baseline_url = up_baseline.url if up_baseline else None
+        custom_baseline_anchor = up_baseline.anchor_percent if up_baseline else None
+
         for rec in sorted(weeks, key=lambda w: w.week):
             arb = rec.arbitration
             r = rec.readings[0] if rec.readings else None
@@ -170,21 +175,33 @@ class ZoneService:
             # Provide Dual Viewport representation:
             # Camera 1: Day 1 Baseline image (Pre-demolition)
             # Camera 2: Active Milestone image (Current demolition state)
+            base_url = (
+                custom_baseline_url
+                if custom_baseline_url
+                else (r.baseline_frame_url if (r and r.baseline_frame_url) else (r.frame_url if r else ""))
+            )
+            base_anchor = (
+                custom_baseline_anchor
+                if custom_baseline_anchor is not None
+                else (r.baseline_anchor_percent if (r and r.baseline_anchor_percent is not None) else 0.0)
+            )
+
             cameras = [
                 MilestoneCamera(
                     camera_id=f"{zone.id}_baseline",
                     camera_label=f"Baseline Reference (Day 1)",
                     status="ACTIVE",
                     included=True,
+                    is_baseline=True,
                     timestamp=f"{zone.start_date}T12:00:00",
-                    frame_url=r.baseline_frame_url if (r and r.baseline_frame_url) else (r.frame_url if r else ""),
-                    clearance_pct=0.0,
+                    frame_url=base_url,
+                    clearance_pct=base_anchor,
                     surface_scraped_pct=0.0,
                     boxed_trees_visible=0,
                     occlusion_observed=False,
                     evidence=f"Baseline pre-demolition condition of {zone.name} on {zone.start_date}.",
-                    baseline_frame_url=r.baseline_frame_url if r else None,
-                    baseline_anchor_percent=0.0,
+                    baseline_frame_url=base_url,
+                    baseline_anchor_percent=base_anchor,
                     change_since_previous_week="Baseline reference.",
                     change_since_previous_month="Baseline reference.",
                     progress_dropped=False,
@@ -195,6 +212,7 @@ class ZoneService:
                     camera_label=f"{zone.name} (Current)",
                     status="ACTIVE",
                     included=True,
+                    is_baseline=False,
                     timestamp=r.timestamp if r else f"{rec.date}T12:00:00",
                     frame_url=r.frame_url if r else "",
                     clearance_pct=m.clearance_percent if m else arb.clearance_percent,
@@ -324,16 +342,20 @@ Analyze dynamic temporal motion across the video clip. Return a valid JSON objec
         # Demolition progress increases over time
         est_pct = round(frac * 100.0, 1)
 
-        baseline_kf = self.extract_keyframe(zone, start)
-        baseline_url = f"/media/frames/{zone.id}/{baseline_kf.name}"
-
         cam_id = f"{zone.id}_cam"
+        up_base = baseline_store.get(cam_id)
+        if up_base:
+            baseline_url = up_base.url
+        else:
+            baseline_kf = self.extract_keyframe(zone, start)
+            baseline_url = f"/media/frames/{zone.id}/{baseline_kf.name}"
         cameras = [
             InvestigateCamera(
                 camera_id=f"{zone.id}_baseline",
                 camera_label="Baseline Reference (Day 1)",
                 status="ACTIVE",
                 included=True,
+                is_baseline=True,
                 timestamp=f"{zone.start_date}T12:00:00",
                 video_url=None,
                 frame_url=baseline_url,
@@ -369,6 +391,7 @@ Analyze dynamic temporal motion across the video clip. Return a valid JSON objec
                 camera_label=f"{zone.name} (Current)",
                 status="ACTIVE",
                 included=True,
+                is_baseline=False,
                 timestamp=f"{day.isoformat()}T12:00:00",
                 video_url=clip_data["video_url"],
                 frame_url=clip_data["keyframe_url"],

@@ -1,0 +1,25 @@
+{
+  "headline": "Demolition progress remained at 0.0% (+0.0 pts) on 2025-10-08 (Single camera source)",
+  "key_changes": [
+    {
+      "category": "STRUCTURE",
+      "text": "Spidle Hall brick exterior, roof surfaces, and structural envelope remained 100% standing."
+    },
+    {
+      "category": "EXCAVATION",
+      "text": "Excavation equipment shifted dirt piles and continued trenching along the courtyard adjacent to the building."
+    },
+    {
+      "category": "CLEARING",
+      "text": "Surface scraped reached 35.0% across the observed area with zero boxed trees noted."
+    }
+  ],
+  "action_items": [
+    "Check the planned start date for Spidle Hall superstructure demolition as courtyard trenching and earthwork progress."
+  ],
+  "disclaimers": [
+    "Data relies on a single camera source, limiting site-wide visibility.",
+    "Readings are based on a single noon snapshot per week rather than a continuous record.",
+    "Progress figures are vision-model visual estimates for the specific view area."
+  ]
+}

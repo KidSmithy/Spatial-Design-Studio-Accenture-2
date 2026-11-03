@@ -38,6 +38,7 @@ from backend.models.schemas import (
     WeekRecord,
 )
 from backend.services.agent_service import agent_service
+from backend.services.baseline_store import baseline_store
 from backend.services.footage_service import FootageService
 from backend.services.progress_service import CameraFrame, measure_cameras
 from backend.services.timeline_service import TimelineService, timeline_service
@@ -230,7 +231,13 @@ Estimate:
 Return a valid JSON object matching the requested schema."""
 
 
-async def build_zone(zone: ZoneConfig, max_weeks: Optional[int] = None, fresh: bool = False) -> None:
+async def build_zone(
+    zone: ZoneConfig,
+    max_weeks: Optional[int] = None,
+    fresh: bool = False,
+    on_start: Optional[Any] = None,
+    on_week_done: Optional[Any] = None,
+) -> None:
     store = zone_service.get_store(zone.id)
     manifest = store.load_manifest()
     existing_weeks = {w.week: w for w in store.list_weeks()} if not fresh else {}
@@ -241,14 +248,26 @@ async def build_zone(zone: ZoneConfig, max_weeks: Optional[int] = None, fresh: b
 
     target_weeks = len(dates)
     log.info(f"Building timeline for {zone.name} ({zone.id}): {target_weeks} milestones from {dates[0]} to {dates[-1]}")
+    if on_start is not None:
+        on_start(target_weeks)
 
     keyframes: List[Path] = []
     for d in dates:
         kf = zone_service.extract_keyframe(zone, d)
         keyframes.append(kf)
 
-    baseline_kf = keyframes[0]
-    baseline_date = dates[0].isoformat()
+    cam_id = f"{zone.id}_cam"
+    up = baseline_store.get(cam_id)
+    if up is not None:
+        baseline_kf = baseline_store.path_of(up)
+        baseline_frame_url = up.url
+        baseline_anchor = up.anchor_percent
+        baseline_date = up.uploaded_at[:10]
+    else:
+        baseline_kf = keyframes[0]
+        baseline_frame_url = f"/media/frames/{zone.id}/{keyframes[0].name}"
+        baseline_anchor = 0.0
+        baseline_date = dates[0].isoformat()
 
     client = genai.Client(api_key=settings.GEMINI_API_KEY)
     manifest_data = TimelineManifest(
@@ -258,7 +277,7 @@ async def build_zone(zone: ZoneConfig, max_weeks: Optional[int] = None, fresh: b
         total_weeks=target_weeks,
         cameras=[
             ManifestCamera(
-                id=f"{zone.id}_cam",
+                id=cam_id,
                 label=f"{zone.name} Camera",
                 first_timestamp=f"{zone.start_date}T12:00:00",
                 last_timestamp=f"{zone.end_date}T12:00:00",
@@ -267,7 +286,7 @@ async def build_zone(zone: ZoneConfig, max_weeks: Optional[int] = None, fresh: b
     )
     store.save_manifest(manifest_data)
 
-    last_clearance = 0.0
+    last_clearance = baseline_anchor
     for idx, day in enumerate(dates):
         week_num = idx + 1
         if week_num in existing_weeks:
@@ -282,7 +301,7 @@ async def build_zone(zone: ZoneConfig, max_weeks: Optional[int] = None, fresh: b
         if idx == 0:
             read = ProgressRead(
                 site_in_view=True,
-                share_of_remaining_cleared_percent=0.0,
+                share_of_remaining_cleared_percent=baseline_anchor,
                 surface_scraped_percent=0.0,
                 boxed_trees_visible=0,
                 canopy_occlusion_observed=False,
@@ -292,7 +311,7 @@ async def build_zone(zone: ZoneConfig, max_weeks: Optional[int] = None, fresh: b
                 drop_explanation="",
                 evidence=f"Baseline view of {zone.name} prior to major teardown.",
             )
-            clearance_pct = 0.0
+            clearance_pct = baseline_anchor
         else:
             prompt = PROMPT_DEMOLITION_MEASURE.format(
                 zone_name=zone.name,
@@ -325,12 +344,12 @@ async def build_zone(zone: ZoneConfig, max_weeks: Optional[int] = None, fresh: b
         )
 
         reading = CameraReading(
-            camera_id=f"{zone.id}_cam",
+            camera_id=cam_id,
             camera_label=f"{zone.name} Camera",
             timestamp=f"{day_str}T12:00:00",
             frame_url=f"/media/frames/{zone.id}/{kf_path.name}",
-            baseline_frame_url=f"/media/frames/{zone.id}/{baseline_kf.name}",
-            baseline_anchor_percent=0.0,
+            baseline_frame_url=baseline_frame_url,
+            baseline_anchor_percent=baseline_anchor,
             measurement=measurement,
             original_measurement=None,
         )
@@ -338,7 +357,7 @@ async def build_zone(zone: ZoneConfig, max_weeks: Optional[int] = None, fresh: b
         arbitration = Arbitration(
             verdict=VERDICT_SINGLE_SOURCE,
             revised_after_discussion=False,
-            included_cameras=[f"{zone.id}_cam"],
+            included_cameras=[cam_id],
             excluded_cameras=[],
             clearance_percent=clearance_pct,
             clearance_min_pct=clearance_pct,
@@ -351,29 +370,39 @@ async def build_zone(zone: ZoneConfig, max_weeks: Optional[int] = None, fresh: b
         store.save_week(record)
         elapsed = time.monotonic() - t0
         log.info(f"Week {week_num}/{target_weeks} ({day_str}): saved in {elapsed:.1f}s | Demolition {clearance_pct}% | {measurement.evidence[:90]}...")
+        if on_week_done is not None:
+            on_week_done(week_num, target_weeks, record)
         await asyncio.sleep(2.0)
 
     log.info(f"Completed build for {zone.name} ({zone.id}). Total weeks: {target_weeks}")
 
 
-async def build_all(sites: List[str], max_weeks: Optional[int] = None, fresh: bool = False) -> None:
+async def build_all(
+    sites: List[str],
+    max_weeks: Optional[int] = None,
+    fresh: bool = False,
+    on_start: Optional[Any] = None,
+    on_week_done: Optional[Any] = None,
+) -> None:
     for site in sites:
         if site == "civil":
             log.info("--- Building Civil Clearance & Earthworks (Dual-Camera) ---")
-            await build_civil(max_weeks=max_weeks)
+            await build_civil(max_weeks=max_weeks, on_start=on_start, on_week_done=on_week_done)
         else:
             zone = settings.get_zone(site)
             log.info(f"--- Building {zone.name} ---")
-            await build_zone(zone, max_weeks=max_weeks, fresh=fresh)
+            await build_zone(zone, max_weeks=max_weeks, fresh=fresh, on_start=on_start, on_week_done=on_week_done)
 
 
 async def rebuild(
     max_weeks: Optional[int] = None,
+    site: Optional[str] = None,
     on_start: Optional[Any] = None,
     on_week_done: Optional[Any] = None,
 ) -> None:
-    """Rebuild all site timelines."""
-    await build_all(["civil", "spidle", "cambridge"], max_weeks=max_weeks, fresh=True)
+    """Rebuild all site timelines or a specific site."""
+    selected_sites = ["civil", "spidle", "cambridge"] if (not site or site == "all") else [site]
+    await build_all(selected_sites, max_weeks=max_weeks, fresh=True, on_start=on_start, on_week_done=on_week_done)
 
 
 def main():

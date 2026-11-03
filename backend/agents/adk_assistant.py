@@ -9,6 +9,7 @@ those services import adk_arbiter. Keeping the tools here avoids a circular impo
 Both agents may only use facts they are given or fetch through tools. They do not look at video.
 """
 import hashlib
+import inspect
 import json
 import logging
 from pathlib import Path
@@ -22,7 +23,7 @@ from pydantic import ValidationError
 
 from backend.agents.adk_arbiter import APP_NAME, USER_ID, AdkRunError
 from backend.config import settings
-from backend.models.schemas import ChatAttachment, InsightsNarrative, InsightsResponse
+from backend.models.schemas import ChatAttachment, CategorizedChange, ExecutiveBriefing, InsightsNarrative, InsightsResponse
 from backend.services.calendar_service import calendar_service
 from backend.services.clip_service import make_clip
 from backend.services.insights_service import EVENT_TYPES, insights_service
@@ -30,6 +31,11 @@ from backend.services.timeline_service import timeline_service
 from backend.services.video_clock import NoFootageError
 
 logger = logging.getLogger(__name__)
+
+async def _resolve_session(maybe_session):
+    if inspect.isawaitable(maybe_session):
+        return await maybe_session
+    return maybe_session
 
 NARRATIVE_DIR = Path(settings.DATA_DIR) / "insights"
 MAX_EVENTS_IN_TOOL = 30
@@ -233,6 +239,22 @@ class Assistants:
             ),
             output_schema=InsightsNarrative,
         )
+        self.executive_agent = LlmAgent(
+            name="ExecutiveSummaryAgent",
+            model=settings.GEMINI_MODEL,
+            instruction=(
+                "You are an executive construction briefing summarizer. You receive a detailed site narrative "
+                "and synthesize it into a punchy, direct executive briefing for a project director.\n"
+                "Requirements:\n"
+                "- headline: Crisp, one-line summary stating progress and key status (e.g. 'Site progress rose to 5.0% (+2.0 pts) on 2025-10-29 (Single camera source: Cam 1)').\n"
+                "- key_changes: 2 to 4 categorized direct bullet points. Category MUST be a short uppercase word such as EXCAVATION, CLEARING, OPERATIONS, or MONITORING. "
+                "The text must state what physically changed without boilerplate repetition.\n"
+                "- action_items: 0 to 3 actionable inspection or site checks (e.g. 'Inspect Camera 2 mounting angle to clear foreground tree canopy obstruction'). Empty list if routine.\n"
+                "- disclaimers: Short technical caveats/limitations of this period's data (e.g. single camera counted, 1 noon snapshot/week). Keep each disclaimer to one concise line.\n"
+                "- Strictly adhere to the facts given; never invent new equipment, events or numbers."
+            ),
+            output_schema=ExecutiveBriefing,
+        )
         self.assistant = LlmAgent(
             name="SiteAssistant",
             model=settings.GEMINI_MODEL,
@@ -261,7 +283,7 @@ class Assistants:
         )
         self._runners = {
             a.name: Runner(app_name=APP_NAME, agent=a, session_service=self._sessions)
-            for a in (self.analyst, self.assistant)
+            for a in (self.analyst, self.assistant, self.executive_agent)
         }
 
     # ---- narrative ----
@@ -277,12 +299,44 @@ class Assistants:
         path = self._cache_path(data, facts)
         if path.exists() and not refresh:
             try:
-                return InsightsNarrative.model_validate_json(path.read_text(encoding="utf-8"))
+                cached_narrative = InsightsNarrative.model_validate_json(path.read_text(encoding="utf-8"))
+                exec_path = path.with_suffix(".exec.json")
+                if exec_path.exists():
+                    try:
+                        cached_narrative.executive = ExecutiveBriefing.model_validate_json(exec_path.read_text(encoding="utf-8"))
+                    except ValidationError:
+                        logger.warning("Ignoring unreadable executive cache %s", exec_path)
+                if cached_narrative.executive is None:
+                    try:
+                        cached_narrative.executive = await self._generate_executive(cached_narrative)
+                        exec_temp = exec_path.with_suffix(".tmp")
+                        exec_temp.write_text(cached_narrative.executive.model_dump_json(indent=2), encoding="utf-8")
+                        exec_temp.replace(exec_path)
+                    except Exception as exc:
+                        logger.warning("Failed to generate executive briefing for cached narrative: %s", exc)
+                        changes = []
+                        for kf in cached_narrative.key_findings:
+                            cat = "OPERATIONS"
+                            lower = kf.lower()
+                            if "excavat" in lower or "pit" in lower:
+                                cat = "EXCAVATION"
+                            elif "tree" in lower or "clearing" in lower or "vegetation" in lower:
+                                cat = "CLEARING"
+                            elif "camera" in lower or "view" in lower or "obstruct" in lower:
+                                cat = "MONITORING"
+                            changes.append(CategorizedChange(category=cat, text=kf))
+                        cached_narrative.executive = ExecutiveBriefing(
+                            headline=cached_narrative.headline,
+                            key_changes=changes[:4],
+                            action_items=cached_narrative.recommendations,
+                            disclaimers=cached_narrative.caveats,
+                        )
+                return cached_narrative
             except ValidationError:
                 logger.warning("Ignoring unreadable narrative cache %s", path)
 
         runner = self._runners[self.analyst.name]
-        session = await self._sessions.create_session(app_name=APP_NAME, user_id=USER_ID)
+        session = await _resolve_session(self._sessions.create_session(app_name=APP_NAME, user_id=USER_ID))
         message = types.Content(role="user", parts=[types.Part.from_text(text=facts)])
         final_text = None
         async for event in runner.run_async(user_id=USER_ID, session_id=session.id, new_message=message):
@@ -307,16 +361,76 @@ class Assistants:
         temp = path.with_suffix(".tmp")
         temp.write_text(narrative.model_dump_json(indent=2), encoding="utf-8")
         temp.replace(path)
+
+        # Secondary executive summary pass (cached alongside as *.exec.json)
+        exec_path = path.with_suffix(".exec.json")
+        if exec_path.exists() and not refresh:
+            try:
+                narrative.executive = ExecutiveBriefing.model_validate_json(exec_path.read_text(encoding="utf-8"))
+            except ValidationError:
+                logger.warning("Ignoring unreadable executive cache %s", exec_path)
+
+        if narrative.executive is None:
+            try:
+                narrative.executive = await self._generate_executive(narrative)
+                exec_temp = exec_path.with_suffix(".tmp")
+                exec_temp.write_text(narrative.executive.model_dump_json(indent=2), encoding="utf-8")
+                exec_temp.replace(exec_path)
+            except Exception as exc:
+                logger.warning("Failed to generate executive briefing with agent: %s. Using heuristic fallback.", exc)
+                changes = []
+                for kf in narrative.key_findings:
+                    cat = "OPERATIONS"
+                    lower = kf.lower()
+                    if "excavat" in lower or "pit" in lower:
+                        cat = "EXCAVATION"
+                    elif "tree" in lower or "clearing" in lower or "vegetation" in lower:
+                        cat = "CLEARING"
+                    elif "camera" in lower or "view" in lower or "obstruct" in lower:
+                        cat = "MONITORING"
+                    changes.append(CategorizedChange(category=cat, text=kf))
+                narrative.executive = ExecutiveBriefing(
+                    headline=narrative.headline,
+                    key_changes=changes[:4],
+                    action_items=narrative.recommendations,
+                    disclaimers=narrative.caveats,
+                )
+
         return narrative
+
+    async def _generate_executive(self, narrative: InsightsNarrative) -> ExecutiveBriefing:
+        input_text = (
+            f"Headline: {narrative.headline}\n"
+            f"Summary: {narrative.summary}\n"
+            f"Key findings:\n" + "\n".join(f"- {f}" for f in narrative.key_findings) + "\n"
+            f"Recommendations:\n" + "\n".join(f"- {r}" for r in narrative.recommendations) + "\n"
+            f"Caveats:\n" + "\n".join(f"- {c}" for c in narrative.caveats)
+        )
+        runner = self._runners[self.executive_agent.name]
+        session = await _resolve_session(self._sessions.create_session(app_name=APP_NAME, user_id=USER_ID))
+        message = types.Content(role="user", parts=[types.Part.from_text(text=input_text)])
+        final_text = None
+        async for event in runner.run_async(user_id=USER_ID, session_id=session.id, new_message=message):
+            if event.error_code or event.error_message:
+                raise AdkRunError(
+                    f"{self.executive_agent.name} failed: {event.error_code}: {event.error_message}", error_code=event.error_code
+                )
+            if event.is_final_response() and event.content and event.content.parts:
+                text = event.content.parts[0].text
+                if text:
+                    final_text = text
+        if not final_text:
+            raise AdkRunError(f"{self.executive_agent.name} returned no final response")
+        return ExecutiveBriefing.model_validate_json(final_text)
 
     # ---- chat ----
 
     async def chat(self, session_id: str, message: str) -> Tuple[str, List[ChatAttachment]]:
         """One conversational turn. The session keeps earlier turns, so follow-up questions work."""
         runner = self._runners[self.assistant.name]
-        session = await self._sessions.get_session(app_name=APP_NAME, user_id=USER_ID, session_id=session_id)
+        session = await _resolve_session(self._sessions.get_session(app_name=APP_NAME, user_id=USER_ID, session_id=session_id))
         if session is None:
-            session = await self._sessions.create_session(app_name=APP_NAME, user_id=USER_ID, session_id=session_id)
+            session = await _resolve_session(self._sessions.create_session(app_name=APP_NAME, user_id=USER_ID, session_id=session_id))
 
         content = types.Content(role="user", parts=[types.Part.from_text(text=message)])
         reply_parts: List[str] = []
