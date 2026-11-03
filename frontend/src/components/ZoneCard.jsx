@@ -77,12 +77,37 @@ function NumberRow({ label, onClick, opens, value, sub }) {
 
 const NotMeasured = () => <span className="text-base font-semibold text-muted-ink">Not measured</span>;
 
-// One zone. Today a zone is one camera's view, so the photo is that camera's latest frame.
-// `level` is the title's heading level: 5 when the cards are grouped under a site heading.
-export default function ZoneCard({ v, data, selected, onOpen, level = 4 }) {
-  const Title = `h${level}`;
+// The latest stored frame of the zone's camera, or null
+export const latestFrame = (v) => (v.current ? v.current.entries.map((e) => e.c).find((c) => c && c.frame_url) : null);
+
+export const zoneBorder = (v) =>
+  v.status === 'unsure' ? 'border-dashed border-concrete' : v.status === 'mismatch' ? 'border-2 border-critical' : 'border-line';
+
+// "Cleared since baseline": the range when cameras disagree (kind 'range'), one reading ('pct'), or no safe number ('none')
+export function clearedFigure(v, data) {
   const { zone, current, latest } = v;
-  const frame = current ? current.entries.map((e) => e.c).find((c) => c && c.frame_url) : null;
+  const names = (ids) => ids.map((id) => cameraLabel(data, id)).join(', ');
+  if (v.range) {
+    return {
+      kind: 'range',
+      text: `${v.range[0]} to ${v.range[1]}%`,
+      sub: `${names(zone.seenBy.filter((id) => !cameraIssue(cameraEntry(latest, id))))} disagree · week ${latest.week}`,
+    };
+  }
+  if (current && current.pct != null) {
+    return { kind: 'pct', text: `${current.pct}%`, sub: `${names(current.cameraIds)} · week ${latest.week}` };
+  }
+  return {
+    kind: 'none',
+    text: 'No safe number',
+    sub: v.lastGood ? `Last good ${v.lastGood.pct}% · week ${v.lastGood.week}` : 'No earlier good reading',
+  };
+}
+
+// One zone. Today a zone is one camera's view, so the photo is that camera's latest frame.
+export default function ZoneCard({ v, data, selected, onOpen }) {
+  const { zone, latest } = v;
+  const frame = latestFrame(v);
   const [photoFailed, setPhotoFailed] = useState(false);
   useEffect(() => setPhotoFailed(false), [frame && frame.frame_url]);
 
@@ -93,31 +118,23 @@ export default function ZoneCard({ v, data, selected, onOpen, level = 4 }) {
   const big = `text-[28px] font-bold leading-tight tabular-nums ${stale ? 'text-muted-ink' : 'text-ink'}`;
   const cells = v.strip.slice(-CFG.stripWeeks);
   const shownWeeks = data.weeks.slice(-CFG.stripWeeks);
-  const border =
-    v.status === 'unsure' ? 'border-dashed border-concrete' : v.status === 'mismatch' ? 'border-2 border-critical' : 'border-line';
+  const border = zoneBorder(v);
 
-  let cleared;
-  if (v.range) {
-    cleared = {
-      value: <span className={big}>{v.range[0]} to {v.range[1]}%</span>,
-      sub: `${names(zone.seenBy.filter((id) => !cameraIssue(cameraEntry(latest, id))))} disagree · week ${latest.week}`,
-    };
-  } else if (current && current.pct != null) {
-    cleared = {
-      value: (
+  const figure = clearedFigure(v, data);
+  const cleared = {
+    sub: figure.sub,
+    value:
+      figure.kind === 'none' ? (
+        <span className="text-base font-semibold text-ink">{figure.text}</span>
+      ) : figure.kind === 'pct' ? (
         <span className="flex items-baseline gap-2 flex-wrap">
-          <span className={big}>{current.pct}%</span>
+          <span className={big}>{figure.text}</span>
           <span className="text-xs font-semibold text-muted-ink">Range not measured</span>
         </span>
+      ) : (
+        <span className={big}>{figure.text}</span>
       ),
-      sub: `${names(current.cameraIds)} · week ${latest.week}`,
-    };
-  } else {
-    cleared = {
-      value: <span className="text-base font-semibold text-ink">No safe number</span>,
-      sub: v.lastGood ? `Last good ${v.lastGood.pct}% · week ${v.lastGood.week}` : 'No earlier good reading',
-    };
-  }
+  };
 
   return (
     <article
@@ -128,9 +145,9 @@ export default function ZoneCard({ v, data, selected, onOpen, level = 4 }) {
       }`}
     >
       <div className="px-4 py-2.5 bg-canvas border-b border-line flex flex-wrap items-center justify-between gap-2">
-        <Title id={`zone-${zone.id}-title`} className="text-xs font-bold text-ink tracking-wide uppercase">
+        <h4 id={`zone-${zone.id}-title`} className="text-xs font-bold text-ink tracking-wide uppercase">
           {zone.label}
-        </Title>
+        </h4>
         {latest && (
           <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded border uppercase tracking-wide bg-panel text-muted-ink border-line">
             Week {latest.week} · {latest.date}

@@ -35,7 +35,7 @@ export default function AllClearance() {
 
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col font-sans">
-      <header className="border-b border-line bg-panel px-6 py-4 flex items-center justify-between">
+      <header className="border-b border-line bg-panel px-6 py-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="p-2.5 bg-accent/10 border border-accent/40 rounded-xl text-accent">
             <Layers className="w-6 h-6" />
@@ -45,7 +45,7 @@ export default function AllClearance() {
             <p className="text-xs text-muted font-mono">Clearance across all sites • Every zone in one list</p>
           </div>
         </div>
-        <div className="flex items-center gap-2 text-xs font-mono">
+        <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
           <PageToggle current="clearance" />
           <span className="px-2.5 py-1 bg-emerald-500/10 text-emerald-600 border border-emerald-500/30 rounded-md font-semibold flex items-center gap-1.5">
             <Camera className="w-3.5 h-3.5" />

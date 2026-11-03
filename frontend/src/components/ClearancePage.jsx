@@ -4,6 +4,7 @@ import { AlertTriangle, HardHat } from 'lucide-react';
 import ErrorBox from './ErrorBox';
 import ZoneCard, { FOCUS, STATUS_STYLE } from './ZoneCard';
 import ZoneEvidenceDialog from './ZoneEvidenceDialog';
+import ZoneRow from './ZoneRow';
 import { evaluate, needsRto, toZones } from '../clearanceModel.js';
 
 const FILTERS = [
@@ -148,15 +149,24 @@ export default function ClearancePage({ sites }) {
           <h3 id="zones-title" className="text-base font-semibold text-ink">
             Zones
           </h3>
-          <p className="text-xs font-mono text-muted-ink">Tap a number or a camera to see its view and clip.</p>
+          <p className="text-xs font-mono text-muted-ink">
+            {many ? 'Tap a zone to see its cameras, clip and weeks.' : 'Tap a number or a camera to see its view and clip.'}
+          </p>
         </div>
 
-        {loading && (
-          <div role="status" aria-label="Loading the clearance view" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            <div className="h-96 rounded-xl bg-line motion-safe:animate-pulse" />
-            <div className="h-96 rounded-xl bg-line motion-safe:animate-pulse" />
-          </div>
-        )}
+        {loading &&
+          (many ? (
+            <div role="status" aria-label="Loading the clearance view" className="space-y-2">
+              <div className="h-20 rounded-xl bg-line motion-safe:animate-pulse" />
+              <div className="h-20 rounded-xl bg-line motion-safe:animate-pulse" />
+              <div className="h-20 rounded-xl bg-line motion-safe:animate-pulse" />
+            </div>
+          ) : (
+            <div role="status" aria-label="Loading the clearance view" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="h-96 rounded-xl bg-line motion-safe:animate-pulse" />
+              <div className="h-96 rounded-xl bg-line motion-safe:animate-pulse" />
+            </div>
+          ))}
 
         {sites
           .filter((s) => s.timeline.error)
@@ -224,22 +234,16 @@ export default function ClearancePage({ sites }) {
             {view.groups.map((g) => {
               const cards = g.cards.filter((v) => matches(active, v));
               if (many && !cards.length) return null;
+              if (!many) {
+                return (
+                  <div key={g.site.id} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                    {cards.map((v) => (
+                      <ZoneCard key={v.zone.id} v={v} data={g.data} selected={selectedId === v.zone.id} onOpen={openEvidence} />
+                    ))}
+                  </div>
+                );
+              }
               const week = latestWeek(g);
-              const grid = (
-                <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-                  {cards.map((v) => (
-                    <ZoneCard
-                      key={v.zone.id}
-                      v={v}
-                      data={g.data}
-                      selected={selectedId === v.zone.id}
-                      onOpen={openEvidence}
-                      level={many ? 5 : 4}
-                    />
-                  ))}
-                </div>
-              );
-              if (!many) return <React.Fragment key={g.site.id}>{grid}</React.Fragment>;
               return (
                 <section key={g.site.id} aria-labelledby={`site-${g.site.id}-title`} className="space-y-2 pt-2">
                   <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line pb-1.5">
@@ -252,13 +256,19 @@ export default function ClearancePage({ sites }) {
                       </p>
                     )}
                   </div>
-                  {grid}
+                  <ul className="space-y-2">
+                    {cards.map((v) => (
+                      <li key={v.zone.id}>
+                        <ZoneRow v={v} data={g.data} selected={selectedId === v.zone.id} onOpen={openEvidence} />
+                      </li>
+                    ))}
+                  </ul>
                 </section>
               );
             })}
 
             <p className="text-xs font-mono text-muted-ink">
-              Each card is one camera's view until the data has zones. Rule values are mock and still to be agreed.
+              Each {many ? 'row' : 'card'} is one camera's view until the data has zones. Rule values are mock and still to be agreed.
             </p>
           </>
         )}
