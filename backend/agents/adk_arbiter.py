@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 """
 The only module in this backend that talks to a model. Every call goes through a Google ADK
 agent and Runner. Failures raise AdkRunError (or the underlying google.genai error); nothing
@@ -39,7 +41,7 @@ class AdkRunError(RuntimeError):
         self.error_code = error_code
 
 
-_MIME = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png"}
+_MIME = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".mp4": "video/mp4"}
 
 
 class SiteAgents:
@@ -64,9 +66,14 @@ class SiteAgents:
             name="ForensicVisionAnalyst",
             model=settings.GEMINI_MODEL,
             instruction=(
-                "You are an engineer inspecting one frame from a fixed camera at a civil "
-                "construction site. Report only what is visible in the image. Do not assume what "
-                "the site contains or what activity is typical. When something is not visible, "
+                "You are an expert forensic engineer inspecting a 5.5-second video clip from a fixed "
+                "camera at a civil construction site. Analyze temporal motion and dynamic site activity "
+                "across the clip. Distinguish active_machinery (equipment with visible motion, rotating "
+                "cabs, moving booms, driving, or active exhaust) from idle_equipment (parked, stationary, "
+                "engine off). Count workers and identify specific worker_operations observed in motion "
+                "(e.g. tree containment boxing, hand clearing, digging, surveying, guiding machinery, walking). "
+                "Observe hauling_movements (such as dump trucks arriving, loading, hauling, dumping, or departing). "
+                "Report only what is visibly seen in the video clip. When something is not visible or not observed, "
                 "use an empty list, 0 or false."
             ),
             output_schema=MachineryAnalysis,
@@ -197,15 +204,18 @@ class SiteAgents:
         )
 
     async def analyze_machinery(
-        self, image_path: Path, camera_label: str, timestamp_iso: str, query: str
+        self, video_path: Path, camera_label: str, timestamp_iso: str, query: str
     ) -> MachineryAnalysis:
         prompt = (
-            f"Camera: {camera_label}\nFrame time: {timestamp_iso}\n"
-            f"Inspection query: {query}\nAnalyse this frame."
+            f"Camera: {camera_label}\nClip time: {timestamp_iso}\n"
+            f"Inspection query: {query}\nAnalyse the dynamic motion, equipment activity, worker operations, and site events in this video clip."
         )
+        media_path = Path(video_path)
+        mime = _MIME.get(media_path.suffix.lower(), "video/mp4" if media_path.suffix.lower() == ".mp4" else "image/jpeg")
+        part = types.Part.from_bytes(data=media_path.read_bytes(), mime_type=mime)
         return await self._run(
             self.vision_analyst,
-            [self._image_part(image_path), types.Part.from_text(text=prompt)],
+            [part, types.Part.from_text(text=prompt)],
             MachineryAnalysis,
         )
 

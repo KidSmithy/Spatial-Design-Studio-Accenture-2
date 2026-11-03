@@ -23,9 +23,9 @@ def _range(start: str, end: str):
     return first, last
 
 
-def _build(first, last, compare: str):
+def _build(first, last, compare: str, zone: str = "spidle"):
     try:
-        return insights_service.build(first, last, compare)
+        return insights_service.build(first, last, compare, zone=zone)
     except BadCompareMode as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except NoMilestonesInRange as exc:
@@ -33,17 +33,17 @@ def _build(first, last, compare: str):
 
 
 @router.get("/insights", response_model=InsightsResponse, summary="Stats, events and evidence for a week or month")
-def get_insights(start: str, end: str, compare: str = "week"):
+def get_insights(start: str, end: str, compare: str = "week", zone: str = "spidle"):
     """Derived from the stored weekly measurements; instant, no model call. `compare` is 'week' or 'month' and picks which stored comparison is shown. 422 if no milestone falls in the range."""
     first, last = _range(start, end)
-    return _build(first, last, compare)
+    return _build(first, last, compare, zone=zone)
 
 
 @router.get("/insights/narrative", response_model=InsightsNarrative, summary="AI briefing for the same period")
-async def get_narrative(start: str, end: str, refresh: bool = False, compare: str = "week"):
+async def get_narrative(start: str, end: str, refresh: bool = False, compare: str = "week", zone: str = "spidle"):
     """Written by the ADK InsightsAnalyst from the stored facts, then stored. 503 if the model call fails."""
     first, last = _range(start, end)
-    data = _build(first, last, compare)
+    data = _build(first, last, compare, zone=zone)
     try:
         return await assistants.narrate(data, refresh)
     except (AdkRunError, genai_errors.APIError) as exc:

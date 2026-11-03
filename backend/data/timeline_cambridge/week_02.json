@@ -1,0 +1,41 @@
+{
+  "week": 2,
+  "date": "2026-01-08",
+  "readings": [
+    {
+      "camera_id": "cambridge_cam",
+      "camera_label": "Cambridge Hall Demolition Camera",
+      "timestamp": "2026-01-08T12:00:00",
+      "frame_url": "/media/frames/cambridge/cambridge_2026-01-08.jpg",
+      "baseline_frame_url": "/media/frames/cambridge/cambridge_2026-01-01.jpg",
+      "baseline_anchor_percent": 0.0,
+      "measurement": {
+        "site_in_view": true,
+        "share_of_remaining_cleared_percent": 0.0,
+        "surface_scraped_percent": 0.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "change_since_previous_week": "Structural demolition has not yet begun; equipment and personnel are staged on site preparing for teardown.",
+        "change_since_previous_month": "Structural demolition has not yet begun, with heavy demolition excavators staged in the parking lot.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "Cambridge Hall remains fully intact across all stories and roof sections. Heavy excavators, including a high-reach demolition unit, are positioned in the parking area on the east side of the building, but no exterior walls or structural members have been demolished.",
+        "clearance_percent": 0.0
+      },
+      "original_measurement": null
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "revised_after_discussion": false,
+    "included_cameras": [
+      "cambridge_cam"
+    ],
+    "excluded_cameras": [],
+    "clearance_percent": 0.0,
+    "clearance_min_pct": 0.0,
+    "clearance_max_pct": 0.0,
+    "spread_pct": 0.0,
+    "reasoning": "Single elevated camera monitoring Cambridge Hall Demolition. Demolition progress measured at 0.0%. Cambridge Hall remains fully intact across all stories and roof sections. Heavy excavators, including a high-reach demolition unit, are positioned in the parking area on the east side of the building, but no exterior walls or structural members have been demolished."
+  }
+}

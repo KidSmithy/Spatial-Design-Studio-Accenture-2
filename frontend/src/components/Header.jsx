@@ -1,13 +1,56 @@
 import React from 'react';
-import { Layers, RefreshCw, Map } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { Layers, RefreshCw, Map, ChevronDown } from 'lucide-react';
+import { SITE_ZONES } from '../constants/zones';
 
-export default function Header({ backendReachable, onRefresh, refreshing, projectRange, zoneName, onBack, page, onPageChange }) {
+export default function Header({
+  siteId,
+  tab = 'overview',
+  selectedDate,
+  onTabChange,
+  backendReachable,
+  onRefresh,
+  refreshing,
+  projectRange,
+}) {
+  const navigate = useNavigate();
+  const currentZone = SITE_ZONES.find((z) => z.id === siteId) || SITE_ZONES[0];
+
   const status =
     backendReachable === null
       ? { text: 'Backend: CHECKING', dot: 'bg-concrete' }
       : backendReachable
         ? { text: 'Backend: CONNECTED', dot: 'bg-positive' }
         : { text: 'Backend: UNREACHABLE', dot: 'bg-critical' };
+
+  const handleSiteChange = (newSiteId) => {
+    if (newSiteId === siteId) return;
+    const targetPath =
+      tab === 'overview'
+        ? `/site/${newSiteId}`
+        : `/site/${newSiteId}/${tab}`;
+    navigate(targetPath);
+  };
+
+  const handleTabClick = (tabId) => {
+    if (onTabChange) {
+      onTabChange(tabId);
+      return;
+    }
+    const dateQuery = selectedDate ? `?date=${encodeURIComponent(selectedDate)}` : '';
+    const targetPath =
+      tabId === 'overview'
+        ? `/site/${siteId}`
+        : `/site/${siteId}/${tabId}${dateQuery}`;
+    navigate(targetPath);
+  };
+
+  const navItems = [
+    { id: 'overview', label: 'Overview' },
+    { id: 'insights', label: 'Insights' },
+    { id: 'cameras', label: 'Cameras' },
+    { id: 'baseline', label: 'Baseline' },
+  ];
 
   return (
     <header className="border-b border-line bg-panel backdrop-blur px-6 py-4 flex flex-wrap items-center justify-between gap-4 sticky top-0 z-50">
@@ -16,49 +59,60 @@ export default function Header({ backendReachable, onRefresh, refreshing, projec
           <Layers className="w-6 h-6" />
         </div>
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-ink flex items-center gap-2">
-            Civil Site Clearance Synthesis Platform
-            <span className="text-xs px-2 py-0.5 rounded-full font-mono bg-accent/10 text-accent border border-accent/40">
-              RTO Operations
+          <div className="flex items-center gap-2">
+            <div className="relative inline-flex items-center">
+              <select
+                value={siteId}
+                onChange={(e) => handleSiteChange(e.target.value)}
+                className="appearance-none bg-canvas border border-line hover:border-accent text-ink font-bold text-base md:text-lg rounded-lg pl-3 pr-8 py-1 transition cursor-pointer outline-none focus:ring-1 focus:ring-accent"
+                aria-label="Switch Project Site"
+              >
+                {SITE_ZONES.map((z) => (
+                  <option key={z.id} value={z.id} className="bg-panel text-ink py-1">
+                    {z.name} ({z.cameraCount === 1 ? '1 Camera' : `${z.cameraCount} Cameras`})
+                  </option>
+                ))}
+              </select>
+              <ChevronDown className="w-4 h-4 text-muted pointer-events-none absolute right-2.5" />
+            </div>
+            <span className="text-xs px-2.5 py-0.5 rounded-full font-mono bg-accent/10 text-accent border border-accent/40 hidden md:inline-block">
+              {currentZone.tag || 'Active Operations'} • {currentZone.cameraCount === 1 ? '1 Camera' : `${currentZone.cameraCount} Cameras`}
             </span>
-          </h1>
-          <p className="text-xs text-muted font-mono">
+          </div>
+          <p className="text-xs text-muted font-mono mt-0.5">
             Lead Resident Technical Officer (RTO) Console{projectRange ? ` • Footage ${projectRange}` : ''}
           </p>
         </div>
       </div>
 
       <nav aria-label="Pages" className="flex items-center gap-1 p-1 rounded-lg bg-canvas border border-line text-sm">
-        {[
-          ['overview', 'Overview'],
-          ['insights', 'Insights'],
-          ['cameras', 'Cameras'],
-          ['baseline', 'Baseline'],
-        ].map(([id, text]) => (
-          <button
-            key={id}
-            onClick={() => onPageChange(id)}
-            aria-current={page === id ? 'page' : undefined}
-            className={`px-4 py-1.5 rounded-md font-medium transition ${
-              page === id ? 'bg-accent text-white shadow-sm' : 'text-muted hover:text-ink hover:bg-line'
-            }`}
-          >
-            {text}
-          </button>
-        ))}
+        {navItems.map(({ id, label }) => {
+          const isActive = tab === id;
+          return (
+            <button
+              key={id}
+              onClick={() => handleTabClick(id)}
+              aria-current={isActive ? 'page' : undefined}
+              className={`px-4 py-1.5 rounded-md font-medium transition ${
+                isActive ? 'bg-accent text-white shadow-sm' : 'text-muted hover:text-ink hover:bg-line'
+              }`}
+            >
+              {label}
+            </button>
+          );
+        })}
       </nav>
 
       <div className="flex items-center gap-3">
-        {onBack && (
-          <button
-            onClick={onBack}
-            title="Return to site map"
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-canvas hover:bg-line border border-line text-xs font-mono transition"
-          >
-            <Map className="w-4 h-4 text-accent" />
-            <span>Site map{zoneName ? ` / ${zoneName}` : ''}</span>
-          </button>
-        )}
+        <button
+          onClick={() => navigate('/')}
+          title="Return to Master Site Map"
+          className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-canvas hover:bg-line border border-line text-xs font-mono transition text-ink"
+        >
+          <Map className="w-4 h-4 text-accent" />
+          <span>Master Site Map</span>
+        </button>
+
         <button
           onClick={onRefresh}
           disabled={refreshing}

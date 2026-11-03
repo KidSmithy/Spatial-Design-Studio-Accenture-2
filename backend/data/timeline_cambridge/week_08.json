@@ -1,0 +1,41 @@
+{
+  "week": 8,
+  "date": "2026-02-19",
+  "readings": [
+    {
+      "camera_id": "cambridge_cam",
+      "camera_label": "Cambridge Hall Demolition Camera",
+      "timestamp": "2026-02-19T12:00:00",
+      "frame_url": "/media/frames/cambridge/cambridge_2026-02-19.jpg",
+      "baseline_frame_url": "/media/frames/cambridge/cambridge_2026-01-01.jpg",
+      "baseline_anchor_percent": 0.0,
+      "measurement": {
+        "site_in_view": true,
+        "share_of_remaining_cleared_percent": 100.0,
+        "surface_scraped_percent": 60.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "change_since_previous_week": "All remaining above-ground vertical walls and structural framing of Cambridge Hall have been brought down, leaving the footprint completely leveled. Heavy excavators are actively breaking up foundation remnants and sorting debris piles.",
+        "change_since_previous_month": "Cambridge Hall has transitioned from a fully intact multi-story brick dormitory to being 100% leveled to ground grade.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "No above-ground walls or roof sections of Cambridge Hall remain standing across the building pad. Two Komatsu crawler excavators are working directly on the exposed foundation slab, sorting through rubble piles while the northern half of the lot has been scraped clear to bare earth.",
+        "clearance_percent": 100.0
+      },
+      "original_measurement": null
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "revised_after_discussion": false,
+    "included_cameras": [
+      "cambridge_cam"
+    ],
+    "excluded_cameras": [],
+    "clearance_percent": 100.0,
+    "clearance_min_pct": 100.0,
+    "clearance_max_pct": 100.0,
+    "spread_pct": 0.0,
+    "reasoning": "Single elevated camera monitoring Cambridge Hall Demolition. Demolition progress measured at 100.0%. No above-ground walls or roof sections of Cambridge Hall remain standing across the building pad. Two Komatsu crawler excavators are working directly on the exposed foundation slab, sorting through rubble piles while the northern half of the lot has been scraped clear to bare earth."
+  }
+}

@@ -1,29 +1,38 @@
-# Spatial Design Studio: Site Clearance Synthesis Platform
+# Spatial Design Studio: Multi-Site Demolition & Clearance Synthesis Platform
 
-Tracks civil construction site-clearance progress from multiple fixed cameras. Every number comes from a Google ADK
-vision measurement of a real frame, or is derived from the footage's own burned-in timestamps. If something cannot
-be measured, the API returns an error and the UI shows it. Nothing is substituted or smoothed.
+Tracks civil construction site-clearance and structural demolition progress across multiple projects and camera feeds using Google ADK & Gemini multimodal vision. Every number comes from a multimodal vision measurement of real frames/video clips, or is derived from footage timestamps. If something cannot be measured, the API returns an error and the UI shows it. Nothing is substituted or smoothed.
+
+## Supported Sites & Workflows
+
+1. **Civil Clearance & Earthworks** (Dual-Camera Fixed Rig)
+   - Real-world dual CCTV views (`video1.mp4`, `video2.mp4`) with burned-in clock timestamps.
+   - Dual-camera arbitration (`CONCURRENT_AGREEMENT`, `DISPUTE`, `SINGLE_SOURCE`).
+2. **Spidle Hall Full Demolition** (Single Elevated Timelapse Rig)
+   - Comprehensive multi-week structural teardown (`Spidle Hall full demolition! [xCbJcuo0Fp4].mp4`).
+   - Time-proportional milestone mapping, keyframe extraction, and demolition progress tracking.
+3. **Cambridge Hall Full Demolition** (Single Elevated Timelapse Rig)
+   - Multi-month residential hall demolition (`Cambridge Hall Full Demolition Timelapse, January 2026 through March 2026! [VkA5Fi1W3T4].mp4`).
+   - Independent timeline, weekly keyframe caching, and forensic investigation.
 
 ## Features
 
-- **Weekly timeline**: stored milestones with progress %, surface scraping %, boxed trees and a per-camera breakdown.
-- **Progress since baseline**: each camera is measured against its own baseline frame (0% is how it first saw the site,
-  100% means everything not cleared then is now cleared). Each week also gets a written comparison with the previous
-  week and the previous month, and any drop in progress comes with an explanation.
-- **Baseline page**: view each camera's baseline, upload a different one, and rebuild the timeline from the browser.
-- **KPI ribbon**: overall progress, scraping, trees boxed, camera agreement, project duration.
-- **Live investigation**: pick any date and get keyframes, clips, machinery/people analysis and an arbiter's reasoning.
-- **Multi-camera verdicts**: `SINGLE_SOURCE`, `CONCURRENT_AGREEMENT` or `DISPUTE`, with mean and min-max range.
-- **Timestamp-based frame lookup**: frames are found by reading the date-time overlay, with no frame-rate assumptions.
+- **Interactive Site Map**: CAD-style drafting blueprint with clickable demolition footprints, CCTV camera mast cones, and route navigation.
+- **Dedicated Site Consoles**: Direct deep-linking via React Router (`/site/:siteId`, `/site/:siteId/insights`, `/site/:siteId/cameras`, `/site/:siteId/baseline`).
+- **Weekly timeline**: stored milestones with progress %, surface scraping %, boxed trees/debris clearance, and per-camera breakdowns.
+- **Progress since baseline**: each camera is measured against its initial baseline frame (0% is how it first saw the site, 100% means fully cleared/demolished). Each week includes comparison commentary against previous weeks and previous months.
+- **Baseline page**: view site baselines, upload custom reference frames, and rebuild timelines on-demand.
+- **KPI ribbon**: overall progress, scraping/clearing velocity, camera agreement / single-source metrics, and project duration.
+- **Forensic investigation**: inspect any milestone date to view keyframes, 5.5s dynamic video clips, machinery/people tracking, and multi-agent reasoning.
+- **Timestamp & proportional frame lookups**: support for both burned-in OCR clocks and time-proportional footage indexing.
 
 ## Stack
 
 | Layer | Technology |
 |---|---|
-| Frontend | React 18, Vite, Tailwind CSS |
-| Backend | FastAPI, Uvicorn, Pydantic |
+| Frontend | React 18, React Router v7, Vite, Tailwind CSS, Lucide Icons |
+| Backend | FastAPI, Uvicorn, Pydantic v2 |
 | Vision / agents | Google ADK, Gemini (`google-genai`) |
-| Video | OpenCV, Pillow |
+| Video | OpenCV, Pillow, FFmpeg |
 
 ## Prerequisites
 
@@ -31,9 +40,11 @@ be measured, the API returns an error and the UI shows it. Nothing is substitute
 - Node.js 18+
 - A Gemini API key
 - Source videos placed directly in the project root directory:
-  - `video1.mp4` (Camera 1)
-  - `video2.mp4` (Camera 2)
-  *(Configured under `CAMERAS` in `backend/config.py`)*
+  - `video1.mp4` (Civil Camera 1)
+  - `video2.mp4` (Civil Camera 2)
+  - `Spidle Hall full demolition! [xCbJcuo0Fp4].mp4` (Spidle Hall)
+  - `Cambridge Hall Full Demolition Timelapse, January 2026 through March 2026! [VkA5Fi1W3T4].mp4` (Cambridge Hall)
+  *(Configured under `backend/config.py`)*
 
 ## Setup
 
@@ -58,23 +69,20 @@ Do not commit `.env`.
 
 ## Running
 
-1. **Build the timeline** (calls the model, one JSON file per week):
+1. **Build the timelines** (calls Gemini vision, cached per week):
 
    ```powershell
-   python -m backend.build_timeline                  # build all milestones; resumes if interrupted
-   python -m backend.build_timeline --weeks 3        # trial run of the first 3 milestones
-   python -m backend.build_timeline --fresh          # measure every week again and replace the stored timeline
-   python -m backend.build_timeline --fresh --weeks 6  # same, first 6 weeks only (trial)
+   # Build all sites
+   python -m backend.build_timeline --site all
+
+   # Or build a specific site
+   python -m backend.build_timeline --site civil
+   python -m backend.build_timeline --site spidle
+   python -m backend.build_timeline --site cambridge
+
+   # Trial run for specific milestone count
+   python -m backend.build_timeline --site spidle --weeks 3
    ```
-
-   `--fresh` is the one to use after changing a baseline, the prompts or the model. It writes the new weeks to
-   `backend/data/timeline_rebuild/` and swaps them in only when every week succeeds, so a failed or cancelled run
-   leaves the current timeline untouched. The previous timeline is kept as `backend/data/timeline_backup/` (one
-   generation). With `--weeks`, only that many weeks are swapped in, and the dashboard reports the timeline as
-   incomplete until a full build is done. Uploaded baselines, saved frames and the clock cache are not touched.
-
-   You can also rebuild from the browser: open the **Baseline** tab, then **Rebuild all weeks**. It runs the same
-   `--fresh` rebuild in the background with a progress bar and a Cancel button.
 
 2. **Start the backend** (port 8000):
 
@@ -82,7 +90,7 @@ Do not commit `.env`.
    uvicorn backend.main:app --reload --port 8000
    ```
 
-3. **Start the frontend** (port 5173, proxies `/api` and `/media` to the backend):
+3. **Start the frontend** (port 5173):
 
    ```powershell
    cd frontend
@@ -91,56 +99,58 @@ Do not commit `.env`.
 
 Open http://localhost:5173.
 
-`GET /api/timeline` and `GET /api/kpi` return 503 until the timeline is fully built.
-
 ## API
 
 | Method | Path | Description |
 |---|---|---|
-| GET | `/api/timeline` | Stored weekly milestones (no model calls) |
-| GET | `/api/kpi` | KPIs derived from stored milestones (no model calls) |
-| POST | `/api/investigate` | Live analysis of a date: `{ "date": "YYYY-MM-DD", "query": "..." }` |
-| GET | `/api/insights`, `/api/insights/narrative` | Period stats, events and AI briefing. `compare=week\|month` picks the comparison shown |
-| GET | `/api/baselines` | Each camera's baseline image and whether a rebuild is needed |
-| POST | `/api/baselines/{camera_id}` | Upload a baseline: image as the raw request body, `?anchor_percent=0` |
-| DELETE | `/api/baselines/{camera_id}` | Remove an uploaded baseline (back to the first usable frame in the footage) |
-| GET | `/api/rebuild` | Progress of the timeline rebuild |
-| POST | `/api/rebuild` | Start a full rebuild in the background (`?weeks=N` for a trial) |
-| POST | `/api/rebuild/cancel` | Stop a running rebuild; the current timeline is left as it was |
-| GET | `/media/...` | Keyframes, clips and baseline images |
-
-Errors are returned as `{"detail": "<message>"}`: 400 (unparseable date), 422 (no footage or no usable reading),
-503 (model failure or timeline not built), 500 (other, such as a missing video).
+| GET | `/api/timeline?zone={id}` | Stored weekly milestones for the specified site |
+| GET | `/api/kpi?zone={id}` | KPIs derived from stored milestones for the specified site |
+| POST | `/api/investigate` | Live analysis of a date: `{ "date": "YYYY-MM-DD", "query": "...", "zone": "spidle" }` |
+| GET | `/api/insights?zone={id}` | Period stats, events, and comparisons (`compare=week\|month`) |
+| GET | `/api/insights/narrative?zone={id}` | Period AI executive briefing generated by Gemini ADK |
+| GET | `/api/baselines` | Camera baseline images and status |
+| POST | `/api/baselines/{camera_id}` | Upload a custom baseline frame |
+| DELETE | `/api/baselines/{camera_id}` | Reset to the default baseline frame |
+| GET | `/api/rebuild` | Progress of background timeline rebuilds |
+| POST | `/api/rebuild` | Trigger a timeline rebuild |
+| POST | `/api/rebuild/cancel` | Cancel an in-flight timeline rebuild |
+| GET | `/media/...` | Keyframes, video clips, and baseline images |
 
 ## Configuration
 
-Settings live in `backend/config.py`. The main ones:
+Settings live in `backend/config.py`. Main options:
 
 | Setting | Purpose |
 |---|---|
-| `CAMERAS` | Camera id, label and video path |
+| `ZONES` | Project sites (Civil, Spidle Hall, Cambridge Hall) with active video bounds and dates |
+| `CAMERAS` | Camera id, label, and video path for dual-camera civil site |
 | `REFERENCE_TIME` | Time of day sampled for each date (default `12:00`) |
-| `LOCATE_TOLERANCE_MINUTES` | Max distance from the reference time to count as footage for a date |
-| `DISPARITY_THRESHOLD` | Camera spread above which a milestone is a `DISPUTE`, and above which the cameras re-check once against each other |
-| `MONTH_COMPARISON_DAYS` | How far back the "previous month" comparison frame must be (default 28) |
-| `GEMINI_MODEL` | Model used for measurements |
-| `BUILD_*` | Throttling and retry behaviour when building the timeline |
+| `LOCATE_TOLERANCE_MINUTES` | Max distance from reference time for timestamped footage |
+| `DISPARITY_THRESHOLD` | Camera spread threshold trigger for `DISPUTE` verdict |
+| `GEMINI_MODEL` | Gemini model used for ADK vision evaluations |
+| `BUILD_*` | Throttling and retry backoff settings for timeline generation |
 
 ## Project layout
 
 ```
 Spatial-Design-Studio-Accenture-2/
-├── video1.mp4          # Source video for Camera 1 (root level)
-├── video2.mp4          # Source video for Camera 2 (root level)
-├── .env                # Gemini API key
+├── *.mp4                       # Source footage timelapses (root level, gitignored)
+├── .env                        # Gemini API key (gitignored)
 ├── backend/
 │   main.py  config.py  build_timeline.py
-│   agents/             ADK agents and tools
-│   models/             Pydantic schemas
-│   routers/            kpi, timeline, investigate, insights, clips, chat, baseline
-│   services/           video clock, footage, video, agent, progress, reference frames, baselines, rebuild job, timeline, storage, calendar
-│   data/               clock probe cache, stored timeline (plus timeline_backup after a rebuild), uploaded-baseline index
-└── frontend/src/       App.jsx, api.js, components/
+│   agents/                     ADK agents and tools (ForensicVisionAnalyst, Arbiter, etc.)
+│   models/                     Pydantic schemas
+│   routers/                    kpi, timeline, investigate, insights, clips, chat, baseline
+│   services/                   zone_service, video_service, footage_service, timeline_service, etc.
+│   data/                       clocks, baselines, insights, and timeline caches per site
+└── frontend/
+    ├── src/
+    │   ├── App.jsx             # React Router routing setup
+    │   ├── routes/             # SiteConsole route container
+    │   ├── constants/          # Site zones definition
+    │   ├── components/         # SiteMap, Header, KpiRibbon, VelocityCurve, DualViewport, etc.
+    │   └── api.js
+    └── package.json
 ```
 
 ## Notes

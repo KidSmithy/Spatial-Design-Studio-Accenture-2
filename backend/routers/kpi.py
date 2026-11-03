@@ -1,14 +1,17 @@
-from fastapi import APIRouter
+from typing import Optional
+from fastapi import APIRouter, HTTPException, Query
 from backend.models.schemas import KpiResponse
-from backend.services.timeline_service import timeline_service
+from backend.services.zone_service import zone_service
 
 router = APIRouter()
 
 
 @router.get("/kpi", response_model=KpiResponse, summary="Get Site Clearance Synthesis KPIs")
-def get_kpi():
+def get_kpi(zone: Optional[str] = Query("spidle", description="Zone ID: spidle | cambridge")):
     """
-    Executive KPIs derived from the measured weekly timeline cache, the project config and the
-    video files. Returns 503 if the cache has not been built (python -m backend.build_timeline).
+    Executive KPIs derived from the measured weekly timeline cache for the requested zone.
     """
-    return timeline_service.get_kpis()
+    try:
+        return zone_service.get_kpis(zone)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=str(exc))

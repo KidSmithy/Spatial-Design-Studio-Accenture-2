@@ -13,7 +13,7 @@ from backend.models.schemas import (
     EXCLUDED_NO_FOOTAGE, EXCLUDED_NOT_IN_VIEW, EXCLUDED_OCCLUDED, VERDICT_DISPUTE, VERDICT_SINGLE_SOURCE,
     InsightEvent, InsightFrame, InsightMilestone, InsightSeriesPoint, InsightStats, InsightsResponse, MilestoneItem,
 )
-from backend.services.timeline_service import timeline_service
+from backend.services.zone_service import zone_service
 
 # A change in progress between consecutive milestones that is large enough to call out
 JUMP_POINTS = 8.0
@@ -160,9 +160,10 @@ class InsightsService:
 
     def events(
         self, event_type: Optional[str] = None, start: Optional[datetime.date] = None, end: Optional[datetime.date] = None,
-        compare: str = "week",
+        compare: str = "week", zone: str = "spidle",
     ) -> List[InsightEvent]:
-        found = self._all_events(timeline_service.get_timeline().milestones, check_compare(compare))
+        milestones = zone_service.get_timeline(zone).milestones
+        found = self._all_events(milestones, check_compare(compare))
         if event_type:
             found = [e for e in found if e.type == event_type]
         if start:
@@ -173,9 +174,9 @@ class InsightsService:
 
     # ---- one milestone ----------------------------------------------------------------------
 
-    def find_milestone(self, key: str) -> Optional[MilestoneItem]:
+    def find_milestone(self, key: str, zone: str = "spidle") -> Optional[MilestoneItem]:
         """A milestone by date (YYYY-MM-DD, the nearest one on or before it) or by week number ('26', 'week 26')."""
-        milestones = timeline_service.get_timeline().milestones
+        milestones = zone_service.get_timeline(zone).milestones
         key = key.strip().lower()
         try:
             day = datetime.date.fromisoformat(key)
@@ -199,9 +200,9 @@ class InsightsService:
             return f"Week {milestones[0].week} ({milestones[0].date})"
         return f"{start.isoformat()} to {end.isoformat()}"
 
-    def build(self, start: datetime.date, end: datetime.date, compare: str = "week") -> InsightsResponse:
+    def build(self, start: datetime.date, end: datetime.date, compare: str = "week", zone: str = "spidle") -> InsightsResponse:
         check_compare(compare)
-        all_milestones = timeline_service.get_timeline().milestones
+        all_milestones = zone_service.get_timeline(zone).milestones
         indices = [i for i, m in enumerate(all_milestones) if start <= datetime.date.fromisoformat(m.date) <= end]
         if not indices:
             first, last = all_milestones[0].date, all_milestones[-1].date
@@ -255,7 +256,7 @@ class InsightsService:
 
         return InsightsResponse(
             start=start.isoformat(), end=end.isoformat(), label=self._label(start, end, in_period),
-            stats=stats, series=series, events=self.events(start=start, end=end, compare=compare),
+            stats=stats, series=series, events=self.events(start=start, end=end, compare=compare, zone=zone),
             milestones=milestone_cards,
         )
 

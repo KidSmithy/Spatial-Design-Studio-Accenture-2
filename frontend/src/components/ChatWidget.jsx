@@ -75,7 +75,6 @@ function Attachment({ a }) {
           poster={a.frame_url}
           controls
           muted
-          loop
           playsInline
           preload="metadata"
           aria-label={a.caption}

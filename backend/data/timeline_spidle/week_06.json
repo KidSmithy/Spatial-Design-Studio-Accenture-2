@@ -1,0 +1,41 @@
+{
+  "week": 6,
+  "date": "2025-11-05",
+  "readings": [
+    {
+      "camera_id": "spidle_cam",
+      "camera_label": "Spidle Hall Demolition Camera",
+      "timestamp": "2025-11-05T12:00:00",
+      "frame_url": "/media/frames/spidle/spidle_2025-11-05.jpg",
+      "baseline_frame_url": "/media/frames/spidle/spidle_2025-10-01.jpg",
+      "baseline_anchor_percent": 0.0,
+      "measurement": {
+        "site_in_view": true,
+        "share_of_remaining_cleared_percent": 100.0,
+        "surface_scraped_percent": 88.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "change_since_previous_week": "Final structural remnants and primary above-ground debris have been completely cleared, leaving the basement excavation pit open and accessible.",
+        "change_since_previous_month": "The entire multi-story Spidle Hall building has been fully demolished down to its foundation footprint, with massive amounts of structural rubble hauled offsite.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "The entire brick superstructure seen in the baseline image has been completely dismantled and leveled. Excavators are actively grading the excavated pit and removing remaining basement foundation segments and slab concrete.",
+        "clearance_percent": 100.0
+      },
+      "original_measurement": null
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "revised_after_discussion": false,
+    "included_cameras": [
+      "spidle_cam"
+    ],
+    "excluded_cameras": [],
+    "clearance_percent": 100.0,
+    "clearance_min_pct": 100.0,
+    "clearance_max_pct": 100.0,
+    "spread_pct": 0.0,
+    "reasoning": "Single elevated camera monitoring Spidle Hall Demolition. Demolition progress measured at 100.0%. The entire brick superstructure seen in the baseline image has been completely dismantled and leveled. Excavators are actively grading the excavated pit and removing remaining basement foundation segments and slab concrete."
+  }
+}

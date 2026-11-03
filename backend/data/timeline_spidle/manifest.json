@@ -1,0 +1,14 @@
+{
+  "start_date": "2025-10-01",
+  "end_date": "2025-11-13",
+  "interval_days": 7,
+  "total_weeks": 8,
+  "cameras": [
+    {
+      "id": "spidle_cam",
+      "label": "Spidle Hall Demolition Camera",
+      "first_timestamp": "2025-10-01T12:00:00",
+      "last_timestamp": "2025-11-13T12:00:00"
+    }
+  ]
+}
