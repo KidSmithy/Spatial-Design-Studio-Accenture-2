@@ -11,16 +11,16 @@
       "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "share_of_remaining_cleared_percent": 7.0,
-        "surface_scraped_percent": 45.0,
+        "share_of_remaining_cleared_percent": 8.0,
+        "surface_scraped_percent": 68.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "Large timber roof framing and trusses have been installed across the top level of the concrete structure, with minor utility and trenching activity along the foreground ground.",
-        "change_since_previous_month": "Scaffolding and temporary shoring on the upper level have been cleared out, replaced by erected concrete upper frame elements and new timber roof beams.",
+        "change_since_previous_week": "Extensive heavy timber roof beams and framing have been erected across the upper concrete deck. Ground clearing extent remains unchanged.",
+        "change_since_previous_month": "The upper levels of the concrete frame have been completed and a large mass-timber structural roof framework has been installed over the structure.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "Timber framing is prominently erected on the upper deck, and earthwork around the perimeter shows active grading and trenching with no changes to the uncleared baseline footprint.",
-        "clearance_percent": 7.0
+        "evidence": "Visible construction work is focused vertically on timber framing assembly on the upper floors, with no new ground clearing or tree removal along the site boundaries compared to last week.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     },
@@ -30,19 +30,19 @@
       "timestamp": "2026-07-08T12:14:42",
       "frame_url": "/media/frames/cam2_20260708_121442.jpg",
       "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
-      "baseline_anchor_percent": 7.0,
+      "baseline_anchor_percent": 8.0,
       "measurement": {
         "site_in_view": true,
         "share_of_remaining_cleared_percent": 0.0,
-        "surface_scraped_percent": 15.0,
+        "surface_scraped_percent": 25.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "Roof decking and paneling have been installed across the large timber-framed canopy structure, enclosing most of the roof surface.",
-        "change_since_previous_month": "The mass timber roof framing has been completed and covered with dark roof decking, progressing significantly from the bare structural framework visible a month ago.",
+        "change_since_previous_week": "Work continued on the faceted timber structure's roof deck, with additional roofing materials and workers visible on top. The surrounding ground, staging areas, and crane position remain unchanged.",
+        "change_since_previous_month": "The timber roof structure has been fully assembled and largely decked over since last month, when only early framing and support columns were in place.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "Construction remains confined to the footprint already cleared at baseline, with surrounding trees preserved intact; progress is vertical with roof decking installation on the pavilion.",
-        "clearance_percent": 7.0
+        "evidence": "No additional uncleared ground or tree canopy has been cleared since the baseline view; construction activity remains confined to the building structure within the previously cleared area.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     }
@@ -55,10 +55,10 @@
       "cam2"
     ],
     "excluded_cameras": [],
-    "clearance_percent": 7.0,
-    "clearance_min_pct": 7.0,
-    "clearance_max_pct": 7.0,
+    "clearance_percent": 8.0,
+    "clearance_min_pct": 8.0,
+    "clearance_max_pct": 8.0,
     "spread_pct": 0.0,
-    "reasoning": "Both Camera 1 and Camera 2 had unobstructed views of the site, allowing their respective progress readings of 7.0% to be counted with equal weight. Because the readings are identical, the resulting spread of 0.0% remains well below the dispute threshold of 15.0%. Consequently, the project rules yield a verdict of CONCURRENT_AGREEMENT with a mean progress of 7.0%."
+    "reasoning": "Both Camera 1 and Camera 2 had unobstructed views showing the site and were counted with equal weight, each reporting progress of 8.0% since baseline. With a spread of 0.0% against the 15.0% dispute threshold, the cameras show full consensus at a mean progress of 8.0%. Therefore, the project rules determine the verdict of CONCURRENT_AGREEMENT."
   }
 }

@@ -5,22 +5,22 @@
     {
       "camera_id": "cam1",
       "camera_label": "Camera 1",
-      "timestamp": "2026-06-24T11:49:34",
-      "frame_url": "/media/frames/cam1_20260624_114934.jpg",
+      "timestamp": "2026-06-24T11:54:28",
+      "frame_url": "/media/frames/cam1_20260624_115428.jpg",
       "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
       "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "share_of_remaining_cleared_percent": 7.0,
-        "surface_scraped_percent": 30.0,
+        "share_of_remaining_cleared_percent": 8.0,
+        "surface_scraped_percent": 35.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "Blue safety mesh and shoring have been removed from the upper level of the concrete structure as framing and columns were erected on the top tier, while roof decking has advanced on the adjoining timber-framed structure to the left. Ground clearing remains unchanged around the building footprint.",
-        "change_since_previous_month": "Over the past month, concrete floor slabs and upper-level vertical columns have been poured across the main structure, and the roof framing and decking have been erected on the wing to the left.",
+        "change_since_previous_week": "Shoring and scaffolding on the upper concrete frame have been largely removed and roof decking work progressed on the adjacent wing, while ground conditions around the perimeter remain unchanged.",
+        "change_since_previous_month": "The multi-story building superstructure has advanced significantly with upper slabs completed, structural framing erected, and roof underlayment installed on the western pavilion.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "Concrete superstructure formwork and netting on the upper level have been stripped, exposing cured slabs and columns, with no new clearing or disturbance observed in the remaining background tree groves.",
-        "clearance_percent": 7.0
+        "evidence": "Ground conditions around the building footprint remain compacted dirt and cleared surface unchanged from last week, supporting the continued clearing estimate of 8.0%.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     },
@@ -30,19 +30,19 @@
       "timestamp": "2026-06-24T11:49:37",
       "frame_url": "/media/frames/cam2_20260624_114937.jpg",
       "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
-      "baseline_anchor_percent": 7.0,
+      "baseline_anchor_percent": 8.0,
       "measurement": {
         "site_in_view": true,
         "share_of_remaining_cleared_percent": 0.0,
-        "surface_scraped_percent": 20.0,
+        "surface_scraped_percent": 25.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "Dark roof decking panels have been installed across the upper timber framing of the central and eastern sections of the building.",
-        "change_since_previous_month": "Mass timber framing and support columns were erected on top of the concrete slab, and roof decking is now partially covering the structure.",
+        "change_since_previous_week": "Dark roof decking and panels have been installed across a large portion of the timber roof framing. The mobile crane remains in place on the left side of the structure.",
+        "change_since_previous_month": "Substantial timber framing has been erected over the building foundation, and roof decking is now well underway compared to the bare concrete decks and steel framing visible a month ago.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "Construction is contained within the footprint cleared prior to the baseline, leaving surrounding preserved tree canopies intact with no additional clearing. Dark roof decking is visibly laid over the timber roof structure.",
-        "clearance_percent": 7.0
+        "evidence": "No uncleared perimeter ground or tree groves from the baseline have been removed, maintaining 0.0% additional ground cleared. Visible site activity is entirely focused on vertical framing and roof deck installation over the existing building footprint.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     }
@@ -55,10 +55,10 @@
       "cam2"
     ],
     "excluded_cameras": [],
-    "clearance_percent": 7.0,
-    "clearance_min_pct": 7.0,
-    "clearance_max_pct": 7.0,
+    "clearance_percent": 8.0,
+    "clearance_min_pct": 8.0,
+    "clearance_max_pct": 8.0,
     "spread_pct": 0.0,
-    "reasoning": "Both Camera 1 and Camera 2 provided unobstructed views of the site, allowing both readings of 7.0% progress since baseline to be included with equal weight. With a range of 7.0% to 7.0%, the resulting spread of 0.0% is well below the 15.0% dispute threshold, yielding a mean progress of 7.0%. Therefore, the readings reflect full consensus and confirm the verdict of CONCURRENT_AGREEMENT."
+    "reasoning": "Both Camera 1 and Camera 2 captured unobstructed views of the site, meaning neither camera was excluded and both carried equal weight. With each camera reporting a progress reading of 8.0%, the spread between them is 0.0%, which is well below the 15.0% dispute threshold. Consequently, the project rules determined the CONCURRENT_AGREEMENT verdict based on the mean progress of 8.0%."
   }
 }

@@ -5,44 +5,44 @@
     {
       "camera_id": "cam1",
       "camera_label": "Camera 1",
-      "timestamp": "2026-02-11T12:04:34",
-      "frame_url": "/media/frames/cam1_20260211_120434.jpg",
+      "timestamp": "2026-02-11T11:54:34",
+      "frame_url": "/media/frames/cam1_20260211_115434.jpg",
       "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
       "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "share_of_remaining_cleared_percent": 7.0,
+        "share_of_remaining_cleared_percent": 8.0,
         "surface_scraped_percent": 75.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "Structural progress has advanced with a concrete pump truck active in the center, formwork erected for pit walls, and further work on the left-side slab foundation.",
-        "change_since_previous_month": "Deep foundation footings have been poured across the site, leading to extensive slab and wall formwork where open excavation pits were previously located.",
+        "change_since_previous_week": "Foundation work has advanced with concrete poured and formwork erected for the basement/pit structure on the left and a new formed pit in the center foreground. A concrete pump truck is operating on site while column footings and trench work continue across the cleared area.",
+        "change_since_previous_month": "Substructure construction has progressed extensively from rough pier drilling to poured concrete mud slabs, foundation walls in the deep excavation pit, and numerous raised concrete piers.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "No new clearing of the central grove or peripheral pavement has occurred since last week, maintaining the cleared share at 7.0%, while active concrete pumping and formwork installation proceed across the excavated footprint.",
-        "clearance_percent": 7.0
+        "evidence": "Visual boundaries of the preserved central tree grove and surrounding perimeter remain unchanged since the previous week, confirming the cumulative cleared share remains at 8.0%. The site shows active foundation forming, poured concrete walls, and earthwork across approximately 75% stripped ground.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     },
     {
       "camera_id": "cam2",
       "camera_label": "Camera 2",
-      "timestamp": "2026-02-11T11:54:36",
-      "frame_url": "/media/frames/cam2_20260211_115436.jpg",
+      "timestamp": "2026-02-11T12:14:35",
+      "frame_url": "/media/frames/cam2_20260211_121435.jpg",
       "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
-      "baseline_anchor_percent": 7.0,
+      "baseline_anchor_percent": 8.0,
       "measurement": {
         "site_in_view": true,
         "share_of_remaining_cleared_percent": 0.0,
-        "surface_scraped_percent": 30.0,
+        "surface_scraped_percent": 35.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "Foundation formwork and structural framing have advanced across the lower excavation bed, with yellow edge forms, reinforcement, and concrete placement progressing while crane operations continue.",
-        "change_since_previous_month": "Subgrade pier work visible in January has progressed significantly into poured slabs, grade beams, and yellow structural formwork across the footprint.",
+        "change_since_previous_week": "Formwork, concrete pours, and yellow perimeter barriers have progressed across the foundation pit, while the mobile crane remains stationed in the left excavated area.",
+        "change_since_previous_month": "Foundation construction has advanced from exposed piers and earthworks in mid-January to extensive concrete footings, walls, and slab structures.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "The perimeter tree groves and site boundaries remain intact, showing no newly cleared vegetation or ground outside the original excavation footprint. Work continues within the previously stripped pit area.",
-        "clearance_percent": 7.0
+        "evidence": "Construction activity remains confined within the basin excavated prior to the baseline. Surrounding tree lines and perimeter vegetation remain completely intact, showing no new ground clearing.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     }
@@ -55,10 +55,10 @@
       "cam2"
     ],
     "excluded_cameras": [],
-    "clearance_percent": 7.0,
-    "clearance_min_pct": 7.0,
-    "clearance_max_pct": 7.0,
+    "clearance_percent": 8.0,
+    "clearance_min_pct": 8.0,
+    "clearance_max_pct": 8.0,
     "spread_pct": 0.0,
-    "reasoning": "Both Camera 1 and Camera 2 had unobstructed views of the site and were counted with equal weight, each reporting identical progress of 7.0% since baseline. With a spread of 0.0% falling well below the 15.0% dispute threshold, there was no disagreement between the cameras. Consequently, the mean progress of 7.0% resulted in the verdict of CONCURRENT_AGREEMENT."
+    "reasoning": "Both Camera 1 and Camera 2 captured unobstructed views of the site and each reported an identical progress reading of 8.0% since baseline. With equal weighting, the resulting mean is 8.0% and the spread is 0.0%, which is well below the 15.0% dispute threshold. Consequently, the measurements fully align to support the verdict of CONCURRENT_AGREEMENT under project rules."
   }
 }

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Layers, MapPin, Camera } from 'lucide-react';
 import { SITE_ZONES } from '../constants/zones';
+import PageToggle from './PageToggle';
 
 export { SITE_ZONES };
 
@@ -10,6 +11,14 @@ const ACCENT = '#C85A32';
 const GREEN = '#4A7C59';
 const WATER = '#3F6E9A';
 const POWER = '#B93829';
+
+// Camera markers on the drawing. Each opens its own zone card on its site's Clearance tab (a zone id is its camera's id).
+const CAMERA_STATIONS = [
+  { label: 'CAM 01', x: 75, y: 350, angle: 35, site: 'civil', zone: 'cam1' },
+  { label: 'CAM 02', x: 385, y: 470, angle: -65, site: 'civil', zone: 'cam2' },
+  { label: 'CAM 03', x: 385, y: 285, angle: -125, site: 'spidle', zone: 'spidle_cam' },
+  { label: 'CAM 04', x: 885, y: 260, angle: -105, site: 'cambridge', zone: 'cambridge_cam' },
+];
 const CONTOUR = '#A58B68';
 const FONT = 'ui-monospace, Consolas, Menlo, monospace';
 
@@ -76,7 +85,7 @@ function Tag({ zone, index, active }) {
 // Fixed CCTV Camera station marker on the CAD drawing with field-of-view cone
 function CameraStation({ x, y, angle = 0, label, active = false }) {
   return (
-    <g transform={`translate(${x} ${y})`} pointerEvents="none">
+    <g transform={`translate(${x} ${y})`}>
       {/* Field of view cone */}
       <g transform={`rotate(${angle})`}>
         <path
@@ -616,29 +625,39 @@ function SheetFrame() {
 export default function SiteMap({ onSelectZone }) {
   const navigate = useNavigate();
   const [hovered, setHovered] = useState(null);
-  const active = SITE_ZONES.find((z) => z.id === hovered);
+  // The site last pointed at stays in the bar below the map
+  const [lastSite, setLastSite] = useState(null);
+  const active = SITE_ZONES.find((z) => z.id === lastSite);
+
+  const point = (id) => {
+    setHovered(id);
+    if (id) setLastSite(id);
+  };
 
   const handleSelect = (z) => {
     if (onSelectZone) {
       onSelectZone(z);
     } else {
-      navigate(`/site/${z.id}`);
+      navigate(`/site/${z.id}/clearance`);
     }
   };
 
+  const openCameraZone = (c) => navigate(`/clearance?zone=${c.zone}`);
+
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col font-sans">
-      <header className="border-b border-line bg-panel px-6 py-4 flex items-center justify-between">
+      <header className="border-b border-line bg-panel px-6 py-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="p-2.5 bg-accent/10 border border-accent/40 rounded-xl text-accent">
             <Layers className="w-6 h-6" />
           </div>
           <div>
             <h1 className="text-xl font-bold tracking-tight">Spatial Design Studio: Site Synthesis Platform</h1>
-            <p className="text-xs text-muted font-mono">Unified CAD site map • Select any project zone to open its live operations console</p>
+            <p className="text-xs text-muted font-mono">Unified CAD site map • Select any project zone to open its Clearance tab</p>
           </div>
         </div>
-        <div className="flex items-center gap-2 text-xs font-mono">
+        <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+          <PageToggle current="map" />
           <span className="px-2.5 py-1 bg-emerald-500/10 text-emerald-600 border border-emerald-500/30 rounded-md font-semibold flex items-center gap-1.5">
             <Camera className="w-3.5 h-3.5" />
             3 Sites Online • 4 Synchronized Cameras
@@ -695,12 +714,6 @@ export default function SiteMap({ onSelectZone }) {
               <g transform="translate(24 24) scale(0.95)">
                 <Scenery />
 
-                {/* Fixed CCTV Camera Stations with live FOV cones */}
-                <CameraStation x={75} y={350} angle={35} label="CAM 01" active={hovered === 'civil'} />
-                <CameraStation x={385} y={470} angle={-65} label="CAM 02" active={hovered === 'civil'} />
-                <CameraStation x={385} y={285} angle={-125} label="CAM 03" active={hovered === 'spidle'} />
-                <CameraStation x={885} y={260} angle={-105} label="CAM 04" active={hovered === 'cambridge'} />
-
                 {/* Clickable layer */}
                 {SITE_ZONES.map((z, i) => {
                   const isActive = hovered === z.id;
@@ -718,16 +731,43 @@ export default function SiteMap({ onSelectZone }) {
                           handleSelect(z);
                         }
                       }}
-                      onMouseEnter={() => setHovered(z.id)}
-                      onMouseLeave={() => setHovered(null)}
-                      onFocus={() => setHovered(z.id)}
-                      onBlur={() => setHovered(null)}
+                      onMouseEnter={() => point(z.id)}
+                      onMouseLeave={() => point(null)}
+                      onFocus={() => point(z.id)}
+                      onBlur={() => point(null)}
                     >
                       <Hit zone={z} active={isActive} />
                       <Tag zone={z} index={i} active={isActive} />
                     </g>
                   );
                 })}
+
+                {/* Fixed CCTV camera stations with FOV cones, above the sites so each can be clicked */}
+                {CAMERA_STATIONS.map((c) => (
+                  <g
+                    key={c.label}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Open the ${c.label} zone on the Clearance tab`}
+                    className="cursor-pointer outline-none"
+                    onClick={() => openCameraZone(c)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        openCameraZone(c);
+                      }
+                    }}
+                    onMouseEnter={() => point(c.site)}
+                    onMouseLeave={() => point(null)}
+                    onFocus={() => point(c.site)}
+                    onBlur={() => point(null)}
+                  >
+                    <title>{`${c.label}: open its zone on the Clearance tab`}</title>
+                    {/* Larger invisible target than the marker itself */}
+                    <circle cx={c.x} cy={c.y - 4} r="14" fill="transparent" />
+                    <CameraStation x={c.x} y={c.y} angle={c.angle} label={c.label} active={hovered === c.site} />
+                  </g>
+                ))}
               </g>
             </g>
 
@@ -746,7 +786,7 @@ export default function SiteMap({ onSelectZone }) {
                 — <span className="text-muted">{active.note}</span>
               </span>
             ) : (
-              <span className="text-muted">Hover over a teardown footprint, then click to open its daily forensic console.</span>
+              <span className="text-muted">Hover over a teardown footprint, then click to open its daily forensic console. Click a camera (CAM 01–04) to jump to its zone on the Clearance tab.</span>
             )}
           </div>
           {active && (
@@ -759,12 +799,6 @@ export default function SiteMap({ onSelectZone }) {
               <span className="px-2.5 py-1 bg-accent/10 text-accent font-semibold text-xs rounded border border-accent/30">
                 {active.period}
               </span>
-              <button
-                onClick={() => handleSelect(active)}
-                className="text-xs font-semibold text-ink hover:text-white bg-canvas hover:bg-accent px-3 py-1.5 rounded border border-line hover:border-accent transition cursor-pointer"
-              >
-                Open Console &rarr;
-              </button>
             </div>
           )}
         </div>

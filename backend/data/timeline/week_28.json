@@ -5,44 +5,44 @@
     {
       "camera_id": "cam1",
       "camera_label": "Camera 1",
-      "timestamp": "2026-04-15T11:54:31",
-      "frame_url": "/media/frames/cam1_20260415_115431.jpg",
+      "timestamp": "2026-04-15T11:59:31",
+      "frame_url": "/media/frames/cam1_20260415_115931.jpg",
       "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
       "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "share_of_remaining_cleared_percent": 7.0,
-        "surface_scraped_percent": 65.0,
+        "share_of_remaining_cleared_percent": 8.0,
+        "surface_scraped_percent": 70.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "The concrete pump truck and mixer have vacated after completing the pour of the elevated concrete deck over the left and central building footprint, while formwork installation continues on the adjacent roof deck sections.",
-        "change_since_previous_month": "Structural columns, elevated shoring, and extensive concrete second-level deck slabs have been erected over what was primarily foundation footing work and column rebar a month ago.",
+        "change_since_previous_week": "A large section of the elevated deck slab has been poured with concrete over the previously installed formwork and rebar. Work continues on the adjacent upper-level framing, while site clearing boundaries remain unchanged.",
+        "change_since_previous_month": "Vertical columns and shoring have been erected across the foreground footprint, and concrete deck slabs have been formed and poured. Groundwork has transitioned from substructure installation to above-ground structural framing.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "Visual inspection shows the perimeter vegetation and remaining tree lines are identical to last week, with active work concentrated entirely on elevated structural concrete deck formwork and curing rather than new ground clearing.",
-        "clearance_percent": 7.0
+        "evidence": "Freshly poured cured concrete now covers the central and left upper deck areas where shoring and rebar were exposed last week. The perimeter of uncleared tree areas in the background remains completely stable, supporting 8.0% remaining cleared.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     },
     {
       "camera_id": "cam2",
       "camera_label": "Camera 2",
-      "timestamp": "2026-04-15T11:54:35",
-      "frame_url": "/media/frames/cam2_20260415_115435.jpg",
+      "timestamp": "2026-04-15T12:09:35",
+      "frame_url": "/media/frames/cam2_20260415_120935.jpg",
       "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
-      "baseline_anchor_percent": 7.0,
+      "baseline_anchor_percent": 8.0,
       "measurement": {
         "site_in_view": true,
         "share_of_remaining_cleared_percent": 0.0,
         "surface_scraped_percent": 15.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "Shoring towers, scaffolding, and vertical framing have been erected above the structural deck, while active construction continues across the upper level.",
-        "change_since_previous_month": "The excavated pit and foundation rebar present a month ago have been fully built over with concrete foundations, slabs, and multi-level vertical framework.",
+        "change_since_previous_week": "Vertical framing and formwork have expanded across the structural footprint while the crawler crane has shifted position toward the north end.",
+        "change_since_previous_month": "Structural framing, shoring, and floor slabs have been erected across the excavated foundation area, substantially transforming the active building zone.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "All construction activity and staging remain confined within the area already cleared at baseline, with the surrounding tree lines unchanged.",
-        "clearance_percent": 7.0
+        "evidence": "All ongoing work remains confined to the footprint cleared prior to the baseline. Surrounding tree lines and perimeter grounds remain undisturbed, maintaining 0% additional ground cleared.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     }
@@ -55,10 +55,10 @@
       "cam2"
     ],
     "excluded_cameras": [],
-    "clearance_percent": 7.0,
-    "clearance_min_pct": 7.0,
-    "clearance_max_pct": 7.0,
+    "clearance_percent": 8.0,
+    "clearance_min_pct": 8.0,
+    "clearance_max_pct": 8.0,
     "spread_pct": 0.0,
-    "reasoning": "Both Camera 1 and Camera 2 had unobstructed views of the site and reported identical progress of 7.0% since their baselines, noting that activity remained confined to previously cleared areas. With both cameras counted equally, the mean progress is 7.0% and the spread across readings is 0.0%, which is well below the 15.0% dispute threshold. Consequently, the project rules confirm the verdict of CONCURRENT_AGREEMENT."
+    "reasoning": "Both Camera 1 and Camera 2 provided unobstructed views of the site, allowing both readings to be counted with equal weight at an identical 8.0% progress since baseline. With a spread of 0.0% remaining well below the 15.0% dispute threshold, the readings yield a mean progress of 8.0% and establish the verdict of CONCURRENT_AGREEMENT."
   }
 }

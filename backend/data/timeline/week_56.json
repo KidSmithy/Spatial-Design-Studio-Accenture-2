@@ -1,0 +1,69 @@
+{
+  "week": 56,
+  "date": "2026-10-28",
+  "readings": [
+    {
+      "camera_id": "cam1",
+      "camera_label": "Camera 1",
+      "timestamp": "2026-10-28T12:04:28",
+      "frame_url": "/media/frames/cam1_20261028_120428.jpg",
+      "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
+      "baseline_anchor_percent": 0.0,
+      "measurement": {
+        "site_in_view": true,
+        "share_of_remaining_cleared_percent": 8.0,
+        "surface_scraped_percent": 25.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": false,
+        "change_since_previous_week": "Clerestory exterior finishing has progressed with grey cladding panels installed on the roof monitor. Equipment and mobile lifts in the foreground work area have been repositioned with no new ground clearing.",
+        "change_since_previous_month": "Roof decking and the elevated clerestory have been fully framed and largely enclosed, while structural framing on the central circulation core has progressed.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "Visual confirmation of grey cladding panels installed along the roof clerestory and static ground boundaries around the building perimeter. Remaining baseline vegetation along the periphery is unchanged, maintaining cleared ground share at 8.0%.",
+        "clearance_percent": 8.0
+      },
+      "original_measurement": null
+    },
+    {
+      "camera_id": "cam2",
+      "camera_label": "Camera 2",
+      "timestamp": "2026-10-28T12:09:38",
+      "frame_url": "/media/frames/cam2_20261028_120938.jpg",
+      "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
+      "baseline_anchor_percent": 8.0,
+      "measurement": {
+        "site_in_view": true,
+        "share_of_remaining_cleared_percent": 0.0,
+        "surface_scraped_percent": 5.0,
+        "boxed_trees_visible": 0,
+        "canopy_occlusion_observed": true,
+        "change_since_previous_week": "The camera angle has shifted significantly downward, now showing primarily the foreground roadway, sidewalk, and trees, with only the upper edge of the construction site visible.",
+        "change_since_previous_month": "Compared to the previous month, the camera view has tilted down towards the roadway and foreground landscaping, cutting off most of the site and background buildings.",
+        "progress_dropped": false,
+        "drop_explanation": "",
+        "evidence": "The camera is tilted sharply downward, leaving only the edge of the building and yard visible at the top of the frame while foreground foliage and roads occupy the majority of the view.",
+        "clearance_percent": 8.0
+      },
+      "original_measurement": null
+    }
+  ],
+  "arbitration": {
+    "verdict": "SINGLE_SOURCE",
+    "revised_after_discussion": false,
+    "included_cameras": [
+      "cam1"
+    ],
+    "excluded_cameras": [
+      {
+        "camera_id": "cam2",
+        "code": "OCCLUDED",
+        "detail": "The camera is tilted sharply downward, leaving only the edge of the building and yard visible at the top of the frame while foreground foliage and roads occupy the majority of the view."
+      }
+    ],
+    "clearance_percent": 8.0,
+    "clearance_min_pct": 8.0,
+    "clearance_max_pct": 8.0,
+    "spread_pct": 0.0,
+    "reasoning": "Camera 2 was excluded from the evaluation because its own evidence confirmed an obstructed view caused by foreground foliage and roads when tilted sharply downward. As a result, Camera 1 was the sole qualifying measurement, reporting a progress since baseline of 8.0%. Relying exclusively on this single valid camera view leads directly to the SINGLE_SOURCE verdict under the project rules."
+  }
+}

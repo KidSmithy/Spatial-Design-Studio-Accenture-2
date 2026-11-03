@@ -5,44 +5,44 @@
     {
       "camera_id": "cam1",
       "camera_label": "Camera 1",
-      "timestamp": "2025-12-31T11:59:27",
-      "frame_url": "/media/frames/cam1_20251231_115927.jpg",
+      "timestamp": "2025-12-31T11:49:33",
+      "frame_url": "/media/frames/cam1_20251231_114933.jpg",
       "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
       "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "share_of_remaining_cleared_percent": 7.0,
-        "surface_scraped_percent": 80.0,
+        "share_of_remaining_cleared_percent": 8.0,
+        "surface_scraped_percent": 65.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "Concrete mixer trucks are active on site delivering concrete to the stepped foundation pit on the left, while earthmoving continues across the central and foreground haul areas.",
-        "change_since_previous_month": "The site has undergone widespread tiered excavation and trenching, and foundation preparation and concrete pouring are now actively underway in the excavated western basin.",
+        "change_since_previous_week": "Concrete mixer trucks and support equipment are now active in the central excavation area, and the large drill rig has relocated toward the left side of the pit. No additional baseline vegetation or paved areas were cleared.",
+        "change_since_previous_month": "The excavation pit has been significantly terraced and deepened, with foundation drilling and concrete operations now in progress.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "The central grove of protected trees remains unchanged with no new clearing of remaining vegetation, while heavy civil work and concrete placement continue within the excavated footprint.",
-        "clearance_percent": 7.0
+        "evidence": "The central tree grove and outer perimeter boundaries match the previous week with no new clearing observed. Activity is concentrated entirely on foundation works and concrete pouring within the already excavated area.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     },
     {
       "camera_id": "cam2",
       "camera_label": "Camera 2",
-      "timestamp": "2025-12-31T12:09:33",
-      "frame_url": "/media/frames/cam2_20251231_120933.jpg",
+      "timestamp": "2025-12-31T12:14:33",
+      "frame_url": "/media/frames/cam2_20251231_121433.jpg",
       "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
-      "baseline_anchor_percent": 7.0,
+      "baseline_anchor_percent": 8.0,
       "measurement": {
         "site_in_view": true,
         "share_of_remaining_cleared_percent": 0.0,
-        "surface_scraped_percent": 30.0,
+        "surface_scraped_percent": 35.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "A large yellow vertical drill rig has moved into the west side of the excavated pit alongside additional mobile equipment actively conducting foundation work.",
-        "change_since_previous_month": "Foundation drilling and shoring have advanced significantly throughout the excavated pit footprint, with multiple pieces of heavy drilling and earthmoving machinery operating on site.",
+        "change_since_previous_week": "A tall drilling rig has repositioned into the center-left section of the pit, accompanied by various utility vehicles, but the site boundary and cleared footprint remain unchanged.",
+        "change_since_previous_month": "Subgrade excavation and foundation drilling have progressed across the central pit, with machinery, rebar, and trenching active inside the existing footprint.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "The perimeter tree canopy and boundaries remain unchanged from the baseline, with all ongoing drilling and construction activity contained entirely within the previously cleared excavation pit.",
-        "clearance_percent": 7.0
+        "evidence": "The perimeter tree canopy and fences remain untouched from the baseline, with all ongoing construction activity and equipment confined within the previously cleared footprint.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     }
@@ -55,10 +55,10 @@
       "cam2"
     ],
     "excluded_cameras": [],
-    "clearance_percent": 7.0,
-    "clearance_min_pct": 7.0,
-    "clearance_max_pct": 7.0,
+    "clearance_percent": 8.0,
+    "clearance_min_pct": 8.0,
+    "clearance_max_pct": 8.0,
     "spread_pct": 0.0,
-    "reasoning": "Both Camera 1 and Camera 2 provided valid, unobstructed views of the site and were counted with equal weight, reporting identical progress of 7.0% since baseline. With a spread of 0.0% remaining well within the 15.0% dispute threshold, the calculated mean progress is 7.0%, confirming the verdict of CONCURRENT_AGREEMENT."
+    "reasoning": "Both Camera 1 and Camera 2 had unobstructed views of the site and were included with equal weight, each reporting 8.0% progress since baseline. Because the resulting spread between them is 0.0%, falling well within the 15.0% dispute threshold, the readings result in a mean progress of 8.0% and confirm the verdict of CONCURRENT_AGREEMENT."
   }
 }

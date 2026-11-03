@@ -3,8 +3,8 @@ from __future__ import annotations
 """
 Build weekly timelines for all sites using Google ADK & Gemini multimodal vision:
 - Site 1: Civil Site Clearance & Earthworks (Dual-Camera: video1.mp4 & video2.mp4)
-- Site 2: Spidle Hall Demolition (Single-Camera: xCbJcuo0Fp4.mp4)
-- Site 3: Cambridge Hall Demolition (Single-Camera: VkA5Fi1W3T4.mp4)
+- Site 2: Spidle Hall Demolition (Single-Camera: spidle_hall.mp4)
+- Site 3: Cambridge Hall Demolition (Single-Camera: cambridge_hall.mp4)
 
 Usage:
     python -m backend.build_timeline --site civil

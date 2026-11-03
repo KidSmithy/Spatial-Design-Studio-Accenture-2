@@ -11,16 +11,16 @@
       "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "share_of_remaining_cleared_percent": 7.0,
-        "surface_scraped_percent": 75.0,
+        "share_of_remaining_cleared_percent": 8.0,
+        "surface_scraped_percent": 65.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "A small utility trench has been excavated in the foreground dirt by a mini-excavator, and additional timber framing has been erected on the building superstructure.",
-        "change_since_previous_month": "The building superstructure has advanced significantly, with roof installation on the west wing, additional concrete column framing, and formwork stripped from upper decks.",
+        "change_since_previous_week": "Work continues on the building superstructure with additional framing on the upper deck, roofing panels progressing on the left wing, and active utility trenching with a small excavator on the ground level.",
+        "change_since_previous_month": "Extensive structural framing and upper concrete deck installation have advanced across the building, with roof trusses and decking now enclosing the west wing.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "No new clearing of baseline vegetation or peripheral stands has occurred since last week, keeping remaining cleared share steady at 7.0%; ground remains graded and stripped around the active structure.",
-        "clearance_percent": 7.0
+        "evidence": "No additional trees or baseline uncleared vegetation have been removed since last week, keeping the cleared share steady at 8.0%. Active ground disturbance is focused on a trench excavated in the front dirt apron.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     },
@@ -30,40 +30,35 @@
       "timestamp": "2026-07-01T12:14:41",
       "frame_url": "/media/frames/cam2_20260701_121441.jpg",
       "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
-      "baseline_anchor_percent": 7.0,
+      "baseline_anchor_percent": 8.0,
       "measurement": {
         "site_in_view": true,
         "share_of_remaining_cleared_percent": 0.0,
-        "surface_scraped_percent": 35.0,
+        "surface_scraped_percent": 15.0,
         "boxed_trees_visible": 0,
-        "canopy_occlusion_observed": true,
-        "change_since_previous_week": "Roof framing and sheathing have advanced significantly over the timber structure, enclosing the southern pavilion roof section.",
-        "change_since_previous_month": "Mass timber framing and expansive roof decking have been erected over the central footprint where previously only isolated frame elements and staging were visible.",
+        "canopy_occlusion_observed": false,
+        "change_since_previous_week": "Roof decking has been significantly completed across the timber superstructure, nearly enclosing the central and right portions of the main building.",
+        "change_since_previous_month": "The timber superstructure and extensive roof decking have been erected over the building footprint where foundation and framing work were previously underway.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "No uncleared baseline ground or preserved perimeter tree groves have been cleared, keeping remaining cleared share at 0%. Construction progress is concentrated on vertical timber framing and roof deck installation.",
-        "clearance_percent": 7.0
+        "evidence": "Surrounding tree lines and perimeter unworked areas remain intact as seen in the baseline, while vertical construction and roof decking continue strictly within the previously cleared site footprint.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     }
   ],
   "arbitration": {
-    "verdict": "SINGLE_SOURCE",
+    "verdict": "CONCURRENT_AGREEMENT",
     "revised_after_discussion": false,
     "included_cameras": [
-      "cam1"
+      "cam1",
+      "cam2"
     ],
-    "excluded_cameras": [
-      {
-        "camera_id": "cam2",
-        "code": "OCCLUDED",
-        "detail": "No uncleared baseline ground or preserved perimeter tree groves have been cleared, keeping remaining cleared share at 0%. Construction progress is concentrated on vertical timber framing and roof deck installation."
-      }
-    ],
-    "clearance_percent": 7.0,
-    "clearance_min_pct": 7.0,
-    "clearance_max_pct": 7.0,
+    "excluded_cameras": [],
+    "clearance_percent": 8.0,
+    "clearance_min_pct": 8.0,
+    "clearance_max_pct": 8.0,
     "spread_pct": 0.0,
-    "reasoning": "Camera 2 was excluded because its own evidence confirmed an obstructed view of the site, leaving Camera 1 as the only eligible reading. With only Camera 1 counted at 7.0% progress since baseline, the determination relies entirely on this solitary observation. Consequently, the project rules dictate the SINGLE_SOURCE verdict."
+    "reasoning": "Both Camera 1 and Camera 2 provided unobstructed views of the site and reported identical progress measurements of 8.0% since baseline. With a spread of 0.0% falling well below the 15.0% dispute threshold, both readings carry equal weight with a mean progress of 8.0%. This full alignment directly supports the verdict of CONCURRENT_AGREEMENT."
   }
 }

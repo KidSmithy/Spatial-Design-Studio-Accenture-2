@@ -5,44 +5,44 @@
     {
       "camera_id": "cam1",
       "camera_label": "Camera 1",
-      "timestamp": "2026-01-28T12:09:15",
-      "frame_url": "/media/frames/cam1_20260128_120915.jpg",
+      "timestamp": "2026-01-28T12:04:09",
+      "frame_url": "/media/frames/cam1_20260128_120409.jpg",
       "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
       "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "share_of_remaining_cleared_percent": 7.0,
-        "surface_scraped_percent": 65.0,
+        "share_of_remaining_cleared_percent": 8.0,
+        "surface_scraped_percent": 70.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "A blinding concrete mud slab has been poured in the stepped excavation pit on the left, and concrete column piers and footing forms continue to be installed across the site.",
-        "change_since_previous_month": "Deep excavation across the left half has progressed to structural foundation work, with dozens of drilled pier columns and footings constructed and trenching underway.",
+        "change_since_previous_week": "Foundation pier installation, column forming, and trenching have progressed across the lower and central excavation areas. No noticeable clearing of remaining trees or boundary vegetation occurred.",
+        "change_since_previous_month": "Substantial foundation work has advanced across the entire cleared area since late December, with numerous concrete piers, grade beams, and column forms installed.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "No new baseline vegetation or tree stands were cleared this week; the central protected grove remains fenced while foundation mud slab pouring and pier construction proceed across previously stripped ground.",
-        "clearance_percent": 7.0
+        "evidence": "The central tree grove and background tree lines remain unchanged within their protective fencing, confirming no additional baseline uncleared ground was cleared this week.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     },
     {
       "camera_id": "cam2",
       "camera_label": "Camera 2",
-      "timestamp": "2026-01-28T11:59:43",
-      "frame_url": "/media/frames/cam2_20260128_115943.jpg",
+      "timestamp": "2026-01-28T12:09:43",
+      "frame_url": "/media/frames/cam2_20260128_120943.jpg",
       "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
-      "baseline_anchor_percent": 7.0,
+      "baseline_anchor_percent": 8.0,
       "measurement": {
         "site_in_view": true,
         "share_of_remaining_cleared_percent": 0.0,
-        "surface_scraped_percent": 30.0,
+        "surface_scraped_percent": 35.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "Additional concrete piers, vertical rebar columns, and footing formwork have been erected across the excavated foundation area, along with white sheeting along the southern excavation face.",
-        "change_since_previous_month": "The large drill rig and crawler cranes have departed, foundation drilling has concluded, and extensive concrete column footings and trench retaining forms have been installed.",
+        "change_since_previous_week": "Additional concrete columns and formwork have emerged across the excavation floor, with white paneling or waterproofing installed along the western retaining trench.",
+        "change_since_previous_month": "The large foundation drilling rig has moved off-site, and work has progressed from deep pier drilling to structural column and retaining wall construction.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "The tree groves and site boundaries match the baseline image with no newly cleared vegetation or ground outside the original footprint. Construction activity is strictly contained within the previously stripped foundation area.",
-        "clearance_percent": 7.0
+        "evidence": "The perimeter tree groves and site boundary remain unchanged from the baseline, with structural foundation activity continuing within the previously cleared footprint.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     }
@@ -55,10 +55,10 @@
       "cam2"
     ],
     "excluded_cameras": [],
-    "clearance_percent": 7.0,
-    "clearance_min_pct": 7.0,
-    "clearance_max_pct": 7.0,
+    "clearance_percent": 8.0,
+    "clearance_min_pct": 8.0,
+    "clearance_max_pct": 8.0,
     "spread_pct": 0.0,
-    "reasoning": "Both Camera 1 and Camera 2 had unobstructed views of the site and were included with equal weight. Each camera independently recorded progress since baseline at 7.0%, resulting in a mean of 7.0% and a spread of 0.0%. Because this spread is well below the 15.0% dispute threshold, the verdict of CONCURRENT_AGREEMENT directly follows."
+    "reasoning": "Both Camera 1 and Camera 2 showed unobstructed views of the site, had no exclusions, and were weighted equally in the evaluation. With each camera reporting an identical progress reading of 8.0% since baseline, the spread was 0.0%, remaining well below the 15.0% dispute threshold. Therefore, the measurements fully aligned to establish the CONCURRENT_AGREEMENT verdict."
   }
 }

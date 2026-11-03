@@ -1,6 +1,7 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Layers, RefreshCw, Map, ChevronDown } from 'lucide-react';
+import logo from './logo.jpg';
+import { RefreshCw, Map, ChevronDown } from 'lucide-react';
 import { SITE_ZONES } from '../constants/zones';
 
 export default function Header({
@@ -47,6 +48,7 @@ export default function Header({
 
   const navItems = [
     { id: 'overview', label: 'Overview' },
+    { id: 'clearance', label: 'Clearance' },
     { id: 'insights', label: 'Insights' },
     { id: 'cameras', label: 'Cameras' },
     { id: 'baseline', label: 'Baseline' },
@@ -54,11 +56,9 @@ export default function Header({
 
   return (
     <header className="border-b border-line bg-panel backdrop-blur px-4 lg:px-6 py-2.5 flex items-center justify-between gap-3 sticky top-0 z-50">
-      {/* Left section: Icon, Site dropdown, subtitle */}
+      {/* Left section: Logo, Site dropdown, subtitle */}
       <div className="flex items-center space-x-3 min-w-0 flex-shrink">
-        <div className="p-2 bg-accent/10 border border-accent/40 rounded-xl text-accent shadow-sm flex-shrink-0">
-          <Layers className="w-5 h-5" />
-        </div>
+        <img src={logo} alt="Logo" className="h-10 w-auto object-contain flex-shrink-0 rounded" />
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <div className="relative inline-flex items-center">
