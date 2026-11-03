@@ -119,8 +119,9 @@ export default function ZoneCard({ v, data, selected, onOpen }) {
 
   return (
     <article
+      id={`zone-${zone.id}`}
       aria-labelledby={`zone-${zone.id}-title`}
-      className={`bg-panel border rounded-xl overflow-hidden flex flex-col shadow-sm ${border} ${
+      className={`scroll-mt-40 bg-panel border rounded-xl overflow-hidden flex flex-col shadow-sm ${border} ${
         selected ? 'ring-2 ring-accent-ink ring-offset-2 ring-offset-canvas' : ''
       }`}
     >

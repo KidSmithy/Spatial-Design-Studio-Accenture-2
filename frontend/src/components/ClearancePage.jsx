@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { AlertTriangle, HardHat } from 'lucide-react';
 import ErrorBox from './ErrorBox';
 import ZoneCard, { FOCUS, STATUS_STYLE } from './ZoneCard';
@@ -31,9 +32,12 @@ function clockText(d) {
 export default function ClearancePage({ timeline }) {
   const [now, setNow] = useState(() => new Date());
   const [filter, setFilter] = useState('all');
+  // A card named in the URL (?zone=cam1, from a camera on the site map) starts marked and is scrolled to once loaded
+  const [searchParams] = useSearchParams();
+  const linkedZone = searchParams.get('zone');
   // The card whose evidence dialog is open ({ zoneId, metric, cameraId }), and the last card opened, which stays marked
   const [opened, setOpened] = useState(null);
-  const [selectedId, setSelectedId] = useState(null);
+  const [selectedId, setSelectedId] = useState(linkedZone);
   const opener = useRef(null);
   const [announcement, setAnnouncement] = useState('');
   const announceTimer = useRef(null);
@@ -77,6 +81,13 @@ export default function ClearancePage({ timeline }) {
     const need = view.cards.filter(needsRto).length;
     announce(`Loaded ${view.cards.length} cards. ${need} need an RTO.`);
   }, [view]);
+
+  const loaded = !!view;
+  useEffect(() => {
+    if (loaded && linkedZone) {
+      document.getElementById(`zone-${linkedZone}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [loaded, linkedZone]);
 
   const choose = (f) => {
     setFilter(f.id);
