@@ -12,7 +12,12 @@ const SUGGESTIONS = [
 ];
 
 function Reply({ result, query }) {
-  const active = result.cameras.filter((c) => c.status === 'ACTIVE');
+  const active = [...result.cameras.filter((c) => c.status === 'ACTIVE')].sort((a, b) => {
+    const aBase = Boolean(a.is_baseline || a.camera_id?.endsWith('_baseline'));
+    const bBase = Boolean(b.is_baseline || b.camera_id?.endsWith('_baseline'));
+    if (aBase !== bBase) return aBase ? -1 : 1;
+    return 0;
+  });
   const missing = result.cameras.filter((c) => c.status !== 'ACTIVE');
   return (
     <div className="space-y-4 w-full">

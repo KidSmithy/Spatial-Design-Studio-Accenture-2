@@ -1,0 +1,25 @@
+{
+  "headline": "Spidle Hall demolition advanced to 95.0% (+95.0 pts) on 2025-10-29 with all above-ground structures leveled (Single camera source)",
+  "key_changes": [
+    {
+      "category": "DEMOLITION",
+      "text": "Superstructure teardown progressed from 0.0% to 95.0%, collapsing the left wing and main block until zero above-ground walls remained standing."
+    },
+    {
+      "category": "CLEARING",
+      "text": "Surface scraping advanced to 35.0% across the footprint while excavators sorted brick, concrete, and rebar debris piles."
+    },
+    {
+      "category": "EXCAVATION",
+      "text": "Early-phase trenching and courtyard dirt shifting transitioned into rubble management and perimeter debris sorting by month-end."
+    }
+  ],
+  "action_items": [
+    "Review debris haul-off logistics for sorted concrete, brick, and rebar stockpiles along the perimeter sections.",
+    "Inspect site clearing operations to coordinate next steps for advancing surface scraping beyond 35.0%."
+  ],
+  "disclaimers": [
+    "All assessments rely on a single visual snapshot near 12:00 weekly from one camera angle without cross-verification.",
+    "Reported percentages are vision-model visual estimates relative to the baseline camera frame."
+  ]
+}

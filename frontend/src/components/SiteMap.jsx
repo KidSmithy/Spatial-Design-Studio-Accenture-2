@@ -12,7 +12,7 @@ const GREEN = '#4A7C59';
 const WATER = '#3F6E9A';
 const POWER = '#B93829';
 
-// Camera markers on the drawing. Each opens its own zone card on its site's Clearance tab (a zone id is its camera's id).
+// Camera markers on the drawing. Each opens its site's Insights tab.
 const CAMERA_STATIONS = [
   { label: 'CAM 01', x: 75, y: 350, angle: 35, site: 'civil', zone: 'cam1' },
   { label: 'CAM 02', x: 385, y: 470, angle: -65, site: 'civil', zone: 'cam2' },
@@ -638,11 +638,11 @@ export default function SiteMap({ onSelectZone }) {
     if (onSelectZone) {
       onSelectZone(z);
     } else {
-      navigate(`/site/${z.id}/clearance`);
+      navigate(`/site/${z.id}`);
     }
   };
 
-  const openCameraZone = (c) => navigate(`/clearance?zone=${c.zone}`);
+  const openCameraZone = (c) => navigate(`/site/${c.site}/insights`);
 
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col font-sans">
@@ -653,7 +653,7 @@ export default function SiteMap({ onSelectZone }) {
           </div>
           <div>
             <h1 className="text-xl font-bold tracking-tight">Spatial Design Studio: Site Synthesis Platform</h1>
-            <p className="text-xs text-muted font-mono">Unified CAD site map • Select any project zone to open its Clearance tab</p>
+            <p className="text-xs text-muted font-mono">Unified CAD site map • Select any project zone to open its Overview console</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
@@ -748,7 +748,7 @@ export default function SiteMap({ onSelectZone }) {
                     key={c.label}
                     role="button"
                     tabIndex={0}
-                    aria-label={`Open the ${c.label} zone on the Clearance tab`}
+                    aria-label={`Open ${c.label} insights`}
                     className="cursor-pointer outline-none"
                     onClick={() => openCameraZone(c)}
                     onKeyDown={(e) => {
@@ -762,7 +762,7 @@ export default function SiteMap({ onSelectZone }) {
                     onFocus={() => point(c.site)}
                     onBlur={() => point(null)}
                   >
-                    <title>{`${c.label}: open its zone on the Clearance tab`}</title>
+                    <title>{`${c.label}: open insights`}</title>
                     {/* Larger invisible target than the marker itself */}
                     <circle cx={c.x} cy={c.y - 4} r="14" fill="transparent" />
                     <CameraStation x={c.x} y={c.y} angle={c.angle} label={c.label} active={hovered === c.site} />
@@ -786,7 +786,7 @@ export default function SiteMap({ onSelectZone }) {
                 — <span className="text-muted">{active.note}</span>
               </span>
             ) : (
-              <span className="text-muted">Hover over a teardown footprint, then click to open its daily forensic console. Click a camera (CAM 01–04) to jump to its zone on the Clearance tab.</span>
+              <span className="text-muted">Hover over a teardown footprint, then click to open its daily forensic console. Click a camera (CAM 01–04) to jump to its site's insights.</span>
             )}
           </div>
           {active && (

@@ -1,0 +1,25 @@
+{
+  "headline": "Demolition progress rose to 68.0% (+43.0 pts) on 2025-10-22 following structural teardown of Spidle Hall (Single camera source)",
+  "key_changes": [
+    {
+      "category": "DEMOLITION",
+      "text": "The left wing of the building was completely demolished, leaving open ground and rubble piles where excavators are operating."
+    },
+    {
+      "category": "STRUCTURE",
+      "text": "The entire east half of the front building block was sheared off, exposing interior floor slabs and producing a large debris pile in the foreground."
+    },
+    {
+      "category": "CLEARING",
+      "text": "Surface scraped area reached 45.0% across the site while boxed tree count remained at zero."
+    }
+  ],
+  "action_items": [
+    "Inspect ground stability and rubble management in the cleared left wing footprint where excavators are operating.",
+    "Review debris removal logistics for the large pile of pulverized brick and concrete in the foreground."
+  ],
+  "disclaimers": [
+    "Data relies on a single camera view evaluated from one snapshot taken nearest 12:00 rather than continuous monitoring.",
+    "Reported percentages are automated visual estimates describing only the visible portion of the site relative to the baseline."
+  ]
+}

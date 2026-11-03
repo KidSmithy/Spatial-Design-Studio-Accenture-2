@@ -14,6 +14,12 @@ const EXCLUSION_TEXT = {
 // Both the stored milestone and a live investigation describe each camera the same way; this maps
 // either into one shape so the panels do not care which one they are showing.
 function fromMilestone(m) {
+  const sortedCameras = [...m.cameras].sort((a, b) => {
+    const aBase = Boolean(a.is_baseline || a.camera_id?.endsWith('_baseline'));
+    const bBase = Boolean(b.is_baseline || b.camera_id?.endsWith('_baseline'));
+    if (aBase !== bBase) return aBase ? -1 : 1;
+    return 0;
+  });
   return {
     heading: `Milestone week ${m.week}`,
     date: m.date,
@@ -23,7 +29,7 @@ function fromMilestone(m) {
     min: m.clearance_min_pct,
     max: m.clearance_max_pct,
     spread: m.spread_pct,
-    cameras: m.cameras.map((c) => ({
+    cameras: sortedCameras.map((c) => ({
       id: c.camera_id,
       label: c.camera_label,
       status: c.status,
@@ -48,6 +54,12 @@ function fromMilestone(m) {
 }
 
 function fromInvestigation(r) {
+  const sortedCameras = [...r.cameras].sort((a, b) => {
+    const aBase = Boolean(a.is_baseline || a.camera_id?.endsWith('_baseline'));
+    const bBase = Boolean(b.is_baseline || b.camera_id?.endsWith('_baseline'));
+    if (aBase !== bBase) return aBase ? -1 : 1;
+    return 0;
+  });
   return {
     heading: 'Investigation',
     date: r.date,
@@ -57,7 +69,7 @@ function fromInvestigation(r) {
     min: r.clearance_min_pct,
     max: r.clearance_max_pct,
     spread: r.spread_pct,
-    cameras: r.cameras.map((c) => ({
+    cameras: sortedCameras.map((c) => ({
       id: c.camera_id,
       label: c.camera_label,
       status: c.status,
@@ -300,7 +312,14 @@ export default function DualViewport({
       {view && (
         <>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {view.cameras.map((cam) => (
+            {[...view.cameras]
+              .sort((a, b) => {
+                const aBase = Boolean(a.isBaseline || a.id?.endsWith('_baseline'));
+                const bBase = Boolean(b.isBaseline || b.id?.endsWith('_baseline'));
+                if (aBase !== bBase) return aBase ? -1 : 1;
+                return 0;
+              })
+              .map((cam) => (
               <CameraPanel
                 key={`${view.heading}-${view.date}-${cam.id}`}
                 cam={cam}

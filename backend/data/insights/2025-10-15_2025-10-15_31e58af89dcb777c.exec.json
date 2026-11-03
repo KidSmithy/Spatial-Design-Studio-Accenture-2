@@ -1,0 +1,26 @@
+{
+  "headline": "Demolition progress at Spidle Hall advanced to 25.0% (+25.0 pts) on 2025-10-15 (Single camera source)",
+  "key_changes": [
+    {
+      "category": "DEMOLITION",
+      "text": "The entire multi-story brick west wing was completely brought down into rubble and concrete mounds."
+    },
+    {
+      "category": "OPERATIONS",
+      "text": "An excavator initiated demolition breaches on the rear corner roofline and upper exterior wall of the main building."
+    },
+    {
+      "category": "CLEARING",
+      "text": "Surface scraped reached 35.0% across the observable footprint with zero boxed trees on site."
+    }
+  ],
+  "action_items": [
+    "Verify rubble pile clearance and haul-off logistics for the collapsed west wing concrete debris.",
+    "Confirm structural stability and safety perimeter around the main building rear roof breach before continuing excavator work."
+  ],
+  "disclaimers": [
+    "Single camera viewpoint utilized with no cross-camera verification.",
+    "Data reflects a single noon snapshot per week rather than continuous monitoring.",
+    "Progress metrics are visual estimates limited to the observable portion of Spidle Hall."
+  ]
+}

@@ -130,7 +130,12 @@ export default function ZoneEvidenceDialog({ v, data, initial, onClose }) {
   const m = data.weeks[index];
   const r = v.readings[index];
   const weekText = `Week ${m.week} · ${m.date}${index === last ? ' (latest)' : ''} · ${r.pct != null ? `${r.pct}%` : 'no usable reading'}`;
-  const shownCams = cam ? [cam] : zone.seenBy;
+  const shownCams = (cam ? [cam] : zone.seenBy).slice().sort((a, b) => {
+    const aBase = Boolean(a?.endsWith('_baseline'));
+    const bBase = Boolean(b?.endsWith('_baseline'));
+    if (aBase !== bBase) return aBase ? -1 : 1;
+    return 0;
+  });
   const frame = current && current.entries.map((e) => e.c).find((c) => c && c.timestamp);
 
   let number;

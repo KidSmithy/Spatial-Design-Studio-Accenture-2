@@ -48,9 +48,8 @@ export default function Header({
 
   const navItems = [
     { id: 'overview', label: 'Overview' },
-    { id: 'clearance', label: 'Clearance' },
     { id: 'insights', label: 'Insights' },
-    { id: 'cameras', label: 'Cameras' },
+    { id: 'daily-inspection', label: 'Daily Inspection' },
     { id: 'baseline', label: 'Baseline' },
   ];
 
@@ -89,7 +88,7 @@ export default function Header({
       {/* Center: Tabs */}
       <nav aria-label="Pages" className="flex items-center gap-1 p-1 rounded-lg bg-canvas border border-line text-xs md:text-sm flex-shrink-0">
         {navItems.map(({ id, label }) => {
-          const isActive = tab === id;
+          const isActive = tab === id || (id === 'daily-inspection' && tab === 'cameras');
           return (
             <button
               key={id}

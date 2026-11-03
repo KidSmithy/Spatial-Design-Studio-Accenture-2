@@ -8,7 +8,6 @@ import InsightsPage from '../components/InsightsPage';
 import ChatWidget from '../components/ChatWidget';
 import InspectionChat from '../components/InspectionChat';
 import BaselinePage from '../components/BaselinePage';
-import ClearancePage from '../components/ClearancePage';
 import { SITE_ZONES } from '../constants/zones';
 import { api } from '../api';
 
@@ -119,11 +118,6 @@ export default function SiteConsole({ tab = 'overview' }) {
 
   const projectRange = timeline.data ? `${timeline.data.start_date} – ${timeline.data.end_date}` : null;
 
-  const clearanceSites = useMemo(
-    () => [{ id: siteId, name: currentZone ? currentZone.name : siteId, timeline }],
-    [siteId, currentZone, timeline]
-  );
-
   const handleChatPendingDone = useCallback(() => setChatPending(null), []);
   const askAI = (text) => {
     setChatOpen(true);
@@ -171,19 +165,16 @@ export default function SiteConsole({ tab = 'overview' }) {
             onAsk={askAI}
             onOpenCameras={(date) => {
               handleSelectDate(date);
-              navigate(`/site/${siteId}/cameras?date=${encodeURIComponent(date)}`);
+              navigate(`/site/${siteId}/daily-inspection?date=${encodeURIComponent(date)}`);
             }}
           />
         )}
-
-        {/* Keyed by site so the filter and selected card reset when switching sites */}
-        {tab === 'clearance' && <ClearancePage key={siteId} sites={clearanceSites} />}
 
         {tab === 'baseline' && (
           <BaselinePage siteId={siteId} currentZone={currentZone} onRebuilt={loadOverview} />
         )}
 
-        {tab === 'cameras' && (
+        {(tab === 'daily-inspection' || tab === 'cameras') && (
           <>
             <DualViewport
               selectedDate={selectedDate}

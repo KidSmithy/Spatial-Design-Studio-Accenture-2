@@ -218,8 +218,13 @@ function TrendChart({ series, events }) {
 function EventCard({ event, onAsk, onOpenCameras, compareLabel, milestone }) {
   const style = EVENT_STYLE[event.type] || EVENT_STYLE.OCCLUSION;
   const Icon = style.icon;
-  // The camera that best shows the event goes first
-  const frames = [...event.frames].sort((a, b) => (b.camera_id === event.camera_id) - (a.camera_id === event.camera_id));
+  // Baseline reference image always goes on the left (first), followed by the primary/active camera
+  const frames = [...event.frames].sort((a, b) => {
+    const aBase = Boolean(a.is_baseline || a.camera_id?.endsWith('_baseline'));
+    const bBase = Boolean(b.is_baseline || b.camera_id?.endsWith('_baseline'));
+    if (aBase !== bBase) return aBase ? -1 : 1;
+    return (b.camera_id === event.camera_id) - (a.camera_id === event.camera_id);
+  });
   const offlineCameras = milestone?.cameras?.filter((c) => c.status !== 'ACTIVE') || [];
   const totalCards = frames.length + offlineCameras.length;
 
