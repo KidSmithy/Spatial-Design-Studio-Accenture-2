@@ -78,7 +78,9 @@ function NumberRow({ label, onClick, opens, value, sub }) {
 const NotMeasured = () => <span className="text-base font-semibold text-muted-ink">Not measured</span>;
 
 // One zone. Today a zone is one camera's view, so the photo is that camera's latest frame.
-export default function ZoneCard({ v, data, selected, onOpen }) {
+// `level` is the title's heading level: 5 when the cards are grouped under a site heading.
+export default function ZoneCard({ v, data, selected, onOpen, level = 4 }) {
+  const Title = `h${level}`;
   const { zone, current, latest } = v;
   const frame = current ? current.entries.map((e) => e.c).find((c) => c && c.frame_url) : null;
   const [photoFailed, setPhotoFailed] = useState(false);
@@ -126,9 +128,9 @@ export default function ZoneCard({ v, data, selected, onOpen }) {
       }`}
     >
       <div className="px-4 py-2.5 bg-canvas border-b border-line flex flex-wrap items-center justify-between gap-2">
-        <h4 id={`zone-${zone.id}-title`} className="text-xs font-bold text-ink tracking-wide uppercase">
+        <Title id={`zone-${zone.id}-title`} className="text-xs font-bold text-ink tracking-wide uppercase">
           {zone.label}
-        </h4>
+        </Title>
         {latest && (
           <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded border uppercase tracking-wide bg-panel text-muted-ink border-line">
             Week {latest.week} · {latest.date}
