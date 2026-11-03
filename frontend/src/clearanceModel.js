@@ -52,8 +52,14 @@ export function cameraIssue(c) {
   return found ? found[1] : 'offline';
 }
 
+// Single-camera sites list their day-1 frame as a `<site>_baseline` camera so the Cameras tab can show it beside
+// the live view. It is not a camera, so it gets no card and does not count as a second view.
+const isBaselineRef = (c) => c.camera_id.endsWith('_baseline');
+
 export function toZones(timeline) {
-  const weeks = [...timeline.milestones].sort((a, b) => a.week - b.week);
+  const weeks = [...timeline.milestones]
+    .sort((a, b) => a.week - b.week)
+    .map((m) => ({ ...m, cameras: m.cameras.filter((c) => !isBaselineRef(c)) }));
   const cameras = [];
   weeks.forEach((m) =>
     m.cameras.forEach((c) => {
