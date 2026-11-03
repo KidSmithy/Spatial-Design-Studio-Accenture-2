@@ -9,6 +9,7 @@ export default function App() {
       <Routes>
         <Route path="/" element={<SiteMap />} />
         <Route path="/site/:siteId" element={<SiteConsole tab="overview" />} />
+        <Route path="/site/:siteId/clearance" element={<SiteConsole tab="clearance" />} />
         <Route path="/site/:siteId/insights" element={<SiteConsole tab="insights" />} />
         <Route path="/site/:siteId/cameras" element={<SiteConsole tab="cameras" />} />
         <Route path="/site/:siteId/baseline" element={<SiteConsole tab="baseline" />} />

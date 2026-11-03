@@ -5,44 +5,44 @@
     {
       "camera_id": "cam1",
       "camera_label": "Camera 1",
-      "timestamp": "2026-05-27T12:09:31",
-      "frame_url": "/media/frames/cam1_20260527_120931.jpg",
+      "timestamp": "2026-05-27T12:04:31",
+      "frame_url": "/media/frames/cam1_20260527_120431.jpg",
       "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
       "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "share_of_remaining_cleared_percent": 7.0,
-        "surface_scraped_percent": 35.0,
+        "share_of_remaining_cleared_percent": 8.0,
+        "surface_scraped_percent": 30.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "Structural progress continued on the building with elevated deck formwork advancing and new wall formwork erected on the right slab area, while ground clearing remains unchanged.",
-        "change_since_previous_month": "Extensive vertical structural progress has occurred with additional concrete columns, elevated slabs, shoring, and formwork installed across the building footprint.",
+        "change_since_previous_week": "Formwork and blue perimeter screens have been erected for the top deck level, and a rectangular concrete shaft or wall formwork has risen on the right side of the structure. Ground clearing boundaries remain unchanged.",
+        "change_since_previous_month": "Substantial structural progress has occurred, including the casting of second-level slabs and columns, installation of upper-level shoring and formwork, and progression of right-side foundations into vertical wall forms.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "No uncleared vegetation or baseline ground cover was removed since last week; site work remains focused on upper-level concrete and formwork construction over already cleared areas.",
-        "clearance_percent": 7.0
+        "evidence": "Construction is concentrated on upper-level concrete formwork and vertical wall structures; the surrounding tree canopy and ground margins match the previous week, maintaining cumulative clearing at 8.0%.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     },
     {
       "camera_id": "cam2",
       "camera_label": "Camera 2",
-      "timestamp": "2026-05-27T11:59:40",
-      "frame_url": "/media/frames/cam2_20260527_115940.jpg",
+      "timestamp": "2026-05-27T12:14:40",
+      "frame_url": "/media/frames/cam2_20260527_121440.jpg",
       "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
-      "baseline_anchor_percent": 7.0,
+      "baseline_anchor_percent": 8.0,
       "measurement": {
         "site_in_view": true,
         "share_of_remaining_cleared_percent": 0.0,
-        "surface_scraped_percent": 30.0,
+        "surface_scraped_percent": 25.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "Decking panels have been installed across the open timber framework of the foreground structure wing, covering the previously exposed beam grid.",
-        "change_since_previous_month": "Since last month, extensive multi-story structural framing and the timber-framed wing have been erected and decked over the excavated area.",
+        "change_since_previous_week": "Roof sheathing panels have been installed over the open timber framework in the foreground wing, and building materials are now staged across the newly surfaced deck.",
+        "change_since_previous_month": "Structural framing has significantly advanced with the erection and partial decking of the timber framing wing, while vertical concrete construction continued on the main building.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "Construction remains contained entirely within the footprint cleared prior to the baseline, with perimeter tree lines undisturbed. Newly placed dark roof decking covers the timber frame in the center.",
-        "clearance_percent": 7.0
+        "evidence": "No new baseline vegetation or uncleared ground has been cleared, as ongoing structural work remains confined entirely within the previously stripped footprint.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     }
@@ -55,10 +55,10 @@
       "cam2"
     ],
     "excluded_cameras": [],
-    "clearance_percent": 7.0,
-    "clearance_min_pct": 7.0,
-    "clearance_max_pct": 7.0,
+    "clearance_percent": 8.0,
+    "clearance_min_pct": 8.0,
+    "clearance_max_pct": 8.0,
     "spread_pct": 0.0,
-    "reasoning": "Both Camera 1 and Camera 2 maintained unobstructed views of the site, allowing both equal-weight readings of 7.0% progress since baseline to be fully counted. Because both cameras reported identical progress, the resulting spread of 0.0% falls well below the 15.0% dispute threshold to yield a mean progress of 7.0%. Consequently, the measurements align completely, confirming the verdict of CONCURRENT_AGREEMENT."
+    "reasoning": "Both Camera 1 and Camera 2 had unobstructed views of the site, allowing both readings to be included with equal weight. With each camera reporting progress since baseline of 8.0%, the resulting spread of 0.0% is well within the 15.0% dispute threshold. Therefore, the project rules conclude a verdict of CONCURRENT_AGREEMENT at a mean progress of 8.0%."
   }
 }

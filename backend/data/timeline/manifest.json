@@ -1,20 +1,20 @@
 {
   "start_date": "2025-10-08",
-  "end_date": "2026-10-27",
+  "end_date": "2026-11-01",
   "interval_days": 7,
-  "total_weeks": 55,
+  "total_weeks": 56,
   "cameras": [
     {
       "id": "cam1",
       "label": "Camera 1",
       "first_timestamp": "2025-10-08T08:09:43",
-      "last_timestamp": "2026-10-27T18:59:34"
+      "last_timestamp": "2026-11-01T18:59:34"
     },
     {
       "id": "cam2",
       "label": "Camera 2",
       "first_timestamp": "2025-10-24T08:04:01",
-      "last_timestamp": "2026-10-27T18:59:34"
+      "last_timestamp": "2026-11-01T18:59:37"
     }
   ]
 }

@@ -11,38 +11,38 @@
       "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "share_of_remaining_cleared_percent": 7.0,
+        "share_of_remaining_cleared_percent": 8.0,
         "surface_scraped_percent": 70.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "Extensive elevated shoring and yellow formwork panels have been installed over the left foundation slab, while column construction and underground vault work progressed in the center.",
-        "change_since_previous_month": "The excavated pit has been significantly built out with extensive concrete mud slabs, foundation footings, concrete columns, elevated formwork, and an underground concrete vault structure.",
+        "change_since_previous_week": "Extensive elevated slab formwork and shoring with yellow decking have been placed over the foundation area on the left. Structural work on footings and vertical elements continues across the excavated site.",
+        "change_since_previous_month": "Substantial structural progress has occurred with large concrete mud slabs poured, foundation pit walls formed, multiple concrete columns erected, and shoring/decking underway compared to the open trenches and grade beams seen last month.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "Yellow formwork decking and falsework are clearly visible over the western foundation area, and column cages continue to be poured across the central footprint. No newly cleared baseline vegetation or tree stands were observed.",
-        "clearance_percent": 7.0
+        "evidence": "The central tree grove and perimeter buffer remain unchanged, with activity entirely focused on structural formwork and concrete construction within the existing excavated footprint.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     },
     {
       "camera_id": "cam2",
       "camera_label": "Camera 2",
-      "timestamp": "2026-02-25T11:59:33",
-      "frame_url": "/media/frames/cam2_20260225_115933.jpg",
+      "timestamp": "2026-02-25T12:09:32",
+      "frame_url": "/media/frames/cam2_20260225_120932.jpg",
       "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
-      "baseline_anchor_percent": 7.0,
+      "baseline_anchor_percent": 8.0,
       "measurement": {
         "site_in_view": true,
         "share_of_remaining_cleared_percent": 0.0,
-        "surface_scraped_percent": 25.0,
+        "surface_scraped_percent": 30.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "A large concrete slab section has been poured across the south portion of the foundation bed, and the mobile crane now has its boom raised over the ongoing formwork and rebar placement.",
-        "change_since_previous_month": "Foundation work has advanced significantly from isolated piers and footings to extensive grade-level rebar grids, formwork, and poured concrete slab areas.",
+        "change_since_previous_week": "A large concrete slab has been poured across the south portion of the foundation excavation, while formwork and rebar installation continues across adjacent sections.",
+        "change_since_previous_month": "Foundation construction has advanced from pier and column framing into extensive rebar layout and substantial slab pouring across the excavation pit.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "The perimeter tree groves remain unchanged from the baseline with no additional land cleared. Construction activity remains focused within the already cleared excavation pit where foundation formwork and concrete pouring are actively progressing.",
-        "clearance_percent": 7.0
+        "evidence": "The perimeter tree canopy and site boundaries remain identical to the baseline, indicating no new surface clearing of untouched areas, while active foundation slab pouring and formwork progress within the existing excavated pit.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     }
@@ -55,10 +55,10 @@
       "cam2"
     ],
     "excluded_cameras": [],
-    "clearance_percent": 7.0,
-    "clearance_min_pct": 7.0,
-    "clearance_max_pct": 7.0,
+    "clearance_percent": 8.0,
+    "clearance_min_pct": 8.0,
+    "clearance_max_pct": 8.0,
     "spread_pct": 0.0,
-    "reasoning": "Both Camera 1 and Camera 2 had unobstructed views of the site and were counted with equal weight. Each camera reported an identical progress reading of 7.0%, resulting in a 0.0% spread that falls well within the 15.0% dispute threshold. With a mean progress of 7.0% and complete consensus between the cameras, the project rules confirm the verdict of CONCURRENT_AGREEMENT."
+    "reasoning": "Both Camera 1 and Camera 2 had an unobstructed view of the site and each recorded 8.0% progress since baseline. With zero spread between their measurements, the readings fall well within the 15.0% dispute threshold. Consequently, with equal weighting and no exclusions, the project rules confirm a verdict of CONCURRENT_AGREEMENT at a mean progress of 8.0%."
   }
 }

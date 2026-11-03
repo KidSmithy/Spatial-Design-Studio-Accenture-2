@@ -8,6 +8,7 @@ import InsightsPage from '../components/InsightsPage';
 import ChatWidget from '../components/ChatWidget';
 import InspectionChat from '../components/InspectionChat';
 import BaselinePage from '../components/BaselinePage';
+import ClearancePage from '../components/ClearancePage';
 import { SITE_ZONES } from '../constants/zones';
 import { api } from '../api';
 
@@ -169,6 +170,9 @@ export default function SiteConsole({ tab = 'overview' }) {
             }}
           />
         )}
+
+        {/* Keyed by site so the filter and selected card reset when switching sites */}
+        {tab === 'clearance' && <ClearancePage key={siteId} timeline={timeline} />}
 
         {tab === 'baseline' && <BaselinePage onRebuilt={loadOverview} />}
 

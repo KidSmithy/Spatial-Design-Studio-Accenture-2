@@ -5,44 +5,44 @@
     {
       "camera_id": "cam1",
       "camera_label": "Camera 1",
-      "timestamp": "2026-03-04T11:49:31",
-      "frame_url": "/media/frames/cam1_20260304_114931.jpg",
+      "timestamp": "2026-03-04T11:54:31",
+      "frame_url": "/media/frames/cam1_20260304_115431.jpg",
       "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
       "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "share_of_remaining_cleared_percent": 7.0,
-        "surface_scraped_percent": 75.0,
+        "share_of_remaining_cleared_percent": 8.0,
+        "surface_scraped_percent": 70.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "Since the previous week, bright yellow vapor barrier sheeting has been laid across the column footings on the right, and extensive rebar matting has been installed over the slab area on the left.",
-        "change_since_previous_month": "Since last month, construction has advanced from excavation and individual pier/column footings to large-scale slab preparation, formwork, and rebar grid placement.",
+        "change_since_previous_week": "Extensive formwork and decking have been added to the western building foundation, and bright yellow vapor barrier sheeting has been installed across the center-right footing grid.",
+        "change_since_previous_month": "Subterranean foundation walls and columns have been erected, extensive slab formwork has replaced open excavations on the left, and yellow moisture barrier is now installed across the central pad.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "Visual inspection shows no new clearing of original vegetation or undisturbed ground since last week, maintaining the cleared remaining share at 7.0%. Progress is focused on structural foundation work, slab rebar placement, and yellow vapor barrier installation.",
-        "clearance_percent": 7.0
+        "evidence": "Yellow vapor barrier spans the central column area and rebar/decking covers the left structure, while the protected tree grove in the center background remains intact with no new land clearing.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     },
     {
       "camera_id": "cam2",
       "camera_label": "Camera 2",
-      "timestamp": "2026-03-04T11:54:43",
-      "frame_url": "/media/frames/cam2_20260304_115443.jpg",
+      "timestamp": "2026-03-04T12:09:43",
+      "frame_url": "/media/frames/cam2_20260304_120943.jpg",
       "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
-      "baseline_anchor_percent": 7.0,
+      "baseline_anchor_percent": 8.0,
       "measurement": {
         "site_in_view": true,
         "share_of_remaining_cleared_percent": 0.0,
-        "surface_scraped_percent": 35.0,
+        "surface_scraped_percent": 30.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "Formwork and vertical rebar column cages have been erected across the foundation area, with ongoing reinforcement work on the slab. Equipment and crew activity continue across the central footprint.",
-        "change_since_previous_month": "Foundations have progressed from early grade work and localized footings to extensive slab construction with visible rebar mats, forms, and rising vertical columns.",
+        "change_since_previous_week": "Vertical column formwork and rebar cages have been erected across the slab area, alongside yellow formwork or protective barriers along the upper trench wall.",
+        "change_since_previous_month": "Subgrade work has advanced to a prepared foundation bed with substantial concrete slab pouring and vertical column forms rising.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "All construction activity and foundation installation remain confined to the area already cleared at baseline. The perimeter tree lines are intact and no newly cleared ground is visible.",
-        "clearance_percent": 7.0
+        "evidence": "Construction remains entirely within the footprint cleared prior to the baseline image; vertical column forms and foundation rebar have progressed with no new clearing of surrounding trees or ground.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     }
@@ -55,10 +55,10 @@
       "cam2"
     ],
     "excluded_cameras": [],
-    "clearance_percent": 7.0,
-    "clearance_min_pct": 7.0,
-    "clearance_max_pct": 7.0,
+    "clearance_percent": 8.0,
+    "clearance_min_pct": 8.0,
+    "clearance_max_pct": 8.0,
     "spread_pct": 0.0,
-    "reasoning": "Both Camera 1 and Camera 2 captured unobstructed views of the site, each reporting 7.0% progress since baseline as construction activities remained within previously cleared areas. With both cameras weighted equally, the mean progress is 7.0% with a spread of 0.0%, which is well below the 15.0% dispute threshold. Therefore, the measurements yield the verdict of CONCURRENT_AGREEMENT."
+    "reasoning": "Both Camera 1 and Camera 2 maintained unobstructed views of the site, allowing both readings of 8.0% progress since baseline to be included with equal weight. With an identical reading from both cameras, the spread is 0.0%, which falls well below the 15.0% dispute threshold. Therefore, the project rules determine a verdict of CONCURRENT_AGREEMENT based on the 8.0% mean progress."
   }
 }

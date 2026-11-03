@@ -5,44 +5,44 @@
     {
       "camera_id": "cam1",
       "camera_label": "Camera 1",
-      "timestamp": "2026-02-04T12:09:34",
-      "frame_url": "/media/frames/cam1_20260204_120934.jpg",
+      "timestamp": "2026-02-04T12:14:34",
+      "frame_url": "/media/frames/cam1_20260204_121434.jpg",
       "baseline_frame_url": "/media/frames/cam1_20251008_114931.jpg",
       "baseline_anchor_percent": 0.0,
       "measurement": {
         "site_in_view": true,
-        "share_of_remaining_cleared_percent": 7.0,
-        "surface_scraped_percent": 80.0,
+        "share_of_remaining_cleared_percent": 8.0,
+        "surface_scraped_percent": 85.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "Foundation work has advanced within the excavated pit on the left, including concrete walls and column piers, and a large mobile crane is stationed near the northern perimeter.",
-        "change_since_previous_month": "Subgrade excavation and pier drilling from early January have developed into structured foundation footings, concrete slab pours on the west, and grade beams across the scraped area.",
+        "change_since_previous_week": "Foundation work has progressed within the excavated basin on the left with added formwork and concrete footings, while grading and trenching continue across the central and right portions of the site.",
+        "change_since_previous_month": "The basin on the left has been excavated and structured with concrete footings and columns, while pile drilling operations on the right have concluded, transitioning to grading and shallow foundation works.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "Vertical concrete columns and footings continue to multiply across the graded construction area. The remaining baseline tree groves and vegetation boundaries are unchanged, so the cleared share holds steady at 7.0%.",
-        "clearance_percent": 7.0
+        "evidence": "The fenced central grove and perimeter tree lines remain intact, keeping the share of newly cleared baseline ground steady at 8.0%. Activity across the site remains focused on structural foundation work and trenching within already cleared areas.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     },
     {
       "camera_id": "cam2",
       "camera_label": "Camera 2",
-      "timestamp": "2026-02-04T11:54:39",
-      "frame_url": "/media/frames/cam2_20260204_115439.jpg",
+      "timestamp": "2026-02-04T12:14:38",
+      "frame_url": "/media/frames/cam2_20260204_121438.jpg",
       "baseline_frame_url": "/media/frames/cam2_20251105_121440.jpg",
-      "baseline_anchor_percent": 7.0,
+      "baseline_anchor_percent": 8.0,
       "measurement": {
         "site_in_view": true,
         "share_of_remaining_cleared_percent": 0.0,
         "surface_scraped_percent": 30.0,
         "boxed_trees_visible": 0,
         "canopy_occlusion_observed": false,
-        "change_since_previous_week": "A large yellow crawler crane has moved onto the western side of the pit, and concrete foundation forms and vertical rebar cages have advanced across the central pad.",
-        "change_since_previous_month": "Drilled shaft work seen last month has progressed into extensive foundation slab work, column forms, and the arrival of a heavy mobile crane.",
+        "change_since_previous_week": "A large yellow mobile crane is now positioned on the western edge of the excavation, and concrete foundation forms and retaining walls have progressed inside the pit.",
+        "change_since_previous_month": "Substantial foundation construction has advanced within the excavation pit, transitioning from pier drilling and pile caps to vertical concrete walls, footing forms, and ongoing crane operations.",
         "progress_dropped": false,
         "drop_explanation": "",
-        "evidence": "All construction activity remains contained within the previously excavated pit footprint established at baseline, with no additional tree clearing or ground expansion visible.",
-        "clearance_percent": 7.0
+        "evidence": "Construction remains entirely confined within the footprint already cleared and excavated in the baseline image; no newly cleared ground or tree removal has occurred outside the initial boundary.",
+        "clearance_percent": 8.0
       },
       "original_measurement": null
     }
@@ -55,10 +55,10 @@
       "cam2"
     ],
     "excluded_cameras": [],
-    "clearance_percent": 7.0,
-    "clearance_min_pct": 7.0,
-    "clearance_max_pct": 7.0,
+    "clearance_percent": 8.0,
+    "clearance_min_pct": 8.0,
+    "clearance_max_pct": 8.0,
     "spread_pct": 0.0,
-    "reasoning": "Both Camera 1 and Camera 2 provided unobstructed views of the site and were included with equal weight, each reporting 7.0% progress since baseline. With a spread of 0.0%, the measurements fall well within the 15.0% dispute threshold. Therefore, the resulting mean progress of 7.0% confirms the verdict of CONCURRENT_AGREEMENT."
+    "reasoning": "Both Camera 1 and Camera 2 had unobstructed views of the site and were included with equal weight, each reporting 8.0% progress since baseline. With a resulting spread of 0.0%, well below the 15.0% dispute threshold, the readings are in full alignment. Consequently, the project rules yield a verdict of CONCURRENT_AGREEMENT at a mean progress of 8.0%."
   }
 }
