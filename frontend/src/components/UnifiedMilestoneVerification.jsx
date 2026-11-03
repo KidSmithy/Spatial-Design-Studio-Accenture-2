@@ -15,6 +15,7 @@ import {
   Calendar,
   CheckCircle2,
   Eye,
+  Compass,
 } from 'lucide-react';
 import BeforeAfterSlider from './BeforeAfterSlider';
 import ClipPlayer from './ClipPlayer';
@@ -48,10 +49,50 @@ export default function UnifiedMilestoneVerification({
 
   // Active milestone and camera data
   const milestoneCameras = milestone?.cameras || [];
-  // Active live monitoring cameras (excluding day-1 baseline reference anchors)
-  const activeCameras = milestoneCameras.filter(
-    (c) => c.status === 'ACTIVE' && !c.is_baseline && !c.camera_id?.endsWith('_baseline')
-  );
+
+  // Live monitoring cameras only (strictly excluding day-1 baseline reference anchors)
+  const liveMonitoringCameras = useMemo(() => {
+    return milestoneCameras.filter(
+      (c) => c.status === 'ACTIVE' && !c.is_baseline && !c.camera_id?.endsWith('_baseline')
+    );
+  }, [milestoneCameras]);
+
+  // Displayed camera cards for the top visual footage grid:
+  // For single-camera sites (e.g. Spidle Hall demolition), ensures the Day 1 baseline reference image
+  // is placed on the LEFT side, while the active recorded shift video clip is on the RIGHT side.
+  const displayedCameras = useMemo(() => {
+    let active = milestoneCameras.filter((c) => c.status === 'ACTIVE');
+
+    // If single camera site and no baseline camera in milestone.cameras, check baselineCameras prop
+    const hasBaseline = active.some((c) => c.is_baseline || c.camera_id?.endsWith('_baseline'));
+    if (!hasBaseline && active.length === 1 && baselineCameras && baselineCameras.length > 0) {
+      const match = baselineCameras.find((b) => b.camera_id === active[0].camera_id) || baselineCameras[0];
+      if (match) {
+        active = [
+          {
+            camera_id: `${active[0].camera_id}_baseline`,
+            camera_label: isDemolition ? 'Baseline Reference (Day 1)' : 'Baseline Reference',
+            status: 'ACTIVE',
+            is_baseline: true,
+            frame_url: active[0].baseline_frame_url || match.image_url,
+            clearance_pct: match.anchor_percent ?? 0,
+            timestamp: match.taken_at,
+            included: true,
+          },
+          ...active,
+        ];
+      }
+    }
+
+    // Sort baseline to the left (first)
+    return [...active].sort((a, b) => {
+      const aBase = Boolean(a.is_baseline || a.camera_id?.endsWith('_baseline'));
+      const bBase = Boolean(b.is_baseline || b.camera_id?.endsWith('_baseline'));
+      if (aBase !== bBase) return aBase ? -1 : 1;
+      return 0;
+    });
+  }, [milestoneCameras, baselineCameras, isDemolition]);
+
   const offlineCameras = milestoneCameras.filter((c) => c.status !== 'ACTIVE');
 
   // Milestone lookup for previous milestone
@@ -113,14 +154,14 @@ export default function UnifiedMilestoneVerification({
     const sourceFrames =
       insightMilestone?.frames && insightMilestone.frames.length > 0
         ? insightMilestone.frames
-        : activeCameras.map((c) => ({
+        : liveMonitoringCameras.map((c) => ({
             camera_id: c.camera_id,
             camera_label: c.camera_label,
             comparison:
               mode === 'week'
                 ? c.change_since_previous_week
                 : c.change_since_previous_month || c.change_since_previous_week,
-            is_baseline: c.camera_id?.endsWith('_baseline'),
+            is_baseline: false,
           }));
 
     return sourceFrames.filter((f) => {
@@ -130,11 +171,11 @@ export default function UnifiedMilestoneVerification({
       if (lower === 'baseline reference.' || lower === 'baseline reference' || lower === 'baseline.') return false;
       return true;
     });
-  }, [insightMilestone, activeCameras, mode]);
+  }, [insightMilestone, liveMonitoringCameras, mode]);
 
   if (!milestone) return null;
 
-  const totalVideoCards = activeCameras.length + offlineCameras.length;
+  const totalVideoCards = displayedCameras.length + offlineCameras.length;
 
   return (
     <article
@@ -191,46 +232,83 @@ export default function UnifiedMilestoneVerification({
         </div>
       </div>
 
-      {/* 2. Recorded Camera Footage (MOVED TO TOP) */}
+      {/* 2. Recorded Camera Footage & Baseline Visual Comparison */}
       <section aria-label="Recorded Camera Shift Footage" className="space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Video className="w-4 h-4 text-accent" />
             <h3 className="text-xs font-mono font-semibold text-ink uppercase tracking-wider">
-              Recorded Camera Footage ({milestone.date})
+              {displayedCameras.some((c) => c.is_baseline || c.camera_id?.endsWith('_baseline'))
+                ? `Visual Footage & Baseline Reference (${milestone.date})`
+                : `Recorded Camera Footage (${milestone.date})`}
             </h3>
           </div>
           <span className="text-[11px] font-mono text-muted">
-            Press play on any camera to watch the 5.5-second shift time-lapse video
+            {displayedCameras.some((c) => c.is_baseline || c.camera_id?.endsWith('_baseline'))
+              ? 'Day 1 baseline reference (left) vs. 5.5-second shift time-lapse video (right)'
+              : 'Press play on any camera to watch the 5.5-second shift time-lapse video'}
           </span>
         </div>
 
         <div className={`grid ${totalVideoCards > 1 ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1 max-w-2xl mx-auto'} gap-3`}>
-          {activeCameras.map((c) => (
-            <figure key={c.camera_id} className="space-y-1.5">
-              <div className="relative aspect-video rounded-lg overflow-hidden bg-ink border border-line">
-                <ClipPlayer
-                  date={milestone.date}
-                  cameraId={c.camera_id}
-                  poster={c.frame_url}
-                  label={c.camera_label}
-                />
-                <span className="absolute top-2 left-2 bg-ink/80 text-white text-[10px] font-mono px-2 py-0.5 rounded pointer-events-none">
-                  {c.camera_label} · {c.timestamp ? c.timestamp.slice(11, 19) : '12:00:00'}
-                </span>
-              </div>
-              <figcaption className="text-[11px] text-muted flex items-center justify-between font-mono">
-                <span>
-                  <span className={c.included ? 'text-forest font-semibold' : 'text-warn font-semibold'}>
-                    {c.included ? 'Counted' : 'Excluded'}
+          {displayedCameras.map((c) => {
+            const isBase = Boolean(c.is_baseline || c.camera_id?.endsWith('_baseline'));
+
+            if (isBase) {
+              return (
+                <figure key={c.camera_id} className="space-y-1.5">
+                  <div className="relative aspect-video rounded-lg overflow-hidden bg-ink border border-line group">
+                    <img
+                      src={c.frame_url || c.baseline_frame_url}
+                      alt={c.camera_label || 'Day 1 Baseline Reference'}
+                      className="w-full h-full object-cover"
+                    />
+                    <span className="absolute top-2 left-2 bg-ink/80 text-white text-[10px] font-mono px-2 py-0.5 rounded pointer-events-none flex items-center gap-1">
+                      <Compass className="w-3 h-3 text-accent" />
+                      {isDemolition ? 'Day 1 Pre-Demolition Reference' : 'Baseline Reference'}
+                    </span>
+                    <span className="absolute top-2 right-2 bg-accent/90 text-white text-[10px] font-mono px-2 py-0.5 rounded font-bold uppercase pointer-events-none">
+                      Baseline Anchor
+                    </span>
+                  </div>
+                  <figcaption className="text-[11px] text-muted flex items-center justify-between font-mono">
+                    <span>
+                      <span className="text-accent font-semibold">Baseline Anchor</span>
+                      {' · '}
+                      {c.clearance_pct != null ? `${c.clearance_pct.toFixed(1)}% initial anchor` : 'Day 1'}
+                    </span>
+                    <span>{c.camera_label?.replace(/\s*\(Baseline\)/i, '') || 'Pre-Demolition State'}</span>
+                  </figcaption>
+                </figure>
+              );
+            }
+
+            return (
+              <figure key={c.camera_id} className="space-y-1.5">
+                <div className="relative aspect-video rounded-lg overflow-hidden bg-ink border border-line">
+                  <ClipPlayer
+                    date={milestone.date}
+                    cameraId={c.camera_id}
+                    poster={c.frame_url}
+                    label={c.camera_label}
+                  />
+                  <span className="absolute top-2 left-2 bg-ink/80 text-white text-[10px] font-mono px-2 py-0.5 rounded pointer-events-none">
+                    {c.camera_label} · {c.timestamp ? c.timestamp.slice(11, 19) : '12:00:00'}
                   </span>
-                  {' · '}
-                  {c.clearance_pct != null ? `${c.clearance_pct.toFixed(1)}% cleared` : ''}
-                </span>
-                <span>{c.camera_label}</span>
-              </figcaption>
-            </figure>
-          ))}
+                </div>
+                <figcaption className="text-[11px] text-muted flex items-center justify-between font-mono">
+                  <span>
+                    <span className={c.included ? 'text-forest font-semibold' : 'text-warn font-semibold'}>
+                      {c.included ? 'Counted' : 'Excluded'}
+                    </span>
+                    {' · '}
+                    {c.clearance_pct != null ? `${c.clearance_pct.toFixed(1)}% cleared` : ''}
+                  </span>
+                  <span>{c.camera_label}</span>
+                </figcaption>
+              </figure>
+            );
+          })}
 
           {offlineCameras.map((c) => (
             <figure key={c.camera_id} className="space-y-1.5">
@@ -383,7 +461,7 @@ export default function UnifiedMilestoneVerification({
                 {cameraComparisons.length > 0 ? (
                   cameraComparisons.map((c) => (
                     <p key={c.camera_id} className="leading-relaxed">
-                      {activeCameras.length > 1 && (
+                      {liveMonitoringCameras.length > 1 && (
                         <span className="inline-block text-[11px] font-semibold text-accent font-mono bg-accent/10 border border-accent/25 px-1.5 py-0.5 rounded mr-1.5 uppercase">
                           {c.camera_label?.replace(/\s*\([^)]*\)/g, '') || c.camera_id}
                         </span>
