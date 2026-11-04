@@ -6,7 +6,7 @@ import { FOCUS, StatusPill, clearedFigure, latestFrame, zoneBorder } from './Zon
 // the evidence dialog, where the camera views, clip, weeks and per-camera table are.
 export default function ZoneRow({ v, data, selected, onOpen }) {
   const { zone } = v;
-  const frame = latestFrame(v);
+  const frame = latestFrame(v, data);
   const [photoFailed, setPhotoFailed] = useState(false);
   useEffect(() => setPhotoFailed(false), [frame && frame.frame_url]);
   const figure = clearedFigure(v, data);

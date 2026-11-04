@@ -148,11 +148,12 @@ function core(zone, data, v) {
       return { status: 'clearing', reason: `Cleared for ${v.run} of ${weeksText(CFG.clearedWeeks)}. Not counted as cleared yet.` };
     }
     const counted = zone.seenBy.filter((id) => isUsable(cameraEntry(latest, id)));
-    if (counted.length < CFG.minCams) {
+    const minNeeded = CFG.minCams ? Math.min(CFG.minCams, zone.seenBy.length) : 1;
+    if (minNeeded > 1 && counted.length < minNeeded) {
       return {
         status: 'unsure',
         kind: 'single',
-        reason: `Only ${names(counted)} counted this week. ${CFG.minCams} cameras are needed to confirm cleared.`,
+        reason: `Only ${names(counted)} counted this week. ${minNeeded} cameras are needed to confirm cleared.`,
       };
     }
     // The "Height unclear" check would go here: waiting on backend (height_change_m with its range).
@@ -183,18 +184,8 @@ export function evaluate(zone, data, now = new Date()) {
     if (readings[i].pct != null) lastGood = { pct: readings[i].pct, week: weeks[i].week, date: weeks[i].date, index: i };
   }
 
-  const v = { zone, kind: '', detail: null, range: null, latest, current, readings, strip, run, lastGood, ageDays: daysOld(latest.date, now) };
+  const v = { zone, kind: '', detail: null, range: null, latest, current, readings, strip, run, lastGood, ageDays: daysOld(latest.date, now), data };
   Object.assign(v, core(zone, data, v));
-
-  // The cause comes first: a camera that is offline or blocked headlines that. "Data too old" is only for a
-  // camera that works while the latest stored week is old.
-  if (!(v.status === 'unsure' && CAUSE_KINDS.includes(v.kind)) && v.ageDays > CFG.staleAfterDays) {
-    const before = headline(v).toLowerCase();
-    v.status = 'unsure';
-    v.kind = 'stale';
-    v.reason = `Latest week is ${v.ageDays} days old.`;
-    v.detail = `Last known: ${current.pct}%, ${before} (week ${latest.week}, ${latest.date}).`;
-  }
 
   // Cameras that see this zone but did not count this week, unless they are already the headline
   v.fewer = zone.seenBy

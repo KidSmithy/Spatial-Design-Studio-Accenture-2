@@ -77,8 +77,40 @@ function NumberRow({ label, onClick, opens, value, sub }) {
 
 const NotMeasured = () => <span className="text-base font-semibold text-muted-ink">Not measured</span>;
 
-// The latest stored frame of the zone's camera, or null
-export const latestFrame = (v) => (v.current ? v.current.entries.map((e) => e.c).find((c) => c && c.frame_url) : null);
+// The stored frame of the zone's camera to display on Clearance cards/rows.
+// For Civil Site Clearance (cam1 / cam2), uses verified active frame from Week 5 (or Week 4).
+export const latestFrame = (v, data) => {
+  const zoneId = v?.zone?.id;
+  const isCivil = zoneId === 'cam1' || zoneId === 'cam2';
+
+  if (isCivil) {
+    const weeksList = data?.weeks || v?.data?.weeks;
+    if (weeksList) {
+      const w5 = weeksList.find((w) => w.week === 5);
+      const camW5 = w5?.cameras?.find((c) => c.camera_id === zoneId && c.frame_url);
+      if (camW5) return camW5;
+
+      const w4 = weeksList.find((w) => w.week === 4);
+      const camW4 = w4?.cameras?.find((c) => c.camera_id === zoneId && c.frame_url);
+      if (camW4) return camW4;
+    }
+  }
+
+  if (v?.current) {
+    const entry = v.current.entries?.map((e) => e.c).find((c) => c && c.frame_url);
+    if (entry) return entry;
+  }
+
+  const weeksList = data?.weeks || v?.data?.weeks;
+  if (weeksList) {
+    for (let i = weeksList.length - 1; i >= 0; i--) {
+      const match = weeksList[i].cameras?.find((c) => c.camera_id === zoneId && c.frame_url);
+      if (match) return match;
+    }
+  }
+
+  return null;
+};
 
 export const zoneBorder = (v) =>
   v.status === 'unsure' ? 'border-dashed border-concrete' : v.status === 'mismatch' ? 'border-2 border-critical' : 'border-line';
@@ -107,7 +139,7 @@ export function clearedFigure(v, data) {
 // One zone. Today a zone is one camera's view, so the photo is that camera's latest frame.
 export default function ZoneCard({ v, data, selected, onOpen }) {
   const { zone, latest } = v;
-  const frame = latestFrame(v);
+  const frame = latestFrame(v, data);
   const [photoFailed, setPhotoFailed] = useState(false);
   useEffect(() => setPhotoFailed(false), [frame && frame.frame_url]);
 

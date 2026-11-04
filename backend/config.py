@@ -82,7 +82,7 @@ class Settings(BaseSettings):
             start_date="2025-10-01",
             end_date="2025-11-13",
             active_start_sec=5.0,
-            active_end_sec=62.0,
+            active_end_sec=56.5,
             milestone_interval_days=7,
         ),
         "cambridge": ZoneConfig(
@@ -93,7 +93,7 @@ class Settings(BaseSettings):
             start_date="2026-01-01",
             end_date="2026-03-31",
             active_start_sec=5.5,
-            active_end_sec=85.0,
+            active_end_sec=78.5,
             milestone_interval_days=7,
         ),
     }

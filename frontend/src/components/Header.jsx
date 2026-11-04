@@ -57,7 +57,7 @@ export default function Header({
     <header className="border-b border-line bg-panel backdrop-blur px-4 lg:px-6 py-2.5 flex items-center justify-between gap-3 sticky top-0 z-50">
       {/* Left section: Logo, Site dropdown, subtitle */}
       <div className="flex items-center space-x-3 min-w-0 flex-shrink">
-        <img src={logo} alt="Logo" className="h-10 w-auto object-contain flex-shrink-0 rounded" />
+        <img src={logo} alt="Accenture Logo" className="h-10 w-auto object-contain flex-shrink-0 rounded" />
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <div className="relative inline-flex items-center">

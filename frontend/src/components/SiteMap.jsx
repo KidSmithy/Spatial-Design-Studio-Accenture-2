@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Layers, MapPin, Camera } from 'lucide-react';
+import { MapPin, Camera } from 'lucide-react';
+import logo from './logo.jpg';
 import { SITE_ZONES } from '../constants/zones';
 import PageToggle from './PageToggle';
 
@@ -648,12 +649,10 @@ export default function SiteMap({ onSelectZone }) {
     <div className="min-h-screen bg-canvas text-ink flex flex-col font-sans">
       <header className="border-b border-line bg-panel px-6 py-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-accent/10 border border-accent/40 rounded-xl text-accent">
-            <Layers className="w-6 h-6" />
-          </div>
+          <img src={logo} alt="Accenture Logo" className="h-10 w-auto object-contain flex-shrink-0 rounded" />
           <div>
-            <h1 className="text-xl font-bold tracking-tight">Spatial Design Studio: Site Synthesis Platform</h1>
-            <p className="text-xs text-muted font-mono">Unified CAD site map • Select any project zone to open its Overview console</p>
+            <h1 className="text-xl font-bold tracking-tight">Emilio</h1>
+            <p className="text-xs text-muted font-mono">Select any project zone to open its Overview console</p>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 text-xs font-mono">

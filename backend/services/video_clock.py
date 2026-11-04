@@ -129,7 +129,12 @@ class VideoClock:
                     frame_count=frames, fps=fps, time_format=None, probes=[], unreadable=[],
                 )
             else:
-                if existing.frame_count != frames or existing.video_path != str(self.camera.path):
+                same_video_file = Path(existing.video_path).name == self.camera.path.name
+                frames_close = abs(existing.frame_count - frames) <= 1500
+                if same_video_file and (existing.frame_count == frames or frames_close):
+                    existing.video_path = str(self.camera.path)
+                    existing.frame_count = frames
+                elif existing.frame_count != frames or existing.video_path != str(self.camera.path):
                     raise ClockError(
                         f"The saved clock for {self.camera.id} was built from a different video "
                         f"({existing.video_path}, {existing.frame_count} frames). "

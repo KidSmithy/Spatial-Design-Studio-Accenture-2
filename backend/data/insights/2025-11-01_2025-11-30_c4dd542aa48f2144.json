@@ -1,0 +1,38 @@
+{
+  "headline": "Demolition progress reached 100.0% on 2025-11-05 and held at 100.0% through 2025-11-13 as the Spidle Hall superstructure was completely leveled.",
+  "summary": "Demolition progress rose from 95.0% before the period to 100.0% at the 2025-11-05 milestone and remained at 100.0% across all three milestones in November 2025, with surface scraped reaching 85.0% by the end. The multi-story brick superstructure was completely dismantled and hauled offsite, transitioning the site to subgrade excavation. Through milestones on 2025-11-05, 2025-11-12, and 2025-11-13, excavators and haul trucks actively removed basement foundation segments, cleared concrete rubble, and graded bare soil. Boxed trees remained at 0 throughout the period.",
+  "key_findings": [
+    "Demolition progress reached 100.0% (+5.0 points from the 95.0% pre-period level) on 2025-11-05 and remained at 100.0% through 2025-11-13.",
+    "Surface scraped reached 85.0% at the end of the period, with zero boxed trees recorded.",
+    "On 2025-11-05 (Week 6), progress showed a +100.0 point change compared to one month earlier (2025-10-08) as the brick superstructure was leveled.",
+    "By 2025-11-13 (Week 8), operations fully shifted to bare soil grading and processing foundation concrete at subgrade level."
+  ],
+  "recommendations": [
+    "Verify that all basement slab concrete and foundation remnants have been completely cleared to design subgrade levels.",
+    "Review offsite haul logs to confirm final clearing of remaining concrete foundation fragments and rubble piles."
+  ],
+  "caveats": [
+    "All 3 milestones in the period relied on a single counted camera (verdict SINGLE_SOURCE), giving no cross-camera corroboration.",
+    "Data is sampled from a single weekly snapshot near 12:00 rather than a continuous record of activity.",
+    "Progress percentages are visual estimates evaluating only the portion of the site visible from the single camera relative to its baseline image."
+  ],
+  "executive": {
+    "headline": "Site progress rose to 100.0% (+5.0 pts) on 2025-11-05 (Single camera source: Spidle Hall Demolition)",
+    "key_changes": [
+      {
+        "category": "DEMOLITION",
+        "text": "The entire multi-story Spidle Hall brick superstructure was completely dismantled and leveled down to its subgrade footprint."
+      },
+      {
+        "category": "EARTHWORK",
+        "text": "Excavators and haul trucks removed basement foundation walls and processed concrete rubble, leaving 85.0% of the surface scraped on bare dirt."
+      }
+    ],
+    "action_items": [
+      "Inspect subgrade excavation pit to confirm complete removal of basement slab concrete."
+    ],
+    "disclaimers": [
+      "All data derives from a single weekly noon snapshot from one camera view."
+    ]
+  }
+}

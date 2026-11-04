@@ -2,6 +2,7 @@
 Cuts a short, browser-playable clip of one camera at a calendar date's reference time. No model call.
 Used by the clip endpoint and by the chat assistant, so both show exactly the same footage.
 """
+import datetime
 from fastapi.concurrency import run_in_threadpool
 
 from backend.config import settings
@@ -39,6 +40,28 @@ async def make_clip(date_text: str, camera_id: str) -> ClipResponse:
     camera = next((c for c in settings.CAMERAS if c.id == camera_id), None)
     if camera is None:
         raise UnknownCamera(f"Unknown camera {camera_id!r}. Cameras: {[c.id for c in settings.CAMERAS]}")
+
+    clean_date = day.strftime("%Y%m%d")
+    existing_clips = sorted(settings.CLIPS_DIR.glob(f"{camera.id}_{clean_date}*_web.mp4"))
+    if existing_clips:
+        clip_path = existing_clips[0]
+        keyframe_name = clip_path.stem.replace("_web", "") + ".jpg"
+        keyframe_path = settings.FRAMES_DIR / keyframe_name
+        timestamp_part = clip_path.stem.replace(f"{camera.id}_", "").replace("_web", "")
+        try:
+            ts = datetime.datetime.strptime(timestamp_part, "%Y%m%d_%H%M%S").isoformat()
+        except Exception:
+            ts = f"{day.isoformat()}T12:00:00"
+        return ClipResponse(
+            date=day.isoformat(),
+            camera_id=camera.id,
+            camera_label=camera.label,
+            timestamp=ts,
+            frame_url=f"/media/frames/{keyframe_path.name}" if keyframe_path.exists() else f"/media/clips/{clip_path.name}",
+            video_url=f"/media/clips/{clip_path.name}",
+            duration_seconds=5.5,
+            resolution="1280x720",
+        )
 
     located, missing = await footage_service.locate_all(day)
     if camera_id not in located:

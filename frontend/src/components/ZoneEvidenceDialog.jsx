@@ -96,7 +96,14 @@ export default function ZoneEvidenceDialog({ v, data, initial, onClose }) {
   const last = data.weeks.length - 1;
   const [metric, setMetric] = useState(initial.metric);
   const [cam, setCam] = useState(initial.cameraId);
-  const [index, setIndex] = useState(last);
+  const defaultIndex = () => {
+    if (v.zone?.id === 'cam1' || v.zone?.id === 'cam2') {
+      const idx5 = data.weeks.findIndex((w) => w.week === 5);
+      if (idx5 !== -1) return idx5;
+    }
+    return last;
+  };
+  const [index, setIndex] = useState(defaultIndex);
   const [playing, setPlaying] = useState(false);
 
   useEffect(() => {

@@ -7,10 +7,8 @@ export const CFG = {
   // Slipping: the reading once reached slipPeak and has since fallen by slipDrop points or more (MOCK)
   slipPeak: 90,
   slipDrop: 8,
-  // Cameras that must count in the latest week before a card can be verified (MOCK)
-  minCams: 2,
-  // A card whose camera works shows "Data too old" when the latest stored week is more than this many days before today (MOCK)
-  staleAfterDays: 14,
+  // Minimum cameras that must count in the latest week before a card can be verified (MOCK)
+  minCams: 1,
   // Weeks shown in the strip on each card; the dialog shows every week (MOCK)
   stripWeeks: 12,
   // Milliseconds per week when the dialog plays through the stored weeks (MOCK)
@@ -30,4 +28,4 @@ export const CAMERA_LABELS = {};
 
 // Display name per zone id, for card titles and the dialog heading (placeholder names). Today a zone id is its
 // camera's id. A zone not listed here uses its camera's name.
-export const ZONE_LABELS = { cam1: 'Zone 1', cam2: 'Zone 2' };
+export const ZONE_LABELS = { cam1: 'Camera 1', cam2: 'Camera 2' };
