@@ -98,7 +98,8 @@ def health_check():
     return {
         "status": "HEALTHY",
         "cameras": {c.id: c.path.exists() for c in settings.CAMERAS},
-        "gemini_configured": bool(settings.GEMINI_API_KEY)
+        "gemini_configured": bool(settings.GEMINI_API_KEY),
+        "storage_backend": settings.STORAGE_BACKEND,
     }
 
 
