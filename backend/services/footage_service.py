@@ -10,12 +10,12 @@ from typing import Dict, List, Tuple
 from backend.agents.adk_arbiter import site_agents
 from backend.config import settings
 from backend.services.calendar_service import calendar_service
-from backend.services.video_clock import ClockStore, Located, NoFootageError, Reader, VideoClock
+from backend.services.video_clock import Located, NoFootageError, Reader, VideoClock, make_clock_store
 
 
 class FootageService:
     def __init__(self, reader: Reader):
-        store = ClockStore(settings.CLOCKS_DIR)
+        store = make_clock_store(settings.CLOCKS_DIR)
         self.clocks: Dict[str, VideoClock] = {c.id: VideoClock(c, store, reader) for c in settings.CAMERAS}
 
     async def spans(self) -> Dict[str, Tuple[datetime.datetime, datetime.datetime]]:

@@ -13,19 +13,20 @@ import inspect
 import json
 import logging
 from pathlib import Path
-from typing import Any, Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Tuple, Type, TypeVar
 
 from google.adk.agents import LlmAgent
 from google.adk.runners import Runner
 from google.adk.sessions import InMemorySessionService
 from google.genai import types
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from backend.agents.adk_arbiter import APP_NAME, USER_ID, AdkRunError
 from backend.config import settings
 from backend.models.schemas import ChatAttachment, CategorizedChange, ExecutiveBriefing, InsightsNarrative, InsightsResponse
 from backend.services.calendar_service import calendar_service
 from backend.services.clip_service import make_clip
+from backend.services.cloud import supabase_client, use_cloud
 from backend.services.insights_service import EVENT_TYPES, insights_service
 from backend.services.timeline_service import timeline_service
 from backend.services.video_clock import NoFootageError
@@ -38,6 +39,35 @@ async def _resolve_session(maybe_session):
     return maybe_session
 
 NARRATIVE_DIR = Path(settings.DATA_DIR) / "insights"
+
+M = TypeVar("M", bound=BaseModel)
+
+
+def _cache_has(path: Path) -> bool:
+    """Is there a stored briefing for this cache path? Local: a file. Cloud: a row keyed by the file name without .json."""
+    if use_cloud():
+        return bool(supabase_client().table("insight_narratives").select("cache_key").eq("cache_key", path.stem).execute().data)
+    return path.exists()
+
+
+def _cache_read(path: Path, model: Type[M]) -> M:
+    """Raises ValidationError if the stored record does not match the model."""
+    if use_cloud():
+        rows = supabase_client().table("insight_narratives").select("narrative").eq("cache_key", path.stem).execute().data
+        return model.model_validate(rows[0]["narrative"])
+    return model.model_validate_json(path.read_text(encoding="utf-8"))
+
+
+def _cache_write(path: Path, record: BaseModel) -> None:
+    if use_cloud():
+        supabase_client().table("insight_narratives").upsert(
+            {"cache_key": path.stem, "narrative": json.loads(record.model_dump_json())}
+        ).execute()
+        return
+    NARRATIVE_DIR.mkdir(parents=True, exist_ok=True)
+    temp = path.with_suffix(".tmp")
+    temp.write_text(record.model_dump_json(indent=2), encoding="utf-8")
+    temp.replace(path)
 MAX_EVENTS_IN_TOOL = 30
 
 DATA_LIMITS = (
@@ -297,21 +327,19 @@ class Assistants:
         """The AI briefing for a period. Stored by the exact facts it was written from, so it is reused until they change."""
         facts = facts_for_narrative(data)
         path = self._cache_path(data, facts)
-        if path.exists() and not refresh:
+        if not refresh and _cache_has(path):
             try:
-                cached_narrative = InsightsNarrative.model_validate_json(path.read_text(encoding="utf-8"))
+                cached_narrative = _cache_read(path, InsightsNarrative)
                 exec_path = path.with_suffix(".exec.json")
-                if exec_path.exists():
+                if _cache_has(exec_path):
                     try:
-                        cached_narrative.executive = ExecutiveBriefing.model_validate_json(exec_path.read_text(encoding="utf-8"))
+                        cached_narrative.executive = _cache_read(exec_path, ExecutiveBriefing)
                     except ValidationError:
                         logger.warning("Ignoring unreadable executive cache %s", exec_path)
                 if cached_narrative.executive is None:
                     try:
                         cached_narrative.executive = await self._generate_executive(cached_narrative)
-                        exec_temp = exec_path.with_suffix(".tmp")
-                        exec_temp.write_text(cached_narrative.executive.model_dump_json(indent=2), encoding="utf-8")
-                        exec_temp.replace(exec_path)
+                        _cache_write(exec_path, cached_narrative.executive)
                     except Exception as exc:
                         logger.warning("Failed to generate executive briefing for cached narrative: %s", exc)
                         changes = []
@@ -357,25 +385,20 @@ class Assistants:
                 f"{self.analyst.name} returned output that does not match InsightsNarrative: {exc}. Raw: {final_text[:500]}"
             ) from exc
 
-        NARRATIVE_DIR.mkdir(parents=True, exist_ok=True)
-        temp = path.with_suffix(".tmp")
-        temp.write_text(narrative.model_dump_json(indent=2), encoding="utf-8")
-        temp.replace(path)
+        _cache_write(path, narrative)
 
         # Secondary executive summary pass (cached alongside as *.exec.json)
         exec_path = path.with_suffix(".exec.json")
-        if exec_path.exists() and not refresh:
+        if not refresh and _cache_has(exec_path):
             try:
-                narrative.executive = ExecutiveBriefing.model_validate_json(exec_path.read_text(encoding="utf-8"))
+                narrative.executive = _cache_read(exec_path, ExecutiveBriefing)
             except ValidationError:
                 logger.warning("Ignoring unreadable executive cache %s", exec_path)
 
         if narrative.executive is None:
             try:
                 narrative.executive = await self._generate_executive(narrative)
-                exec_temp = exec_path.with_suffix(".tmp")
-                exec_temp.write_text(narrative.executive.model_dump_json(indent=2), encoding="utf-8")
-                exec_temp.replace(exec_path)
+                _cache_write(exec_path, narrative.executive)
             except Exception as exc:
                 logger.warning("Failed to generate executive briefing with agent: %s. Using heuristic fallback.", exc)
                 changes = []

@@ -15,6 +15,7 @@ from typing import List, Optional, Sequence, Tuple
 
 from backend.config import settings
 from backend.models.schemas import CameraReading, WeekRecord
+from backend.services import media_store
 from backend.services.baseline_store import baseline_store
 
 
@@ -55,6 +56,7 @@ class References:
 
 def _frame_path(url: str) -> Path:
     path = settings.FRAMES_DIR / Path(url).name
+    media_store.ensure_local(path)
     if not path.exists():
         raise FileNotFoundError(
             f"The saved frame {path} is missing. Frames are saved when a week is built; rebuild the timeline to recreate it."

@@ -1,10 +1,9 @@
 import sys
 from pathlib import Path
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
-from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse, JSONResponse
 
 # Ensure module path resolution for both project root and backend directory runs
 BACKEND_DIR = Path(__file__).resolve().parent
@@ -16,6 +15,7 @@ if str(BACKEND_DIR) not in sys.path:
 
 from backend.config import settings
 from backend.routers import kpi_router, timeline_router, investigate_router, clips_router, insights_router, chat_router, baseline_router
+from backend.services import media_store
 from backend.services.timeline_service import TimelineNotBuilt
 from backend.services.week_store import TimelineCacheError
 
@@ -56,8 +56,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Mount static media for 5.5s MP4 video streaming and JPEG-95 milestone keyframes
-app.mount("/media", StaticFiles(directory=str(settings.MEDIA_DIR)), name="media")
+# Serve 5.5s MP4 clips and JPEG-95 milestone keyframes from backend/media/. A file this machine does
+# not have yet is first downloaded from the cloud bucket (cloud mode only), then served from disk.
+@app.get("/media/{file_path:path}", include_in_schema=False)
+def serve_media(file_path: str):
+    root = settings.MEDIA_DIR.resolve()
+    target = (root / file_path).resolve()
+    if root not in target.parents:
+        raise HTTPException(status_code=404, detail="Not found")
+    if not target.is_file() and not media_store.ensure_local(target):
+        raise HTTPException(status_code=404, detail="Not found")
+    return FileResponse(target)
 
 # Register REST API routers
 app.include_router(kpi_router, prefix="/api", tags=["kpi"])

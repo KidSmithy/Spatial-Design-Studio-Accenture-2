@@ -64,7 +64,10 @@ so rebuild after changing a baseline.
 Model calls are throttled (`BUILD_MIN_CALL_INTERVAL_SECONDS`). 429 / RESOURCE_EXHAUSTED and transient 503 are
 retried with exponential backoff and jitter (`BUILD_MAX_ATTEMPTS`); every other error stops the run. Each finished week
 is saved before the next starts. Storage is one JSON file per week plus `manifest.json` in
-`backend/data/timeline/`, behind the `WeekStore` class so it can be moved to a database.
+`backend/data/timeline/`, behind the `WeekStore` class. With `STORAGE_BACKEND=supabase`, `make_week_store()` returns
+`SupabaseWeekStore` instead (same methods, rows in `week_records` / `timeline_manifests`); clocks, uploaded baselines and
+AI briefings move the same way, and frames/clips are mirrored to a Google Cloud Storage bucket by
+`backend/services/media_store.py`. See the README, "Cloud storage".
 
 ## Interface Contracts
 

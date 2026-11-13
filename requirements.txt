@@ -7,3 +7,5 @@ pydantic-settings==2.16.2
 python-dotenv==1.2.4
 opencv-python==5.0.0.93
 pillow==13.0.0
+supabase==2.34.1
+google-cloud-storage==3.17.1
