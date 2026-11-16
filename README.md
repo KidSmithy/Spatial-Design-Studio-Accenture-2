@@ -99,6 +99,40 @@ Do not commit `.env`.
 
 Open http://localhost:5173.
 
+## Cloud storage (optional)
+
+By default everything is stored on your machine (`STORAGE_BACKEND=local`). To share the results across
+machines, set `STORAGE_BACKEND=supabase`: records go to Supabase Postgres, and keyframes, clips and uploaded
+baseline images go to a private Google Cloud Storage bucket under the same paths as `backend/media/`.
+The source videos (`*.mp4`) are never uploaded; they stay on the machine that builds timelines.
+
+One-time setup:
+
+1. **Supabase**: create a project and run the table SQL (below) in the SQL Editor. Add `SUPABASE_URL` and
+   `SUPABASE_SERVICE_KEY` (the secret key) to `.env`. The key is for the backend only; never put it in the frontend.
+2. **Google Cloud Storage**: create a private bucket with public access prevention on, add `GCS_BUCKET` and
+   `GCP_PROJECT_ID` to `.env`, then log in once with `gcloud auth application-default login` (no key file).
+3. **Copy existing data**: `python -m backend.migrate_to_supabase` is a dry run that lists what it would send;
+   add `--apply` to send it. It is safe to repeat, and never changes or deletes local files.
+4. Set `STORAGE_BACKEND=supabase` and restart. Set it back to `local` to undo.
+
+```sql
+create table timeline_manifests (zone_id text primary key, manifest jsonb not null, updated_at timestamptz not null default now());
+create table week_records (zone_id text not null, week int not null, date date not null, record jsonb not null, updated_at timestamptz not null default now(), primary key (zone_id, week));
+create table clock_states (camera_id text primary key, state jsonb not null, updated_at timestamptz not null default now());
+create table uploaded_baselines (camera_id text primary key, baseline jsonb not null);
+create table insight_narratives (cache_key text primary key, narrative jsonb not null, created_at timestamptz not null default now());
+alter table timeline_manifests enable row level security;
+alter table week_records enable row level security;
+alter table clock_states enable row level security;
+alter table uploaded_baselines enable row level security;
+alter table insight_narratives enable row level security;
+```
+
+Row-level security is on with no policies, so only the backend's secret key can read or write.
+`backend/media/` stays the local working copy: a file this machine lacks is downloaded from the bucket the first
+time it is needed.
+
 ## API
 
 | Method | Path | Description |
