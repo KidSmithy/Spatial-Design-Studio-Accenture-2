@@ -27,7 +27,7 @@ be measured, the API returns an error and the UI shows it; nothing is substitute
 ## Rules
 - **No frame-rate or frames-per-day assumptions.** The videos are irregular time-lapses. A frame is located by
   reading its burned-in timestamp (`backend/services/video_clock.py`): bracket, interpolate, read, repeat. Probes
-  are cached in `backend/data/clocks/<camera>.json`. A reading is accepted only if it parses with the camera's
+  are cached in the Supabase `clock_states` table (one row per camera). A reading is accepted only if it parses with the camera's
   format and does not go backwards relative to neighbouring probes; rejected readings are logged and re-read, an
   unreadable frame is skipped for a neighbour, and every chosen frame is confirmed by a second read.
 - **Dates and gaps come from the footage.** The timeline range and the weekly milestone dates are derived from each
@@ -55,16 +55,19 @@ All error bodies are `{"detail": "<message>"}`.
 ```
 python -m backend.build_timeline            # all milestones (resumable)
 python -m backend.build_timeline --weeks 3  # trial run
-python -m backend.build_timeline --fresh    # measure every week again, swap in when done
+python -m backend.build_timeline --fresh    # measure every week again, write only when all succeed
 ```
-`--fresh` writes to `backend/data/timeline_rebuild/` and replaces `backend/data/timeline/` only if every week succeeds;
-the old timeline is kept as `backend/data/timeline_backup/`. The Baseline page in the UI runs the same rebuild.
+`--fresh` holds the new weeks in memory and writes them to Supabase only if every week succeeds; it then deletes the
+old week rows that were not rewritten. If any week fails, the stored rows are left untouched (the measurements of that run are lost, so the
+model calls are repeated next time). The Baseline page in the UI runs the same rebuild.
 Progress is measured against each camera's baseline (its first usable frame, or an image uploaded on the Baseline page),
 so rebuild after changing a baseline.
 Model calls are throttled (`BUILD_MIN_CALL_INTERVAL_SECONDS`). 429 / RESOURCE_EXHAUSTED and transient 503 are
 retried with exponential backoff and jitter (`BUILD_MAX_ATTEMPTS`); every other error stops the run. Each finished week
-is saved before the next starts. Storage is one JSON file per week plus `manifest.json` in
-`backend/data/timeline/`, behind the `WeekStore` class so it can be moved to a database.
+is saved before the next starts (except during `--fresh`, see above). Records are rows in Supabase, behind the
+`SupabaseWeekStore` class (`week_records` / `timeline_manifests`); clocks, uploaded baselines and AI briefings are Supabase
+tables too, and frames/clips live only in a Google Cloud Storage bucket, handled by `backend/services/media_store.py`
+with a temporary scratch folder outside the repository. See the README, "Cloud storage".
 
 ## Interface Contracts
 

@@ -19,6 +19,7 @@ from google import genai
 from google.genai import types
 
 from backend.config import ZoneConfig, settings
+from backend.services import media_store
 from backend.models.schemas import (
     Arbitration, CameraCoverage, CameraReading, ExcludedCamera,
     FrameMeasurement, InvestigateCamera, InvestigateResponse,
@@ -27,14 +28,14 @@ from backend.models.schemas import (
     VERDICT_SINGLE_SOURCE, WeekRecord,
 )
 from backend.services.baseline_store import baseline_store
-from backend.services.week_store import WeekStore
+from backend.services.week_store import make_week_store
 
 log = logging.getLogger("zone_service")
 
 
 class ZoneService:
     def __init__(self):
-        self._stores: Dict[str, WeekStore] = {}
+        self._stores: Dict[str, Any] = {}
         self._client: Optional[genai.Client] = None
 
     def _get_client(self) -> genai.Client:
@@ -42,10 +43,10 @@ class ZoneService:
             self._client = genai.Client(api_key=settings.GEMINI_API_KEY)
         return self._client
 
-    def get_store(self, zone_id: str) -> WeekStore:
+    def get_store(self, zone_id: str):
         zone = settings.get_zone(zone_id)
         if zone.id not in self._stores:
-            self._stores[zone.id] = WeekStore(settings.get_timeline_dir(zone.id))
+            self._stores[zone.id] = make_week_store(zone.id)
         return self._stores[zone.id]
 
     @staticmethod
@@ -87,6 +88,7 @@ class ZoneService:
         frames_dir = settings.get_frames_dir(zone.id)
         day_str = day.isoformat()
         out_path = frames_dir / f"{zone.id}_{day_str}.jpg"
+        media_store.ensure_local(out_path)
         if out_path.exists() and out_path.stat().st_size > 20 * 1024:
             return out_path
 
@@ -99,6 +101,7 @@ class ZoneService:
         result = subprocess.run(cmd, capture_output=True, text=True)
         if result.returncode != 0 or not out_path.exists():
             raise RuntimeError(f"ffmpeg could not extract frame for {zone.id} on {day_str}: {result.stderr.strip()[-300:]}")
+        media_store.upload(out_path)
         return out_path
 
     def slice_clip(self, zone: ZoneConfig, day: datetime.date) -> Dict[str, Any]:
@@ -121,6 +124,7 @@ class ZoneService:
             "duration_seconds": 2.5,
         }
 
+        media_store.ensure_local(clip_path)
         if clip_path.exists() and clip_path.stat().st_size > 50 * 1024:
             return {**base, "cached": True}
 
@@ -144,6 +148,7 @@ class ZoneService:
         if clip_path.exists():
             clip_path.unlink()
         temp_path.rename(clip_path)
+        media_store.upload(clip_path)
 
         return {**base, "cached": False}
 

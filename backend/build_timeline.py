@@ -38,13 +38,14 @@ from backend.models.schemas import (
     WeekRecord,
 )
 from backend.services.agent_service import agent_service
+from backend.services import media_store
 from backend.services.baseline_store import baseline_store
 from backend.services.footage_service import FootageService
 from backend.services.progress_service import CameraFrame, measure_cameras
 from backend.services.timeline_service import TimelineService, timeline_service
 from backend.services.video_clock import NoFootageError
 from backend.services.video_service import video_service
-from backend.services.week_store import TimelineCacheError, WeekStore
+from backend.services.week_store import StagedWeekStore, TimelineCacheError
 from backend.services.zone_service import zone_service
 
 log = logging.getLogger("build_timeline")
@@ -121,7 +122,12 @@ async def build_civil(
     on_week_done: Optional[Callable[[int, int, WeekRecord], None]] = None,
     service: TimelineService = timeline_service,
     on_start: Optional[Callable[[int], None]] = None,
+    fresh: bool = False,
 ) -> None:
+    # A fresh rebuild is held in memory and written only when every week has succeeded.
+    staged = StagedWeekStore(service.store) if fresh else None
+    if staged is not None:
+        service = TimelineService(staged)
     throttle = Throttle(settings.BUILD_MIN_CALL_INTERVAL_SECONDS)
 
     async def reader(jpeg: bytes, known_format: Optional[str]) -> FrameTimestamp:
@@ -180,6 +186,7 @@ async def build_civil(
                 continue
             found = located[cam.id]
             frame_path = await asyncio.to_thread(video_service.save_keyframe, cam, found.frame, found.timestamp)
+            await asyncio.to_thread(media_store.ensure_local, frame_path)
             frames[cam.id] = CameraFrame(
                 camera=cam, path=frame_path, timestamp=found.timestamp.isoformat(),
                 url=f"/media/frames/{frame_path.name}",
@@ -205,6 +212,10 @@ async def build_civil(
         )
         if on_week_done is not None:
             on_week_done(week, len(target), record)
+
+    if staged is not None:
+        staged.commit()
+        log.info("Fresh civil rebuild committed to %s.", staged.location)
 
 
 # ---------------- Single-Camera Demolition Builder ---------------- #
@@ -240,7 +251,11 @@ async def build_zone(
 ) -> None:
     store = zone_service.get_store(zone.id)
     manifest = store.load_manifest()
-    existing_weeks = {w.week: w for w in store.list_weeks()} if not fresh else {}
+    # A fresh rebuild is held in memory and written only when every week has succeeded.
+    live_store = store
+    if fresh:
+        store = StagedWeekStore(live_store)
+    existing_weeks = {w.week: w for w in store.list_weeks()}
 
     dates = zone_service.get_milestone_dates(zone)
     if max_weeks:
@@ -320,6 +335,8 @@ async def build_zone(
             )
             prompt += f"\nPrevious week clearance was {last_clearance}%. Current clearance should be >= {last_clearance}%."
 
+            media_store.ensure_local(baseline_kf)
+            media_store.ensure_local(kf_path)
             baseline_img = types.Part.from_bytes(data=baseline_kf.read_bytes(), mime_type="image/jpeg")
             current_img = types.Part.from_bytes(data=kf_path.read_bytes(), mime_type="image/jpeg")
 
@@ -374,6 +391,9 @@ async def build_zone(
             on_week_done(week_num, target_weeks, record)
         await asyncio.sleep(2.0)
 
+    if fresh:
+        store.commit()
+        log.info(f"Fresh rebuild of {zone.id} committed to {live_store.location}.")
     log.info(f"Completed build for {zone.name} ({zone.id}). Total weeks: {target_weeks}")
 
 
@@ -387,7 +407,7 @@ async def build_all(
     for site in sites:
         if site == "civil":
             log.info("--- Building Civil Clearance & Earthworks (Dual-Camera) ---")
-            await build_civil(max_weeks=max_weeks, on_start=on_start, on_week_done=on_week_done)
+            await build_civil(max_weeks=max_weeks, on_start=on_start, on_week_done=on_week_done, fresh=fresh)
         else:
             zone = settings.get_zone(site)
             log.info(f"--- Building {zone.name} ---")

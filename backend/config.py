@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import tempfile
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -52,14 +53,12 @@ class Settings(BaseSettings):
     # Filesystem Paths
     PROJECT_ROOT: Path = PROJECT_ROOT
     BACKEND_DIR: Path = BACKEND_DIR
-    DATA_DIR: Path = BACKEND_DIR / "data"
-    MEDIA_DIR: Path = BACKEND_DIR / "media"
-    CLIPS_DIR: Path = BACKEND_DIR / "media" / "clips"
-    FRAMES_DIR: Path = BACKEND_DIR / "media" / "frames"
-    CLOCKS_DIR: Path = BACKEND_DIR / "data" / "clocks"
-    TIMELINE_DIR: Path = BACKEND_DIR / "data" / "timeline"
-    BASELINES_DIR: Path = BACKEND_DIR / "media" / "baselines"
-    BASELINES_FILE: Path = BACKEND_DIR / "data" / "baselines.json"
+    # Temporary working copies of keyframes, clips and baseline images. Outside the repository;
+    # the bucket is the only lasting copy (see backend/services/media_store.py).
+    SCRATCH_DIR: Path = Path(tempfile.gettempdir()) / "spatial-design-studio-scratch"
+    CLIPS_DIR: Path = SCRATCH_DIR / "clips"
+    FRAMES_DIR: Path = SCRATCH_DIR / "frames"
+    BASELINES_DIR: Path = SCRATCH_DIR / "baselines"
 
     # Demolition & Clearance Project Sites
     ZONES: dict[str, ZoneConfig] = {
@@ -104,23 +103,15 @@ class Settings(BaseSettings):
             return self.ZONES[key]
         return self.ZONES["civil"]
 
-    def get_timeline_dir(self, zone_id: Optional[str] = None) -> Path:
-        zone = self.get_zone(zone_id)
-        if zone.id == "civil":
-            return self.TIMELINE_DIR
-        tdir = self.DATA_DIR / f"timeline_{zone.id}"
-        tdir.mkdir(parents=True, exist_ok=True)
-        return tdir
-
     def get_clips_dir(self, zone_id: Optional[str] = None) -> Path:
         zone = self.get_zone(zone_id)
-        cdir = self.MEDIA_DIR / "clips" / zone.id
+        cdir = self.CLIPS_DIR / zone.id
         cdir.mkdir(parents=True, exist_ok=True)
         return cdir
 
     def get_frames_dir(self, zone_id: Optional[str] = None) -> Path:
         zone = self.get_zone(zone_id)
-        fdir = self.MEDIA_DIR / "frames" / zone.id
+        fdir = self.FRAMES_DIR / zone.id
         fdir.mkdir(parents=True, exist_ok=True)
         return fdir
 
@@ -181,6 +172,13 @@ class Settings(BaseSettings):
     MONTH_COMPARISON_DAYS: int = 28  # "last month" reference: the latest usable frame at least this many days back
     MAX_BASELINE_UPLOAD_BYTES: int = 20 * 1024 * 1024
 
+    # Storage: records in Supabase Postgres, images and clips in a Google Cloud Storage bucket.
+    # All four are required (checked by backend/services/cloud.py).
+    SUPABASE_URL: str = os.getenv("SUPABASE_URL", "")
+    SUPABASE_SERVICE_KEY: str = os.getenv("SUPABASE_SERVICE_KEY", "")
+    GCS_BUCKET: str = os.getenv("GCS_BUCKET", "")
+    GCP_PROJECT_ID: str = os.getenv("GCP_PROJECT_ID", "")
+
     # Agent & AI Engine
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
     GEMINI_MODEL: str = "gemini-3.8-flash"
@@ -203,8 +201,8 @@ if settings.GEMINI_API_KEY:
     os.environ["GEMINI_API_KEY"] = settings.GEMINI_API_KEY
     os.environ["GOOGLE_API_KEY"] = settings.GEMINI_API_KEY
 
-# Ensure media storage directories exist
-settings.MEDIA_DIR.mkdir(parents=True, exist_ok=True)
+# Ensure the scratch directories exist
+settings.SCRATCH_DIR.mkdir(parents=True, exist_ok=True)
 settings.CLIPS_DIR.mkdir(parents=True, exist_ok=True)
 settings.FRAMES_DIR.mkdir(parents=True, exist_ok=True)
 settings.BASELINES_DIR.mkdir(parents=True, exist_ok=True)

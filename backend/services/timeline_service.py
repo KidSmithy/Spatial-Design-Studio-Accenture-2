@@ -11,7 +11,7 @@ from backend.models.schemas import (
     EXCLUDED_NO_FOOTAGE, VERDICT_AGREEMENT,
     CameraCoverage, KpiResponse, MilestoneCamera, MilestoneItem, TimelineManifest, TimelineResponse, WeekRecord,
 )
-from backend.services.week_store import TimelineCacheError, WeekStore
+from backend.services.week_store import SupabaseWeekStore, TimelineCacheError, make_week_store
 
 NOT_BUILT = "timeline not built, run `python -m backend.build_timeline`"
 
@@ -21,7 +21,7 @@ class TimelineNotBuilt(RuntimeError):
 
 
 class TimelineService:
-    def __init__(self, store: WeekStore):
+    def __init__(self, store):
         self.store = store
 
     # ---- storage pass-through ---------------------------------------------------------------
@@ -32,12 +32,12 @@ class TimelineService:
         weeks = self.store.list_weeks()
         if manifest is None:
             if weeks:
-                raise TimelineCacheError(f"{self.store.directory} has week records but no manifest. Delete it and rebuild.")
+                raise TimelineCacheError(f"{self.store.location} has week records but no manifest. Delete it and rebuild.")
             return None, weeks
         if [c.id for c in manifest.cameras] != [c.id for c in settings.CAMERAS]:
             raise TimelineCacheError(
                 f"The stored timeline was built for cameras {[c.id for c in manifest.cameras]} but the configured "
-                f"cameras are {[c.id for c in settings.CAMERAS]}. Delete {self.store.directory} and rebuild."
+                f"cameras are {[c.id for c in settings.CAMERAS]}. Delete {self.store.location} and rebuild."
             )
         start = datetime.date.fromisoformat(manifest.start_date)
         for rec in weeks:
@@ -45,7 +45,7 @@ class TimelineService:
             if not 1 <= rec.week <= manifest.total_weeks or rec.date != expected:
                 raise TimelineCacheError(
                     f"Stored week {rec.week} is dated {rec.date} but the manifest says {expected}. "
-                    f"Delete {self.store.directory} and rebuild."
+                    f"Delete {self.store.location} and rebuild."
                 )
         return manifest, weeks
 
@@ -58,10 +58,10 @@ class TimelineService:
     def _load_complete(self) -> Tuple[TimelineManifest, List[WeekRecord]]:
         manifest, weeks = self.load_checked()
         if manifest is None:
-            raise TimelineNotBuilt(f"{NOT_BUILT} (no manifest in {self.store.directory})")
+            raise TimelineNotBuilt(f"{NOT_BUILT} (no manifest in {self.store.location})")
         if len(weeks) != manifest.total_weeks:
             raise TimelineNotBuilt(
-                f"{NOT_BUILT} ({len(weeks)} of {manifest.total_weeks} weeks built in {self.store.directory})"
+                f"{NOT_BUILT} ({len(weeks)} of {manifest.total_weeks} weeks built in {self.store.location})"
             )
         return manifest, weeks
 
@@ -170,4 +170,4 @@ class TimelineService:
         )
 
 
-timeline_service = TimelineService(WeekStore(settings.TIMELINE_DIR))
+timeline_service = TimelineService(make_week_store("civil"))

@@ -7,6 +7,7 @@ from typing import Any, Dict
 import cv2
 
 from backend.config import CameraConfig, settings
+from backend.services import media_store
 
 
 class VideoService:
@@ -60,6 +61,7 @@ class VideoService:
     def save_keyframe(self, camera: CameraConfig, frame: int, moment: datetime.datetime) -> Path:
         """Save one frame, at the video's native resolution, as JPEG named after its burned-in time."""
         path = self.frames_dir / f"{camera.id}_{self._stamp(moment)}.jpg"
+        media_store.ensure_local(path)
         if path.exists() and path.stat().st_size > 10 * 1024:
             return path
         cap = self._open(camera)
@@ -71,11 +73,12 @@ class VideoService:
         path.parent.mkdir(parents=True, exist_ok=True)
         if not cv2.imwrite(str(path), image, [int(cv2.IMWRITE_JPEG_QUALITY), self.jpeg_quality]):
             raise RuntimeError(f"Could not write keyframe {path}")
+        media_store.upload(path)
         return path
 
     def slice_clip(self, camera: CameraConfig, frame: int, moment: datetime.datetime) -> Dict[str, Any]:
         """
-        Cut CLIP_FRAMES frames centred on `frame` into backend/media/clips/, at native resolution
+        Cut CLIP_FRAMES frames centred on `frame` into the scratch clips folder, at native resolution
         and the source video's frame rate. Also saves the centre frame as the keyframe.
         """
         stamp = self._stamp(moment)
@@ -98,6 +101,7 @@ class VideoService:
         resolution = f"{width}x{height}"
 
         # Reuse a clip cut earlier for this exact frame (> 100 KB means it holds real frames)
+        media_store.ensure_local(clip_path)
         if clip_path.exists() and clip_path.stat().st_size > 100 * 1024:
             cached = cv2.VideoCapture(str(clip_path))
             cached_frames = int(cached.get(cv2.CAP_PROP_FRAME_COUNT))
@@ -139,6 +143,7 @@ class VideoService:
         if clip_path.exists():
             clip_path.unlink()
         web_temp.rename(clip_path)
+        media_store.upload(clip_path)
 
         return {**base, "duration_seconds": round(written / fps, 2), "resolution": resolution,
                 "frames_written": written, "cached": False}

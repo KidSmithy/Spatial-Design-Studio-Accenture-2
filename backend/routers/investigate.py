@@ -11,6 +11,7 @@ from backend.models.schemas import (
     EXCLUDED_NO_FOOTAGE, ExcludedCamera, InvestigateCamera,
     InvestigateRequest, InvestigateResponse,
 )
+from backend.services import media_store
 from backend.services.agent_service import NoUsableReadingError, agent_service
 from backend.services.calendar_service import calendar_service
 from backend.services.footage_service import footage_service
@@ -38,6 +39,9 @@ async def _investigate_civil(day: datetime.date, query: str) -> InvestigateRespo
         camera = next(c for c in settings.CAMERAS if c.id == camera_id)
         found = located[camera_id]
         clip = await run_in_threadpool(video_service.slice_clip, camera, found.frame, found.timestamp)
+        # Uploaded files are removed from the scratch folder, so fetch the ones the model will read
+        await run_in_threadpool(media_store.ensure_local, clip["clip_path"])
+        await run_in_threadpool(media_store.ensure_local, clip["keyframe_path"])
         # Directly pass the 5.5s MP4 video clip to ForensicVisionAnalyst for true dynamic motion analysis
         machinery = await site_agents.analyze_machinery(
             clip["clip_path"], camera.label, found.timestamp.isoformat(), query

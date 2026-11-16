@@ -15,8 +15,9 @@ CLOCK_READ_ATTEMPTS). Any frame that is returned to a caller is also confirmed b
 independent read that must agree with the first.
 """
 import asyncio
+import datetime as _dt
+import json
 import logging
-import os
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -27,6 +28,7 @@ from pydantic import BaseModel
 
 from backend.config import CameraConfig, settings
 from backend.models.schemas import FrameTimestamp
+from backend.services.cloud import supabase_client
 
 log = logging.getLogger(__name__)
 
@@ -60,30 +62,31 @@ class ClockState(BaseModel):
     unreadable: List[int]
 
 
-class ClockStore:
-    """One JSON file per camera. Only this class touches the files."""
+class SupabaseClockStore:
+    """One row per camera in the clock_states table. Only this class touches the clocks."""
 
-    def __init__(self, directory: Path):
-        self.directory = Path(directory)
-
-    def _path(self, camera_id: str) -> Path:
-        return self.directory / f"{camera_id}.json"
+    def where(self, camera_id: str) -> str:
+        return f"the clock_states row for {camera_id} in Supabase"
 
     def load(self, camera_id: str) -> Optional[ClockState]:
-        path = self._path(camera_id)
-        if not path.exists():
+        rows = supabase_client().table("clock_states").select("state").eq("camera_id", camera_id).execute().data
+        if not rows:
             return None
         try:
-            return ClockState.model_validate_json(path.read_text(encoding="utf-8"))
+            return ClockState.model_validate(rows[0]["state"])
         except ValueError as exc:
-            raise ClockError(f"{path} is not a valid clock file ({exc}). Delete it to rebuild.") from exc
+            raise ClockError(f"The stored clock for {camera_id} is not valid ({exc}). Delete it to rebuild.") from exc
 
     def save(self, state: ClockState) -> None:
-        self.directory.mkdir(parents=True, exist_ok=True)
-        path = self._path(state.camera_id)
-        tmp = path.with_suffix(".json.tmp")
-        tmp.write_text(state.model_dump_json(indent=2), encoding="utf-8")
-        os.replace(tmp, path)
+        supabase_client().table("clock_states").upsert({
+            "camera_id": state.camera_id,
+            "state": json.loads(state.model_dump_json()),
+            "updated_at": _dt.datetime.now(_dt.timezone.utc).isoformat(),
+        }).execute()
+
+
+def make_clock_store() -> SupabaseClockStore:
+    return SupabaseClockStore()
 
 
 Reader = Callable[[bytes, Optional[str]], Awaitable[FrameTimestamp]]
@@ -97,7 +100,7 @@ class Located:
 
 
 class VideoClock:
-    def __init__(self, camera: CameraConfig, store: ClockStore, reader: Reader):
+    def __init__(self, camera: CameraConfig, store: SupabaseClockStore, reader: Reader):
         self.camera = camera
         self._store = store
         self._reader = reader
@@ -138,7 +141,7 @@ class VideoClock:
                     raise ClockError(
                         f"The saved clock for {self.camera.id} was built from a different video "
                         f"({existing.video_path}, {existing.frame_count} frames). "
-                        f"Delete {self._store.directory / (self.camera.id + '.json')} to rebuild."
+                        f"Delete {self._store.where(self.camera.id)} to rebuild."
                     )
                 self._state = existing
         return self._state
