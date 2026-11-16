@@ -29,7 +29,16 @@ async def lifespan(app: FastAPI):
     require_settings()
     # The scratch folder only holds temporary working copies; start it empty
     media_store.clear_scratch()
+    # Hosted mode: run the Telegram bot inside this server, fed by POST /telegram/webhook/{secret}.
+    # Locally the bot runs on its own with `python -m backend.telegram_bot.run_polling` instead.
+    app.state.telegram_app = None
+    if settings.TELEGRAM_BOT_TOKEN and settings.TELEGRAM_WEBHOOK_SECRET and settings.PUBLIC_BASE_URL:
+        from backend.telegram_bot.app import BotRuntime
+        app.state.telegram_app = BotRuntime(settings.TELEGRAM_BOT_TOKEN, webhook=True)
+        await app.state.telegram_app.start()
     yield
+    if app.state.telegram_app is not None:
+        await app.state.telegram_app.stop()
 
 
 app = FastAPI(

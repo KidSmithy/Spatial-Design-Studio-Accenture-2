@@ -146,6 +146,29 @@ OpenCV, ffmpeg and Gemini need real files, so frames and clips are worked on in 
 temp directory (outside the repository). A file is removed from it right after it is uploaded, and the folder is
 emptied when the backend starts. The bucket is the only lasting copy.
 
+## Telegram bot (shared record for RTOs and contractors)
+
+The dashboard is for RTOs only. RTOs and contractors share one Telegram group per site, where the bot
+posts the weekly summary (progress, confidence with reasons, quantity × rate = amount, flags). **Every
+message in and out is written to the append-only `audit_log` table**, and each bot message ends with
+"Logged to audit trail #id". Settings in `.env`: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`,
+`LEAD_RTO_TELEGRAM_IDS` (and `GEMINI_API_KEY` for plain-text questions).
+
+```powershell
+python -m backend.telegram_bot.run_polling          # local: long polling, no public URL needed
+python -m backend.telegram_bot.set_webhook          # hosted: point Telegram at PUBLIC_BASE_URL
+python -m backend.telegram_bot.set_webhook --info   # what Telegram has; --delete removes it
+```
+
+Onboarding: everyone sends `/start` to the bot. Ids in `LEAD_RTO_TELEGRAM_IDS` become lead RTO at once;
+others wait until the lead RTO runs `/approve <user_id> <lead_rto|rto|contractor> <site,site|all>`.
+In each site's group the lead RTO runs `/linkgroup <site>` once (make the bot a group admin so it can log
+every message). `/help` lists the commands: `/sites`, `/status`, `/week`, `/compare`, `/payment`,
+`/ack`, `/dispute` (contractors), `/flag` with optional photo (RTOs), `/issue`, `/approve`, `/pending`,
+`/linkgroup` (lead RTO). Plain-text questions (in a group: @mention or reply to the bot) are answered
+by Gemini from that site's stored data only; anything the data does not cover is "not measured".
+Contractors only ever see the sites they were approved for.
+
 ## API
 
 | Method | Path | Description |

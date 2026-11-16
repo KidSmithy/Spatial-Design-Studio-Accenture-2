@@ -18,6 +18,9 @@ class FakeStore:
     def get_site(self, site_id: str) -> Optional[dict]:
         return self.sites.get(site_id)
 
+    def list_zones(self, site_id: str) -> List[dict]:
+        return [{"id": f"{site_id}-z{i}", "site_id": site_id, "name": f"Zone {i}"} for i in range(1, 6)]
+
     def list_progress(self, site_id: str, with_raw: bool = False) -> List[dict]:
         return sorted((p for p in self.progress if p["site_id"] == site_id), key=lambda p: p["week"])
 
@@ -63,6 +66,52 @@ class FakeStore:
                 f["resolved"] = True
                 closed += 1
         return {"open": written, "kept_resolved": len(rows) - written, "closed": closed}
+
+    # Telegram users -------------------------------------------------------------------------
+    tg_users: dict
+    tg_sites: dict
+
+    def _tg(self):
+        if not hasattr(self, "tg_users"):
+            self.tg_users, self.tg_sites = {}, {}
+
+    def get_tg_user(self, user_id: int) -> Optional[dict]:
+        self._tg()
+        return self.tg_users.get(user_id)
+
+    def create_tg_user(self, user_id: int, name: str, username: Optional[str]) -> dict:
+        self._tg()
+        self.tg_users.setdefault(user_id, {"telegram_user_id": user_id, "name": name, "username": username,
+                                           "role": None, "approved": False, "created_at": "2026-01-01"})
+        return self.tg_users[user_id]
+
+    def approve_tg_user(self, user_id: int, role: str, site_ids, approved_by) -> dict:
+        self._tg()
+        self.tg_users[user_id].update(role=role, approved=True, approved_by=approved_by)
+        self.tg_sites[user_id] = list(site_ids)
+        return self.tg_users[user_id]
+
+    def tg_user_sites(self, user_id: int) -> List[str]:
+        self._tg()
+        return sorted(self.tg_sites.get(user_id, []))
+
+    def list_pending_users(self) -> List[dict]:
+        self._tg()
+        return [u for u in self.tg_users.values() if not u["approved"]]
+
+    def list_site_users(self, site_id: str, roles) -> List[dict]:
+        self._tg()
+        return [u for u in self.tg_users.values() if u["approved"] and u["role"] in roles
+                and (u["role"] == "lead_rto" or site_id in self.tg_sites.get(u["telegram_user_id"], []))]
+
+    def site_by_chat(self, chat_id: int) -> Optional[dict]:
+        return next((s for s in self.sites.values() if s.get("telegram_chat_id") == chat_id), None)
+
+    def link_site_chat(self, site_id: str, chat_id: int) -> None:
+        for s in self.sites.values():
+            if s.get("telegram_chat_id") == chat_id:
+                s["telegram_chat_id"] = None
+        self.sites[site_id]["telegram_chat_id"] = chat_id
 
     def list_audit(self, site_id: str, limit: int = 100) -> List[dict]:
         return sorted((a for a in self.audit if a.get("site_id") == site_id), key=lambda a: -a["id"])[:limit]

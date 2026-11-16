@@ -218,6 +218,9 @@ class Settings(BaseSettings):
     TELEGRAM_WEBHOOK_SECRET: str = os.getenv("TELEGRAM_WEBHOOK_SECRET", "")
     PUBLIC_BASE_URL: str = os.getenv("PUBLIC_BASE_URL", "")
     LEAD_RTO_TELEGRAM_IDS: str = os.getenv("LEAD_RTO_TELEGRAM_IDS", "")  # comma-separated user ids
+    # Free-text answers try GEMINI_MODEL first, then these when it is overloaded (503) or too slow.
+    BOT_QA_FALLBACK_MODELS: List[str] = ["gemini-3.7-flash", "gemini-3.5-flash-lite"]
+    BOT_QA_TIMEOUT_SECONDS: int = 25        # per model attempt
 
     # Anomaly flags (backend/services/anomaly_service.py). Monitoring of what was measured, not prediction.
     ANOMALY_TRAILING_WEEKS: int = 3           # pace = mean weekly gain over this many previous weeks

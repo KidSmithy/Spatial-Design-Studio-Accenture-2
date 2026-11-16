@@ -102,6 +102,51 @@ class SiteStore:
             self.db.table("flags").update({"resolved": True, "resolved_at": _now()}).in_("id", stale).execute()
         return {"open": len(write), "kept_resolved": len(rows) - len(write), "closed": len(stale)}
 
+    # ---- Telegram users and group links ---------------------------------------------------
+    def get_tg_user(self, user_id: int) -> Optional[dict]:
+        rows = self.db.table("telegram_users").select("*").eq("telegram_user_id", user_id).execute().data
+        return rows[0] if rows else None
+
+    def create_tg_user(self, user_id: int, name: str, username: Optional[str]) -> dict:
+        """Insert as pending if new; an existing user is returned unchanged."""
+        self.db.table("telegram_users").upsert(
+            {"telegram_user_id": user_id, "name": name, "username": username},
+            on_conflict="telegram_user_id", ignore_duplicates=True).execute()
+        return self.get_tg_user(user_id)
+
+    def approve_tg_user(self, user_id: int, role: str, site_ids: Sequence[str], approved_by: Optional[int]) -> dict:
+        row = self.db.table("telegram_users").update(
+            {"role": role, "approved": True, "approved_by": approved_by, "approved_at": _now()}
+        ).eq("telegram_user_id", user_id).execute().data[0]
+        self.db.table("telegram_user_sites").delete().eq("telegram_user_id", user_id).execute()
+        if site_ids:
+            self.db.table("telegram_user_sites").insert(
+                [{"telegram_user_id": user_id, "site_id": s} for s in site_ids]).execute()
+        return row
+
+    def tg_user_sites(self, user_id: int) -> List[str]:
+        rows = self.db.table("telegram_user_sites").select("site_id").eq("telegram_user_id", user_id).execute().data
+        return sorted(r["site_id"] for r in rows)
+
+    def list_pending_users(self) -> List[dict]:
+        return self.db.table("telegram_users").select("*").eq("approved", False).order("created_at").execute().data
+
+    def list_site_users(self, site_id: str, roles: Sequence[str]) -> List[dict]:
+        """Approved users with one of `roles` who can see the site (lead RTOs see every site)."""
+        ids = [r["telegram_user_id"] for r in
+               self.db.table("telegram_user_sites").select("telegram_user_id").eq("site_id", site_id).execute().data]
+        users = self.db.table("telegram_users").select("*").eq("approved", True).in_("role", list(roles)).execute().data
+        return [u for u in users if u["role"] == "lead_rto" or u["telegram_user_id"] in ids]
+
+    def site_by_chat(self, chat_id: int) -> Optional[dict]:
+        rows = self.db.table("sites").select("*").eq("telegram_chat_id", chat_id).execute().data
+        return rows[0] if rows else None
+
+    def link_site_chat(self, site_id: str, chat_id: int) -> None:
+        """Point the site at this group; a group belongs to one site, so any earlier link to it is removed."""
+        self.db.table("sites").update({"telegram_chat_id": None}).eq("telegram_chat_id", chat_id).execute()
+        self.db.table("sites").update({"telegram_chat_id": chat_id, "updated_at": _now()}).eq("id", site_id).execute()
+
     # ---- audit trail ----------------------------------------------------------------------
     def list_audit(self, site_id: str, limit: int = 100) -> List[dict]:
         return self.db.table("audit_log").select("*").eq("site_id", site_id) \
