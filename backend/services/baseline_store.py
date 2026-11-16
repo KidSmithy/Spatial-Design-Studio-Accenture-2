@@ -4,14 +4,12 @@ footage. When someone uploads an image for a camera here, that image is used as 
 instead, and `anchor_percent` says how much of the site it already counts as cleared (0 for an
 untouched site).
 
-Images are re-encoded as JPEG and stored under media/baselines with a timestamped name, so a new
-upload never collides with a cached copy in the browser. The metadata lives in one JSON file, or in
-the uploaded_baselines table in cloud mode (the image is then also kept in the Google Cloud bucket).
+Images are re-encoded as JPEG and stored in the Google Cloud bucket under baselines/ with a timestamped
+name, so a new upload never collides with a cached copy in the browser. The metadata lives in the
+uploaded_baselines table in Supabase.
 """
 import datetime
 import io
-import json
-import os
 from pathlib import Path
 from typing import Dict, Optional
 
@@ -20,7 +18,7 @@ from pydantic import BaseModel, Field
 
 from backend.config import settings
 from backend.services import media_store
-from backend.services.cloud import supabase_client, use_cloud
+from backend.services.cloud import supabase_client
 
 
 class BaselineError(ValueError):
@@ -39,38 +37,24 @@ class UploadedBaseline(BaseModel):
 
 
 class BaselineStore:
-    def __init__(self, directory: Path, index_file: Path):
+    def __init__(self, directory: Path):
+        """`directory` is the scratch folder for baseline images; the lasting copy is in the bucket."""
         self.directory = Path(directory)
-        self.index_file = Path(index_file)
 
     def _load(self) -> Dict[str, UploadedBaseline]:
-        if use_cloud():
-            rows = supabase_client().table("uploaded_baselines").select("camera_id,baseline").execute().data
-            try:
-                return {row["camera_id"]: UploadedBaseline.model_validate(row["baseline"]) for row in rows}
-            except ValueError as exc:
-                raise BaselineError(f"The uploaded_baselines table holds an unreadable row ({exc}).") from exc
-        if not self.index_file.exists():
-            return {}
+        rows = supabase_client().table("uploaded_baselines").select("camera_id,baseline").execute().data
         try:
-            raw = json.loads(self.index_file.read_text(encoding="utf-8"))
-            return {cid: UploadedBaseline.model_validate(item) for cid, item in raw.items()}
-        except (ValueError, AttributeError) as exc:
-            raise BaselineError(f"{self.index_file} is unreadable ({exc}). Delete it to clear uploaded baselines.") from exc
+            return {row["camera_id"]: UploadedBaseline.model_validate(row["baseline"]) for row in rows}
+        except ValueError as exc:
+            raise BaselineError(f"The uploaded_baselines table holds an unreadable row ({exc}).") from exc
 
     def _save(self, items: Dict[str, UploadedBaseline]) -> None:
-        if use_cloud():
-            table = supabase_client().table("uploaded_baselines")
-            stored = {row["camera_id"] for row in table.select("camera_id").execute().data}
-            for camera_id in stored - set(items):
-                table.delete().eq("camera_id", camera_id).execute()
-            if items:
-                table.upsert([{"camera_id": k, "baseline": v.model_dump()} for k, v in items.items()]).execute()
-            return
-        self.index_file.parent.mkdir(parents=True, exist_ok=True)
-        tmp = self.index_file.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps({k: v.model_dump() for k, v in items.items()}, indent=2), encoding="utf-8")
-        os.replace(tmp, self.index_file)
+        table = supabase_client().table("uploaded_baselines")
+        stored = {row["camera_id"] for row in table.select("camera_id").execute().data}
+        for camera_id in stored - set(items):
+            table.delete().eq("camera_id", camera_id).execute()
+        if items:
+            table.upsert([{"camera_id": k, "baseline": v.model_dump()} for k, v in items.items()]).execute()
 
     def get(self, camera_id: str) -> Optional[UploadedBaseline]:
         return self._load().get(camera_id)
@@ -79,7 +63,7 @@ class BaselineStore:
         return self._load()
 
     def path_of(self, item: UploadedBaseline) -> Path:
-        """Local path of the image, fetched from the bucket first if this machine does not have it."""
+        """Scratch path of the image, downloaded from the bucket first if it is not there."""
         path = self.directory / item.filename
         media_store.ensure_local(path)
         return path
@@ -115,7 +99,6 @@ class BaselineStore:
         )
         self._save(items)
         if previous is not None:
-            (self.directory / previous.filename).unlink(missing_ok=True)
             media_store.delete(self.directory / previous.filename)
         return items[camera_id]
 
@@ -125,9 +108,8 @@ class BaselineStore:
         if previous is None:
             return False
         self._save(items)
-        (self.directory / previous.filename).unlink(missing_ok=True)
         media_store.delete(self.directory / previous.filename)
         return True
 
 
-baseline_store = BaselineStore(settings.BASELINES_DIR, settings.BASELINES_FILE)
+baseline_store = BaselineStore(settings.BASELINES_DIR)

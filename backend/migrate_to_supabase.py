@@ -1,5 +1,8 @@
 """
-One-time copy of the local records and media into Supabase (Postgres) and Google Cloud Storage.
+One-time copy of the OLD local records and media (the files in backend/data/ and backend/media/ that
+are still in the repository) into Supabase (Postgres) and Google Cloud Storage. The app itself no
+longer reads or writes those folders; this script is the only code that still does, and it is to be
+removed after the migration has been run once.
 
     python -m backend.migrate_to_supabase            # DRY RUN: reads local files only, sends nothing
     python -m backend.migrate_to_supabase --apply    # sends everything
@@ -21,14 +24,39 @@ from backend.config import settings
 from backend.models.schemas import ExecutiveBriefing, InsightsNarrative
 from backend.services.baseline_store import UploadedBaseline
 from backend.services.cloud import gcs_bucket, supabase_client
-from backend.services.media_store import key_of
-from backend.services.video_clock import ClockStore
-from backend.services.week_store import WeekStore
+from backend.models.schemas import TimelineManifest, WeekRecord
+from backend.services.video_clock import ClockState
 
 import mimetypes
 
+# The old local folders (read only). They are not app settings any more.
+LEGACY_DATA = settings.BACKEND_DIR / "data"
+LEGACY_MEDIA = settings.BACKEND_DIR / "media"
+
 SKIP_PREFIXES = ("temp_", "tmp_", ".")
 SKIP_SUFFIXES = (".part", ".tmp")
+
+
+def key_of(path: Path) -> str:
+    """Bucket path of a file under the old backend/media/ folder, e.g. 'frames/cam1_20251008_114931.jpg'."""
+    return Path(path).resolve().relative_to(LEGACY_MEDIA.resolve()).as_posix()
+
+
+def _timeline_dir(zone_id: str) -> Path:
+    return LEGACY_DATA / ("timeline" if zone_id == "civil" else f"timeline_{zone_id}")
+
+
+def _read_weeks(directory: Path) -> Tuple[Any, List[WeekRecord]]:
+    """Old local files: manifest.json and week_NN.json. Raises ValueError on an unreadable or inconsistent file."""
+    manifest_path = directory / "manifest.json"
+    manifest = TimelineManifest.model_validate_json(manifest_path.read_text(encoding="utf-8")) if manifest_path.exists() else None
+    weeks: List[WeekRecord] = []
+    for path in sorted(directory.glob("week_*.json")) if directory.exists() else []:
+        record = WeekRecord.model_validate_json(path.read_text(encoding="utf-8"))
+        if path.name != f"week_{record.week:02d}.json":
+            raise ValueError(f"{path.name} contains week {record.week}; file name and content disagree")
+        weeks.append(record)
+    return manifest, sorted(weeks, key=lambda r: r.week)
 
 
 def _now() -> str:
@@ -48,10 +76,8 @@ def collect_records() -> Tuple[Dict[str, List[dict]], List[str]]:
     problems: List[str] = []
 
     for zone_id in settings.ZONES:
-        store = WeekStore(settings.get_timeline_dir(zone_id))
         try:
-            manifest = store.load_manifest()
-            weeks = store.list_weeks()
+            manifest, weeks = _read_weeks(_timeline_dir(zone_id))
         except Exception as exc:  # unreadable or inconsistent local records
             problems.append(f"{zone_id}: {exc}")
             continue
@@ -65,27 +91,28 @@ def collect_records() -> Tuple[Dict[str, List[dict]], List[str]]:
                 "record": _as_json(record), "updated_at": _now(),
             })
 
-    clocks = ClockStore(settings.CLOCKS_DIR)
     for camera in settings.CAMERAS:
+        clock_path = LEGACY_DATA / "clocks" / f"{camera.id}.json"
         try:
-            state = clocks.load(camera.id)
+            state = ClockState.model_validate_json(clock_path.read_text(encoding="utf-8")) if clock_path.exists() else None
         except Exception as exc:
             problems.append(f"clock {camera.id}: {exc}")
             continue
         if state is not None:
             rows["clock_states"].append({"camera_id": camera.id, "state": _as_json(state), "updated_at": _now()})
 
-    if settings.BASELINES_FILE.exists():
+    baselines_file = LEGACY_DATA / "baselines.json"
+    if baselines_file.exists():
         try:
-            raw = json.loads(settings.BASELINES_FILE.read_text(encoding="utf-8"))
+            raw = json.loads(baselines_file.read_text(encoding="utf-8"))
             for camera_id, item in raw.items():
                 rows["uploaded_baselines"].append(
                     {"camera_id": camera_id, "baseline": _as_json(UploadedBaseline.model_validate(item))}
                 )
         except Exception as exc:
-            problems.append(f"{settings.BASELINES_FILE.name}: {exc}")
+            problems.append(f"{baselines_file.name}: {exc}")
 
-    narrative_dir = Path(settings.DATA_DIR) / "insights"
+    narrative_dir = LEGACY_DATA / "insights"
     for path in sorted(narrative_dir.glob("*.json")):
         model = ExecutiveBriefing if path.name.endswith(".exec.json") else InsightsNarrative
         try:
@@ -100,7 +127,7 @@ def collect_records() -> Tuple[Dict[str, List[dict]], List[str]]:
 
 def collect_media() -> List[Path]:
     files = []
-    for path in sorted(Path(settings.MEDIA_DIR).rglob("*")):
+    for path in sorted(LEGACY_MEDIA.rglob("*")) if LEGACY_MEDIA.exists() else []:
         if not path.is_file():
             continue
         if path.name.startswith(SKIP_PREFIXES) or path.name.endswith(SKIP_SUFFIXES):

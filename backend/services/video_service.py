@@ -78,7 +78,7 @@ class VideoService:
 
     def slice_clip(self, camera: CameraConfig, frame: int, moment: datetime.datetime) -> Dict[str, Any]:
         """
-        Cut CLIP_FRAMES frames centred on `frame` into backend/media/clips/, at native resolution
+        Cut CLIP_FRAMES frames centred on `frame` into the scratch clips folder, at native resolution
         and the source video's frame rate. Also saves the centre frame as the keyframe.
         """
         stamp = self._stamp(moment)

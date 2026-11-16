@@ -46,7 +46,7 @@ class ZoneService:
     def get_store(self, zone_id: str):
         zone = settings.get_zone(zone_id)
         if zone.id not in self._stores:
-            self._stores[zone.id] = make_week_store(zone.id, settings.get_timeline_dir(zone.id))
+            self._stores[zone.id] = make_week_store(zone.id)
         return self._stores[zone.id]
 
     @staticmethod
