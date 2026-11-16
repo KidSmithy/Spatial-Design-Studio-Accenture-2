@@ -161,6 +161,13 @@ emptied when the backend starts. The bucket is the only lasting copy.
 | GET | `/api/rebuild` | Progress of background timeline rebuilds |
 | POST | `/api/rebuild` | Trigger a timeline rebuild |
 | POST | `/api/rebuild/cancel` | Cancel an in-flight timeline rebuild |
+| GET | `/api/sites` | All sites: latest week, confidence, open flags, total payable |
+| GET | `/api/sites/{id}/payments` | Week-by-week payment table (quantity × rate = amount), status, confidence, anomaly flags, totals |
+| GET | `/api/sites/{id}/flags` | Open flags (`?include_resolved=true` for all): velocity, payment mismatch, obstruction, site reports, disputes |
+| POST | `/api/sites/{id}/flags/refresh` | Recompute the site's system flags from stored data |
+| GET | `/api/sites/{id}/weeks/{week}/summary` | One week: period, progress (Δ), confidence + reasons, payment, flags, per-camera evidence |
+| GET | `/api/sites/{id}/audit` | The site's Telegram audit trail, newest first |
+| POST | `/telegram/webhook/{secret}` | Telegram updates (secret in path and `X-Telegram-Bot-Api-Secret-Token` header) |
 | GET | `/media/...` | Keyframes, video clips, and baseline images |
 
 ## Configuration

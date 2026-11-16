@@ -213,6 +213,24 @@ class Settings(BaseSettings):
     CONFIDENCE_PENALTY_REVISED: int = 5          # cameras disagreed and were re-checked against each other
     CONFIDENCE_PENALTY_PROGRESS_DROP: int = 10   # a camera reported less cleared ground than last week
 
+    # Telegram bot (backend/telegram_bot/). Secrets come from .env only.
+    TELEGRAM_BOT_TOKEN: str = os.getenv("TELEGRAM_BOT_TOKEN", "")
+    TELEGRAM_WEBHOOK_SECRET: str = os.getenv("TELEGRAM_WEBHOOK_SECRET", "")
+    PUBLIC_BASE_URL: str = os.getenv("PUBLIC_BASE_URL", "")
+    LEAD_RTO_TELEGRAM_IDS: str = os.getenv("LEAD_RTO_TELEGRAM_IDS", "")  # comma-separated user ids
+
+    # Anomaly flags (backend/services/anomaly_service.py). Monitoring of what was measured, not prediction.
+    ANOMALY_TRAILING_WEEKS: int = 3           # pace = mean weekly gain over this many previous weeks
+    ANOMALY_SLOWDOWN_RATIO: float = 0.5       # flag a week whose gain is below this share of the pace...
+    ANOMALY_MIN_PACE_PTS: float = 2.0         # ...but only when the pace was at least this many pts/week
+    ANOMALY_STALL_WEEKS: int = 4              # flag this many weeks in a row with (almost) no gain...
+    ANOMALY_STALL_EPSILON_PTS: float = 0.5    # ..."almost no gain" = below this many pts
+    ANOMALY_COMPLETE_PCT: float = 99.0        # at or above this, a site is finished: no slowdown/stall flags
+    ANOMALY_SPIKE_PTS: float = 30.0           # a single-week gain this large is flagged for checking before payment
+    ANOMALY_REGRESSION_PTS: float = 5.0       # measured progress this far below what was already counted payable (noise is ~±5)
+    ANOMALY_LOW_CONFIDENCE: int = 60          # a payable week at or below this confidence is flagged
+    ANOMALY_AMOUNT_TOLERANCE: float = 1.0     # issued amount vs recomputed amount, in currency units
+
     # Agent & AI Engine
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
     GEMINI_MODEL: str = "gemini-3.8-flash"

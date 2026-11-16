@@ -14,7 +14,7 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 from backend.config import settings
-from backend.routers import kpi_router, timeline_router, investigate_router, clips_router, insights_router, chat_router, baseline_router
+from backend.routers import kpi_router, timeline_router, investigate_router, clips_router, insights_router, chat_router, baseline_router, sites_router, telegram_router
 from starlette.background import BackgroundTask
 
 from backend.services import media_store
@@ -78,6 +78,8 @@ app.include_router(clips_router, prefix="/api", tags=["clips"])
 app.include_router(insights_router, prefix="/api", tags=["insights"])
 app.include_router(chat_router, prefix="/api", tags=["chat"])
 app.include_router(baseline_router, prefix="/api", tags=["baseline"])
+app.include_router(sites_router, prefix="/api", tags=["sites"])
+app.include_router(telegram_router, tags=["telegram"])
 
 
 @app.get("/", summary="Root Health Check")

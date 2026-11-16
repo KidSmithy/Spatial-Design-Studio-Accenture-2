@@ -11,7 +11,9 @@ Safe to repeat:
   area or rate edited in Supabase is kept and used for the figures below.
 - cameras and weekly_progress are recomputed and upserted every run.
 - a payment still in 'draft' is recomputed. One already issued, acknowledged or disputed is never
-  changed; if its recomputed amount now differs, that is reported (Phase 2 raises it as a flag).
+  changed; if its recomputed amount now differs, a critical payment_mismatch flag is raised.
+- system flags (velocity, payment mismatch, obstruction) are recomputed after the weeks are written;
+  ones that no longer apply are closed, ones a person resolved stay resolved.
 Nothing is deleted.
 
 Requires the tables from supabase/migrations/ to exist.
@@ -26,6 +28,7 @@ from backend.config import settings
 from backend.services.cloud import supabase_client
 from backend.services.confidence_service import score_week
 from backend.services.payment_service import SiteTerms, formula_text, payment_table, totals
+from backend.services.summary_service import summary_service
 from backend.services.week_store import SupabaseWeekStore
 
 VERDICT_TEXT = {
@@ -192,6 +195,9 @@ def main() -> int:
               f"{len(stored) - sum(1 for r in drafts if r['week'] in stored)} issued/acknowledged left unchanged")
         for line in locked:
             print(f"    NOT CHANGED, amount differs: {line}")
+        result = summary_service.refresh_flags(sid)
+        print(f"    flags: {result['open']} open, {result['kept_resolved']} kept resolved by a person, "
+              f"{result['closed']} closed (no longer apply)")
 
     print("\nChecking what is stored...")
     for sid in site_ids:

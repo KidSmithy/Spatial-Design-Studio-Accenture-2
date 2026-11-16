@@ -1,0 +1,114 @@
+"""
+Reads and writes the sites / weekly_progress / payments / flags / audit_log tables in Supabase.
+
+The only module that queries those tables. Routers, the summary service and the Telegram bot call
+these methods, so tests can pass a fake store instead (see tests/fakes.py).
+"""
+import datetime
+from typing import List, Optional, Sequence
+
+from backend.services.cloud import supabase_client
+from backend.services.payment_service import SiteTerms
+
+
+def _now() -> str:
+    return datetime.datetime.now(datetime.timezone.utc).isoformat()
+
+
+def terms_from_site(row: dict) -> SiteTerms:
+    num = lambda v: None if v is None else float(v)
+    return SiteTerms(
+        site_id=row["id"], unit=row["payment_unit"], rate=float(row["rate_per_unit"]),
+        currency=row["currency"], area_m2=num(row.get("area_m2")),
+        area_is_placeholder=bool(row.get("area_is_placeholder", True)),
+        excavation_depth_m=num(row.get("excavation_depth_m")),
+    )
+
+
+class SiteStore:
+    def __init__(self, client=None):
+        self._client = client
+
+    @property
+    def db(self):
+        return self._client or supabase_client()
+
+    # ---- sites ----------------------------------------------------------------------------
+    def list_sites(self) -> List[dict]:
+        return self.db.table("sites").select("*").order("id").execute().data
+
+    def get_site(self, site_id: str) -> Optional[dict]:
+        rows = self.db.table("sites").select("*").eq("id", site_id).execute().data
+        return rows[0] if rows else None
+
+    def list_zones(self, site_id: str) -> List[dict]:
+        return self.db.table("zones").select("*").eq("site_id", site_id).order("id").execute().data
+
+    def list_cameras(self, site_id: str) -> List[dict]:
+        return self.db.table("cameras").select("*").eq("site_id", site_id).order("id").execute().data
+
+    # ---- weekly figures -------------------------------------------------------------------
+    def list_progress(self, site_id: str, with_raw: bool = False) -> List[dict]:
+        cols = "*" if with_raw else ("site_id,zone_id,week,date,progress_percent,delta_percent,quantity,unit,"
+                                     "confidence_score,confidence_reasons,verdict,summary")
+        return self.db.table("weekly_progress").select(cols).eq("site_id", site_id).is_("zone_id", "null") \
+            .order("week").execute().data
+
+    def get_progress(self, site_id: str, week: int) -> Optional[dict]:
+        rows = self.db.table("weekly_progress").select("*").eq("site_id", site_id).is_("zone_id", "null") \
+            .eq("week", week).execute().data
+        return rows[0] if rows else None
+
+    def list_payments(self, site_id: str) -> List[dict]:
+        return self.db.table("payments").select("*").eq("site_id", site_id).order("week").execute().data
+
+    def get_payment(self, site_id: str, week: int) -> Optional[dict]:
+        rows = self.db.table("payments").select("*").eq("site_id", site_id).eq("week", week).execute().data
+        return rows[0] if rows else None
+
+    def update_payment(self, site_id: str, week: int, fields: dict) -> dict:
+        rows = self.db.table("payments").update({**fields, "updated_at": _now()}) \
+            .eq("site_id", site_id).eq("week", week).execute().data
+        return rows[0]
+
+    # ---- flags ----------------------------------------------------------------------------
+    def list_flags(self, site_id: str, include_resolved: bool = False, week: Optional[int] = None) -> List[dict]:
+        q = self.db.table("flags").select("*").eq("site_id", site_id)
+        if not include_resolved:
+            q = q.eq("resolved", False)
+        if week is not None:
+            q = q.eq("week", week)
+        return q.order("week", desc=True).order("created_at", desc=True).execute().data
+
+    def add_flag(self, row: dict) -> dict:
+        return self.db.table("flags").insert(row).execute().data[0]
+
+    def sync_system_flags(self, site_id: str, rows: Sequence[dict]) -> dict:
+        """
+        Upsert the current system flags and close earlier system flags that no longer apply.
+        A flag a person resolved (resolved_by set) stays resolved; one closed automatically reopens
+        if the condition comes back.
+        """
+        existing = self.db.table("flags").select("id,dedupe_key,resolved,resolved_by").eq("site_id", site_id) \
+            .eq("source", "system").execute().data
+        by_key = {r["dedupe_key"]: r for r in existing}
+        keys = {r["dedupe_key"] for r in rows}
+        write = [{**r, "resolved": False, "resolved_at": None} for r in rows
+                 if by_key.get(r["dedupe_key"], {}).get("resolved_by") is None]
+        if write:
+            self.db.table("flags").upsert(write, on_conflict="dedupe_key").execute()
+        stale = [r["id"] for r in existing if r["dedupe_key"] not in keys and not r["resolved"]]
+        if stale:
+            self.db.table("flags").update({"resolved": True, "resolved_at": _now()}).in_("id", stale).execute()
+        return {"open": len(write), "kept_resolved": len(rows) - len(write), "closed": len(stale)}
+
+    # ---- audit trail ----------------------------------------------------------------------
+    def list_audit(self, site_id: str, limit: int = 100) -> List[dict]:
+        return self.db.table("audit_log").select("*").eq("site_id", site_id) \
+            .order("id", desc=True).limit(limit).execute().data
+
+    def append_audit(self, row: dict) -> dict:
+        return self.db.table("audit_log").insert(row).execute().data[0]
+
+
+site_store = SiteStore()
