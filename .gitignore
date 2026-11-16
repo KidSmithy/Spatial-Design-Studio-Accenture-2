@@ -31,6 +31,7 @@ scratch/
 gemini_analysis_output/
 .playwright-mcp/
 backend/data/timeline_backup/
+temp_frames/
 
 # Agent working files
 .agents/
