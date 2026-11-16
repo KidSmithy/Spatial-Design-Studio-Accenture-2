@@ -20,6 +20,13 @@ if env_path.exists():
 else:
     load_dotenv()
 
+# USE_SYSTEM_CERTS=1 makes every HTTPS client (Supabase, Telegram, Google) trust the operating
+# system's certificate store instead of the bundled one. Needed on networks that inspect TLS
+# (antivirus, company proxy), where the bundled list fails with CERTIFICATE_VERIFY_FAILED.
+if os.getenv("USE_SYSTEM_CERTS", "").strip().lower() in ("1", "true", "yes"):
+    import truststore
+    truststore.inject_into_ssl()
+
 
 class CameraConfig(BaseModel):
     """One camera feed. Cameras carry equal weight; order only decides display order."""
@@ -39,6 +46,12 @@ class ZoneConfig(BaseModel):
     active_start_sec: float  # Start of active demolition footage (skipping title)
     active_end_sec: float    # End of active demolition footage (skipping outro)
     milestone_interval_days: int = 7
+    # Payment defaults, used only the first time a site is written to the Supabase `sites` table
+    # (backend/scripts/seed_supabase.py). After that the table is the source of truth and can be edited.
+    use_case: str = "clearance"          # clearance | earthworks
+    payment_unit: str = "m2"             # m2 (area cleared) | m3 (volume excavated, needs a depth)
+    placeholder_area_m2: float           # NOT surveyed: a demo figure until a real area is entered
+    placeholder_zone_count: int          # the site is split into this many equal placeholder zones
 
     @property
     def video_path(self) -> Path:
@@ -72,6 +85,8 @@ class Settings(BaseSettings):
             active_start_sec=0.0,
             active_end_sec=0.0,
             milestone_interval_days=7,
+            placeholder_area_m2=21_000.0,
+            placeholder_zone_count=6,
         ),
         "spidle": ZoneConfig(
             id="spidle",
@@ -83,6 +98,8 @@ class Settings(BaseSettings):
             active_start_sec=5.0,
             active_end_sec=56.5,
             milestone_interval_days=7,
+            placeholder_area_m2=3_000.0,
+            placeholder_zone_count=5,
         ),
         "cambridge": ZoneConfig(
             id="cambridge",
@@ -94,6 +111,8 @@ class Settings(BaseSettings):
             active_start_sec=5.5,
             active_end_sec=78.5,
             milestone_interval_days=7,
+            placeholder_area_m2=5_000.0,
+            placeholder_zone_count=5,
         ),
     }
 
@@ -178,6 +197,21 @@ class Settings(BaseSettings):
     SUPABASE_SERVICE_KEY: str = os.getenv("SUPABASE_SERVICE_KEY", "")
     GCS_BUCKET: str = os.getenv("GCS_BUCKET", "")
     GCP_PROJECT_ID: str = os.getenv("GCP_PROJECT_ID", "")
+
+    # Payments: quantity x rate = amount payable. The rate here is only the default for a new site;
+    # each site's own rate lives in the Supabase `sites` table.
+    DEFAULT_RATE_PER_UNIT: float = float(os.getenv("DEFAULT_RATE_PER_UNIT", "100"))
+    DEFAULT_CURRENCY: str = "SGD"
+
+    # Confidence meter (backend/services/confidence_service.py): starts at 100, each issue subtracts
+    # its penalty, floored at 0. A camera is penalised once, for its most serious issue.
+    CONFIDENCE_PENALTY_NO_FOOTAGE: int = 25      # a configured camera has no frame this week
+    CONFIDENCE_PENALTY_NOT_IN_VIEW: int = 25     # the camera's frame does not show the site
+    CONFIDENCE_PENALTY_OCCLUDED: int = 20        # foreground objects hide a quarter or more of the ground
+    CONFIDENCE_PENALTY_SINGLE_SOURCE: int = 15   # only one camera reading counted
+    CONFIDENCE_PENALTY_DISPUTE: int = 25         # cameras disagree by more than DISPARITY_THRESHOLD
+    CONFIDENCE_PENALTY_REVISED: int = 5          # cameras disagreed and were re-checked against each other
+    CONFIDENCE_PENALTY_PROGRESS_DROP: int = 10   # a camera reported less cleared ground than last week
 
     # Agent & AI Engine
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")

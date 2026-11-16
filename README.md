@@ -109,7 +109,7 @@ The source videos (`*.mp4`) are never uploaded; they stay as local files on the 
 
 One-time setup:
 
-1. **Supabase**: create a project and run the table SQL (below) in the SQL Editor. Add `SUPABASE_URL` and
+1. **Supabase**: create a project and run every file in `supabase/migrations/` (in name order) in the SQL Editor. Add `SUPABASE_URL` and
    `SUPABASE_SERVICE_KEY` (the secret key) to `.env`. The key is for the backend only; never put it in the frontend.
 2. **Google Cloud Storage**: create a private bucket with public access prevention on, add `GCS_BUCKET` and
    `GCP_PROJECT_ID` to `.env`, then log in once with `gcloud auth application-default login` (no key file).
@@ -118,18 +118,28 @@ One-time setup:
    It is safe to repeat, and never changes or deletes local files. The app itself no longer reads those folders.
 4. Restart the backend.
 
-```sql
-create table timeline_manifests (zone_id text primary key, manifest jsonb not null, updated_at timestamptz not null default now());
-create table week_records (zone_id text not null, week int not null, date date not null, record jsonb not null, updated_at timestamptz not null default now(), primary key (zone_id, week));
-create table clock_states (camera_id text primary key, state jsonb not null, updated_at timestamptz not null default now());
-create table uploaded_baselines (camera_id text primary key, baseline jsonb not null);
-create table insight_narratives (cache_key text primary key, narrative jsonb not null, created_at timestamptz not null default now());
-alter table timeline_manifests enable row level security;
-alter table week_records enable row level security;
-alter table clock_states enable row level security;
-alter table uploaded_baselines enable row level security;
-alter table insight_narratives enable row level security;
+### Sites, payments and confidence
+
+`sites`, `zones`, `cameras`, `weekly_progress` and `payments` are filled from the measured weeks already in
+`week_records`:
+
+```powershell
+python -m backend.scripts.seed_supabase          # dry run: prints every week's progress, confidence and payment
+python -m backend.scripts.seed_supabase --apply  # writes; safe to repeat
 ```
+
+- **Payment** = quantity × rate. Quantity is new progress above the highest level already reached × site area
+  (m², or × excavation depth for m³), so a noisy dip and recovery is not paid twice. Each site's unit, rate,
+  area and depth are columns of the `sites` table; edit them there and re-run the seed.
+- **Site areas are placeholders** (civil 21,000 m², Spidle 3,000 m², Cambridge 5,000 m², split into equal
+  zones) until real surveyed figures are entered; `area_is_placeholder` stays true until then.
+- **Confidence** starts at 100 and drops for each camera with no footage, the site out of view or the view
+  obstructed, for a single-camera or disputed verdict, and for revised readings or a reported drop in progress
+  (weights: `CONFIDENCE_PENALTY_*` in `backend/config.py`). Every deduction is stored with its reason.
+- Payments already issued, acknowledged or disputed are never recomputed.
+- `audit_log` is append-only: a trigger rejects every UPDATE, DELETE and TRUNCATE.
+
+The table SQL is in [`supabase/migrations/`](supabase/migrations/). Run the files in name order in the SQL Editor.
 
 Row-level security is on with no policies, so only the backend's secret key can read or write.
 OpenCV, ffmpeg and Gemini need real files, so frames and clips are worked on in a scratch folder in the system
