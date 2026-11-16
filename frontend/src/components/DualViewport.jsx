@@ -262,12 +262,12 @@ export default function DualViewport({
         : null;
 
   return (
-    <section aria-label="Daily Footage" className="space-y-4">
+    <section aria-label="Site Change Analysis" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-base font-semibold text-ink flex items-center gap-2">
             <Camera className="w-4 h-4 text-accent" />
-            Daily Footage
+            Site Change Analysis
           </h2>
           <p className="text-xs text-muted">
             Each camera's footage at about 12:00 on the selected date, with the timestamp burned into the frame. Weekly
