@@ -194,6 +194,14 @@ class Settings(BaseSettings):
     MONTH_COMPARISON_DAYS: int = 28  # "last month" reference: the latest usable frame at least this many days back
     MAX_BASELINE_UPLOAD_BYTES: int = 20 * 1024 * 1024
 
+    # Storage. "local" keeps every record and image on this machine. "supabase" keeps records in
+    # Supabase Postgres and images/clips in a Google Cloud Storage bucket (see backend/services/cloud.py).
+    STORAGE_BACKEND: str = os.getenv("STORAGE_BACKEND", "local").strip().lower()
+    SUPABASE_URL: str = os.getenv("SUPABASE_URL", "")
+    SUPABASE_SERVICE_KEY: str = os.getenv("SUPABASE_SERVICE_KEY", "")
+    GCS_BUCKET: str = os.getenv("GCS_BUCKET", "")
+    GCP_PROJECT_ID: str = os.getenv("GCP_PROJECT_ID", "")
+
     # Agent & AI Engine
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
     GEMINI_MODEL: str = "gemini-3.8-flash"
