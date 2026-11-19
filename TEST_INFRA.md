@@ -119,7 +119,7 @@ Every test assertion in this infrastructure is strictly grounded in an authorita
 - **Input**: Sequential slice requests for the same date `2025-10-14`
 - **Derivation**: Explorer Survey 2 § 2.4
 - **Expected Assertions**:
-  - First invocation creates `backend/media/clips/investigate_2025-10-14.mp4` (or `clip_2025-10-14.mp4`).
+  - First invocation creates `clips/investigate_2025-10-14.mp4` in the Google Cloud Storage bucket (or `clip_2025-10-14.mp4`).
   - Second invocation detects existing clip on disk, reuses path without re-encoding, and completes in < 50ms.
   - File integrity and modification timestamp remain valid.
 

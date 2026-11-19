@@ -26,7 +26,7 @@ from backend.config import settings
 from backend.models.schemas import ChatAttachment, CategorizedChange, ExecutiveBriefing, InsightsNarrative, InsightsResponse
 from backend.services.calendar_service import calendar_service
 from backend.services.clip_service import make_clip
-from backend.services.cloud import supabase_client, use_cloud
+from backend.services.cloud import supabase_client
 from backend.services.insights_service import EVENT_TYPES, insights_service
 from backend.services.timeline_service import timeline_service
 from backend.services.video_clock import NoFootageError
@@ -38,36 +38,29 @@ async def _resolve_session(maybe_session):
         return await maybe_session
     return maybe_session
 
-NARRATIVE_DIR = Path(settings.DATA_DIR) / "insights"
+# Briefings are stored in the insight_narratives table, keyed by the file name without .json.
+# NARRATIVE_DIR is only a naming prefix; nothing is read from or written to a folder.
+NARRATIVE_DIR = Path("insights")
 
 M = TypeVar("M", bound=BaseModel)
 
 
 def _cache_has(path: Path) -> bool:
-    """Is there a stored briefing for this cache path? Local: a file. Cloud: a row keyed by the file name without .json."""
-    if use_cloud():
-        return bool(supabase_client().table("insight_narratives").select("cache_key").eq("cache_key", path.stem).execute().data)
-    return path.exists()
+    """Is there a stored briefing for this cache path? A row keyed by the file name without .json."""
+    return bool(supabase_client().table("insight_narratives").select("cache_key").eq("cache_key", path.stem).execute().data)
 
 
 def _cache_read(path: Path, model: Type[M]) -> M:
     """Raises ValidationError if the stored record does not match the model."""
-    if use_cloud():
-        rows = supabase_client().table("insight_narratives").select("narrative").eq("cache_key", path.stem).execute().data
-        return model.model_validate(rows[0]["narrative"])
-    return model.model_validate_json(path.read_text(encoding="utf-8"))
+    rows = supabase_client().table("insight_narratives").select("narrative").eq("cache_key", path.stem).execute().data
+    return model.model_validate(rows[0]["narrative"])
 
 
 def _cache_write(path: Path, record: BaseModel) -> None:
-    if use_cloud():
-        supabase_client().table("insight_narratives").upsert(
-            {"cache_key": path.stem, "narrative": json.loads(record.model_dump_json())}
-        ).execute()
-        return
-    NARRATIVE_DIR.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix(".tmp")
-    temp.write_text(record.model_dump_json(indent=2), encoding="utf-8")
-    temp.replace(path)
+    supabase_client().table("insight_narratives").upsert(
+        {"cache_key": path.stem, "narrative": json.loads(record.model_dump_json())}
+    ).execute()
+
 MAX_EVENTS_IN_TOOL = 30
 
 DATA_LIMITS = (

@@ -2,8 +2,8 @@
 Runs the timeline rebuild in the background so it can be started and watched from the frontend.
 
 One rebuild at a time. The job runs on the server's event loop as a task; state is kept in memory,
-so it resets if the server restarts (a half-finished rebuild leaves only the staging folder, which
-the next rebuild clears; the live timeline is never touched until every week succeeds).
+so it resets if the server restarts. A rebuild is held in memory and written to Supabase only when
+every week has succeeded, so a failed or interrupted rebuild leaves the stored timeline untouched.
 """
 import asyncio
 import datetime

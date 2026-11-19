@@ -99,12 +99,13 @@ Do not commit `.env`.
 
 Open http://localhost:5173.
 
-## Cloud storage (optional)
+## Cloud storage (required)
 
-By default everything is stored on your machine (`STORAGE_BACKEND=local`). To share the results across
-machines, set `STORAGE_BACKEND=supabase`: records go to Supabase Postgres, and keyframes, clips and uploaded
-baseline images go to a private Google Cloud Storage bucket under the same paths as `backend/media/`.
-The source videos (`*.mp4`) are never uploaded; they stay on the machine that builds timelines.
+Records (weekly measurements, clocks, uploaded-baseline index, AI briefings) are stored only in Supabase
+Postgres. Keyframes, clips and uploaded baseline images are stored only in a private Google Cloud Storage
+bucket. There is no local storage mode, and the backend refuses to start if `SUPABASE_URL`,
+`SUPABASE_SERVICE_KEY`, `GCS_BUCKET` or `GCP_PROJECT_ID` is missing (the error names what is missing).
+The source videos (`*.mp4`) are never uploaded; they stay as local files on the machine that builds timelines.
 
 One-time setup:
 
@@ -112,9 +113,10 @@ One-time setup:
    `SUPABASE_SERVICE_KEY` (the secret key) to `.env`. The key is for the backend only; never put it in the frontend.
 2. **Google Cloud Storage**: create a private bucket with public access prevention on, add `GCS_BUCKET` and
    `GCP_PROJECT_ID` to `.env`, then log in once with `gcloud auth application-default login` (no key file).
-3. **Copy existing data**: `python -m backend.migrate_to_supabase` is a dry run that lists what it would send;
-   add `--apply` to send it. It is safe to repeat, and never changes or deletes local files.
-4. Set `STORAGE_BACKEND=supabase` and restart. Set it back to `local` to undo.
+3. **Copy existing data (once)**: `python -m backend.migrate_to_supabase` reads the old files still in
+   `backend/data/` and `backend/media/` and is a dry run that lists what it would send; add `--apply` to send it.
+   It is safe to repeat, and never changes or deletes local files. The app itself no longer reads those folders.
+4. Restart the backend.
 
 ```sql
 create table timeline_manifests (zone_id text primary key, manifest jsonb not null, updated_at timestamptz not null default now());
@@ -130,8 +132,9 @@ alter table insight_narratives enable row level security;
 ```
 
 Row-level security is on with no policies, so only the backend's secret key can read or write.
-`backend/media/` stays the local working copy: a file this machine lacks is downloaded from the bucket the first
-time it is needed.
+OpenCV, ffmpeg and Gemini need real files, so frames and clips are worked on in a scratch folder in the system
+temp directory (outside the repository). A file is removed from it right after it is uploaded, and the folder is
+emptied when the backend starts. The bucket is the only lasting copy.
 
 ## API
 

@@ -221,7 +221,7 @@ flowchart TD
     N4 -- No --> N6["AGENT: InsightsAnalyst"]
     N6 --> N6B["Write briefing from facts only, quote exactly, never invent"]
     N6B --> N7["Output: summary, highlights, caveats, recommendation"]
-    N7 --> N8["Cache to backend/data/insights/ keyed by hash"]
+    N7 --> N8["Cache in Supabase (insight_narratives) keyed by hash"]
 ```
 
 ### Chat Assistant

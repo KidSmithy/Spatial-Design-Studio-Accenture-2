@@ -15,7 +15,7 @@ from backend.services.video_clock import Located, NoFootageError, Reader, VideoC
 
 class FootageService:
     def __init__(self, reader: Reader):
-        store = make_clock_store(settings.CLOCKS_DIR)
+        store = make_clock_store()
         self.clocks: Dict[str, VideoClock] = {c.id: VideoClock(c, store, reader) for c in settings.CAMERAS}
 
     async def spans(self) -> Dict[str, Tuple[datetime.datetime, datetime.datetime]]:

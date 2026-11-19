@@ -18,7 +18,6 @@ import asyncio
 import datetime as _dt
 import json
 import logging
-import os
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -29,7 +28,7 @@ from pydantic import BaseModel
 
 from backend.config import CameraConfig, settings
 from backend.models.schemas import FrameTimestamp
-from backend.services.cloud import supabase_client, use_cloud
+from backend.services.cloud import supabase_client
 
 log = logging.getLogger(__name__)
 
@@ -63,37 +62,8 @@ class ClockState(BaseModel):
     unreadable: List[int]
 
 
-class ClockStore:
-    """One JSON file per camera. Only this class touches the files."""
-
-    def __init__(self, directory: Path):
-        self.directory = Path(directory)
-
-    def _path(self, camera_id: str) -> Path:
-        return self.directory / f"{camera_id}.json"
-
-    def where(self, camera_id: str) -> str:
-        return str(self._path(camera_id))
-
-    def load(self, camera_id: str) -> Optional[ClockState]:
-        path = self._path(camera_id)
-        if not path.exists():
-            return None
-        try:
-            return ClockState.model_validate_json(path.read_text(encoding="utf-8"))
-        except ValueError as exc:
-            raise ClockError(f"{path} is not a valid clock file ({exc}). Delete it to rebuild.") from exc
-
-    def save(self, state: ClockState) -> None:
-        self.directory.mkdir(parents=True, exist_ok=True)
-        path = self._path(state.camera_id)
-        tmp = path.with_suffix(".json.tmp")
-        tmp.write_text(state.model_dump_json(indent=2), encoding="utf-8")
-        os.replace(tmp, path)
-
-
 class SupabaseClockStore:
-    """Same methods as ClockStore, with one row per camera in the clock_states table."""
+    """One row per camera in the clock_states table. Only this class touches the clocks."""
 
     def where(self, camera_id: str) -> str:
         return f"the clock_states row for {camera_id} in Supabase"
@@ -115,9 +85,8 @@ class SupabaseClockStore:
         }).execute()
 
 
-def make_clock_store(directory: Path):
-    """Supabase in cloud mode, the local folder otherwise."""
-    return SupabaseClockStore() if use_cloud() else ClockStore(directory)
+def make_clock_store() -> SupabaseClockStore:
+    return SupabaseClockStore()
 
 
 Reader = Callable[[bytes, Optional[str]], Awaitable[FrameTimestamp]]
@@ -131,7 +100,7 @@ class Located:
 
 
 class VideoClock:
-    def __init__(self, camera: CameraConfig, store: ClockStore, reader: Reader):
+    def __init__(self, camera: CameraConfig, store: SupabaseClockStore, reader: Reader):
         self.camera = camera
         self._store = store
         self._reader = reader

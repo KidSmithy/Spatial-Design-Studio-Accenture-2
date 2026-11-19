@@ -6,6 +6,7 @@ import datetime
 from fastapi.concurrency import run_in_threadpool
 
 from backend.config import settings
+from backend.services import media_store
 from backend.models.schemas import ClipResponse
 from backend.services.calendar_service import calendar_service
 from backend.services.footage_service import footage_service
@@ -42,7 +43,7 @@ async def make_clip(date_text: str, camera_id: str) -> ClipResponse:
         raise UnknownCamera(f"Unknown camera {camera_id!r}. Cameras: {[c.id for c in settings.CAMERAS]}")
 
     clean_date = day.strftime("%Y%m%d")
-    existing_clips = sorted(settings.CLIPS_DIR.glob(f"{camera.id}_{clean_date}*_web.mp4"))
+    existing_clips = await run_in_threadpool(media_store.find, settings.CLIPS_DIR, f"{camera.id}_{clean_date}*_web.mp4")
     if existing_clips:
         clip_path = existing_clips[0]
         keyframe_name = clip_path.stem.replace("_web", "") + ".jpg"
@@ -57,7 +58,7 @@ async def make_clip(date_text: str, camera_id: str) -> ClipResponse:
             camera_id=camera.id,
             camera_label=camera.label,
             timestamp=ts,
-            frame_url=f"/media/frames/{keyframe_path.name}" if keyframe_path.exists() else f"/media/clips/{clip_path.name}",
+            frame_url=f"/media/frames/{keyframe_path.name}" if await run_in_threadpool(media_store.exists, keyframe_path) else f"/media/clips/{clip_path.name}",
             video_url=f"/media/clips/{clip_path.name}",
             duration_seconds=5.5,
             resolution="1280x720",

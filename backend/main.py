@@ -15,18 +15,20 @@ if str(BACKEND_DIR) not in sys.path:
 
 from backend.config import settings
 from backend.routers import kpi_router, timeline_router, investigate_router, clips_router, insights_router, chat_router, baseline_router
+from starlette.background import BackgroundTask
+
 from backend.services import media_store
+from backend.services.cloud import missing_settings, require_settings
 from backend.services.timeline_service import TimelineNotBuilt
 from backend.services.week_store import TimelineCacheError
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Ensure media directories exist
-    settings.MEDIA_DIR.mkdir(parents=True, exist_ok=True)
-    settings.CLIPS_DIR.mkdir(parents=True, exist_ok=True)
-    settings.FRAMES_DIR.mkdir(parents=True, exist_ok=True)
-    settings.BASELINES_DIR.mkdir(parents=True, exist_ok=True)
+    # Supabase and Google Cloud Storage are required: refuse to start if a setting is missing
+    require_settings()
+    # The scratch folder only holds temporary working copies; start it empty
+    media_store.clear_scratch()
     yield
 
 
@@ -56,17 +58,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Serve 5.5s MP4 clips and JPEG-95 milestone keyframes from backend/media/. A file this machine does
-# not have yet is first downloaded from the cloud bucket (cloud mode only), then served from disk.
+# Serve 5.5s MP4 clips and JPEG-95 milestone keyframes from the bucket. The file is downloaded to the
+# scratch folder, sent, and removed again once the response has been sent.
 @app.get("/media/{file_path:path}", include_in_schema=False)
 def serve_media(file_path: str):
-    root = settings.MEDIA_DIR.resolve()
+    root = settings.SCRATCH_DIR.resolve()
     target = (root / file_path).resolve()
     if root not in target.parents:
         raise HTTPException(status_code=404, detail="Not found")
-    if not target.is_file() and not media_store.ensure_local(target):
+    if not media_store.ensure_local(target):
         raise HTTPException(status_code=404, detail="Not found")
-    return FileResponse(target)
+    return FileResponse(target, background=BackgroundTask(target.unlink, missing_ok=True))
 
 # Register REST API routers
 app.include_router(kpi_router, prefix="/api", tags=["kpi"])
@@ -99,7 +101,7 @@ def health_check():
         "status": "HEALTHY",
         "cameras": {c.id: c.path.exists() for c in settings.CAMERAS},
         "gemini_configured": bool(settings.GEMINI_API_KEY),
-        "storage_backend": settings.STORAGE_BACKEND,
+        "cloud_settings_missing": missing_settings(),
     }
 
 

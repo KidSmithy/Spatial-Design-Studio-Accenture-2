@@ -4,14 +4,14 @@ This module reads only stored data: it never opens a video or calls a model. Mis
 inconsistent data raises.
 """
 import datetime
-from typing import Dict, List, Optional, Tuple, Union
+from typing import Dict, List, Optional, Tuple
 
 from backend.config import settings
 from backend.models.schemas import (
     EXCLUDED_NO_FOOTAGE, VERDICT_AGREEMENT,
     CameraCoverage, KpiResponse, MilestoneCamera, MilestoneItem, TimelineManifest, TimelineResponse, WeekRecord,
 )
-from backend.services.week_store import SupabaseWeekStore, TimelineCacheError, WeekStore, make_week_store
+from backend.services.week_store import SupabaseWeekStore, TimelineCacheError, make_week_store
 
 NOT_BUILT = "timeline not built, run `python -m backend.build_timeline`"
 
@@ -21,7 +21,7 @@ class TimelineNotBuilt(RuntimeError):
 
 
 class TimelineService:
-    def __init__(self, store: Union[WeekStore, SupabaseWeekStore]):
+    def __init__(self, store):
         self.store = store
 
     # ---- storage pass-through ---------------------------------------------------------------
@@ -170,4 +170,4 @@ class TimelineService:
         )
 
 
-timeline_service = TimelineService(make_week_store("civil", settings.TIMELINE_DIR))
+timeline_service = TimelineService(make_week_store("civil"))
