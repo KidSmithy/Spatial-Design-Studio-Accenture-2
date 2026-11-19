@@ -1,0 +1,38 @@
+{
+  "headline": "Site progress rose from 0.0% to 12.0% during January 2026 as structural demolition began on Cambridge Hall.",
+  "summary": "During the first three weeks of January 2026, demolition progress remained at 0.0% as heavy excavators were staged, perimeter fencing was installed, and interior abatement began. Active structural demolition commenced by 2026-01-22, bringing progress to 8.0% as window frames were removed and mechanical teardown started on the building's left wing. By 2026-01-29, progress reached 12.0% after an entire structural bay on the far left was demolished down to ground level. All five milestones during the period were evaluated from a single counted camera.",
+  "key_findings": [
+    "Progress held at 0.0% through 2026-01-15 while heavy excavators staged and interior gutting took place.",
+    "Progress rose 8.0 points to 8.0% on 2026-01-22 with window removal and initial collapse of the left wing.",
+    "Progress reached 12.0% on 2026-01-29 as an entire structural bay was reduced to ground-level rubble.",
+    "All 5 milestones in the period were classified as SINGLE_SOURCE relying on one elevated camera."
+  ],
+  "recommendations": [
+    "Inspect site perimeter fencing and debris containment around the active left wing rubble pile.",
+    "Assess if additional camera views can be added to remove the single-source limitation."
+  ],
+  "caveats": [
+    "All 5 weekly milestones were evaluated from a single counted camera monitoring Cambridge Hall.",
+    "Each milestone is based on a single noon snapshot per week rather than continuous site observation.",
+    "Progress figures represent visual estimates against each camera's baseline view."
+  ],
+  "executive": {
+    "headline": "Site progress rose to 12.0% (+12.0 pts) on 2026-01-29 (Single camera source: Cambridge Hall Demolition)",
+    "key_changes": [
+      {
+        "category": "PREPARATION",
+        "text": "Excavators were staged by 2026-01-08 and perimeter fencing was placed alongside interior abatement by 2026-01-15."
+      },
+      {
+        "category": "DEMOLITION",
+        "text": "Window openings were hollowed out and an entire structural bay on the far left was demolished to ground level by 2026-01-29."
+      }
+    ],
+    "action_items": [
+      "Monitor masonry and concrete rubble accumulation at the demolished left wing bay."
+    ],
+    "disclaimers": [
+      "Progress is visually estimated from a single elevated camera sampled once weekly at noon."
+    ]
+  }
+}

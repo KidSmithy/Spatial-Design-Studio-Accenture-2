@@ -41,7 +41,20 @@ class ZoneConfig(BaseModel):
 
     @property
     def video_path(self) -> Path:
-        return PROJECT_ROOT / self.video_filename
+        primary = PROJECT_ROOT / self.video_filename
+        if primary.exists():
+            return primary
+        # Fallback to alternate/original YouTube filenames if present
+        fallbacks = {
+            "cambridge": ["*[Cc]ambridge*.mp4", "*VkA5Fi1W3T4*.mp4"],
+            "spidle": ["*[Ss]pidle*.mp4", "*xCbJcuo0Fp4*.mp4"],
+            "civil": ["video1.mp4"],
+        }
+        for pattern in fallbacks.get(self.id, []):
+            matches = list(PROJECT_ROOT.glob(pattern))
+            if matches:
+                return matches[0]
+        return primary
 
 
 class Settings(BaseSettings):

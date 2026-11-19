@@ -1,0 +1,39 @@
+{
+  "headline": "Demolition progress increased by 56.0 points to 68.0% on 2026-02-05 based on a single camera monitoring Cambridge Hall.",
+  "summary": "During Week 6 on 2026-02-05, site progress rose from 12.0% to 68.0%, representing a 56.0-point advance. Extensive structural takedown collapsed the central and western sections of Cambridge Hall into low first-floor wall segments and large piles of rubble. A Komatsu excavator was positioned within the cleared courtyard footprint behind the debris, while the eastern wing remained upright. At the end of the period, surface scraped was recorded at 12.0% and boxed trees remained at 0.",
+  "key_findings": [
+    "On 2026-02-05, demolition progress jumped +56.0 points from 12.0% to 68.0%.",
+    "Extensive structural takedown collapsed the central and left building wings to low first-floor wall segments, leaving only the eastern wing standing.",
+    "A Komatsu excavator is stationed in the cleared courtyard footprint behind the rubble.",
+    "Surface scraped reached 12.0% with 0 boxed trees recorded."
+  ],
+  "recommendations": [
+    "Inspect the structural stability of the remaining upright eastern wing of Cambridge Hall.",
+    "Verify debris management and hauling plans for the large rubble piles in the central and western footprints."
+  ],
+  "caveats": [
+    "Readings rely on a single counted camera (verdict SINGLE_SOURCE), meaning no secondary angle is available to cross-verify the figures.",
+    "Data reflects a single noon snapshot on 2026-02-05 rather than continuous monitoring.",
+    "Percentages are visual estimates made by a vision model reflecting solely what is in the camera's field of view."
+  ],
+  "executive": {
+    "headline": "Site progress rose to 68.0% (+56.0 pts) on 2026-02-05 (Single camera source: Cambridge Hall Demolition)",
+    "key_changes": [
+      {
+        "category": "DEMOLITION",
+        "text": "The central and western portions of Cambridge Hall were collapsed to low first-floor wall segments and debris, leaving the eastern wing upright."
+      },
+      {
+        "category": "OPERATIONS",
+        "text": "A Komatsu excavator is positioned within the cleared courtyard footprint behind the debris piles."
+      }
+    ],
+    "action_items": [
+      "Review structural safeguards for the remaining upright eastern wing before continuing takedown activities."
+    ],
+    "disclaimers": [
+      "Single camera source view sampled once per week at noon.",
+      "Progress figures are model-based visual estimates limited to visible site areas."
+    ]
+  }
+}

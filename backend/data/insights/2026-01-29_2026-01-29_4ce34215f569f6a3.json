@@ -1,0 +1,41 @@
+{
+  "headline": "Demolition progress at Cambridge Hall reached 12.0% on 2026-01-29, increasing by 4.0 points from the previous week.",
+  "summary": "In Week 5 (2026-01-29), recorded site progress rose from 8.0% to 12.0% based on a single monitoring camera. Mechanical demolition advanced on Cambridge Hall's outer wing, demolishing an entire structural bay on the far left down to ground level. All window openings along the multistory brick facade are stripped hollow, and a substantial pile of concrete, masonry, and steel rubble has accumulated on the far left. Surface scraped remained at 0.0% and boxed trees remained at 0.",
+  "key_findings": [
+    "Site progress increased by 4.0 points from 8.0% to 12.0% on 2026-01-29.",
+    "An entire structural bay on the far left was brought down to ground level by mechanical demolition.",
+    "All window openings along the multistory brick facade are stripped hollow.",
+    "Surface scraped is at 0.0% and highest seen boxed trees remains at 0."
+  ],
+  "recommendations": [
+    "Review site clearance operations for the substantial pile of concrete, masonry, and steel rubble accumulated on the far left."
+  ],
+  "caveats": [
+    "Progress relies on a single counted camera (Cambridge Hall Demolition), marked as SINGLE_SOURCE.",
+    "Each week is evaluated via a single snapshot taken around 12:00 rather than continuous monitoring.",
+    "Progress reflects visual estimates against the camera's individual baseline and only covers its field of view."
+  ],
+  "executive": {
+    "headline": "Site progress rose to 12.0% (+4.0 pts) on 2026-01-29 (Single camera source: Cambridge Hall Demolition)",
+    "key_changes": [
+      {
+        "category": "DEMOLITION",
+        "text": "Mechanical demolition took down an entire structural bay on the outer wing to ground level on the far left."
+      },
+      {
+        "category": "FACADE",
+        "text": "All window openings across the multistory brick facade have been stripped hollow."
+      },
+      {
+        "category": "DEBRIS",
+        "text": "A substantial pile of concrete, masonry, and steel rubble accumulated on the far left of the building."
+      }
+    ],
+    "action_items": [
+      "Confirm clearance logistics for the masonry, concrete, and steel rubble on the far left."
+    ],
+    "disclaimers": [
+      "Data is limited to a single noon snapshot from one camera on 2026-01-29."
+    ]
+  }
+}
