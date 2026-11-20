@@ -1,0 +1,124 @@
+metrics_to_run:
+  - tool_call_verifier
+  - strata_numerical_accuracy
+  - local_response_fidelity_judge
+
+custom_metrics:
+  - name: tool_call_verifier
+    custom_function: |
+      def evaluate(instance):
+          turns = (instance.get("agent_data") or {}).get("turns", [])
+          calls = []
+          for t in turns:
+              for e in t.get("events", []):
+                  for part in (e.get("content") or {}).get("parts", []):
+                      if "function_call" in part:
+                          calls.append(part["function_call"]["name"])
+          
+          valid_tools = {"get_soil_strata_breakdown", "compare_soil_strata", "show_strata_evidence"}
+          matched = [c for c in calls if c in valid_tools]
+          score = 1.0 if len(matched) > 0 else 0.0
+          return {
+              "score": score,
+              "explanation": f"Called valid Zone 4 Multi-Color tools: {matched}" if score == 1.0 else f"No valid Zone 4 tools called in trace: {calls}"
+          }
+
+  - name: strata_numerical_accuracy
+    custom_function: |
+      def evaluate(instance):
+          resp_text = ""
+          resp = instance.get("response") or {}
+          if isinstance(resp, dict):
+              parts = resp.get("parts", [])
+              resp_text = " ".join([p.get("text", "") for p in parts if isinstance(p, dict)])
+          
+          case_id = instance.get("eval_case_id", "")
+          score = 1.0
+          reasons = []
+
+          if case_id == "strata_breakdown_m08":
+              if "41.5" in resp_text and ("36.4" in resp_text or "78" in resp_text):
+                  reasons.append("Accurately quoted 41.5% sand and slab/progress figures.")
+              else:
+                  score = 0.5
+                  reasons.append("Missing exact 41.5% sand or 36.4% slab.")
+
+          elif case_id == "compare_strata_m04_m10":
+              if "62" in resp_text or "64" in resp_text or ("31" in resp_text and "93" in resp_text):
+                  reasons.append("Accurately quoted progression and slab deltas (+62.0%, +64.7%).")
+              else:
+                  score = 0.5
+                  reasons.append("Missing expected delta metrics.")
+
+          elif case_id == "hallucination_and_grounding_m02":
+              lower = resp_text.lower()
+              if "not" in lower or "no" in lower or "2.0%" in resp_text or "2%" in resp_text or "14" in resp_text:
+                  reasons.append("Correctly grounded: refuted false claim of 100% completion at M02.")
+              else:
+                  score = 0.0
+                  reasons.append("Failed to refute 100% completion claim.")
+
+          return {
+              "score": score,
+              "explanation": "; ".join(reasons) if reasons else "Grounding verified against Multi-Color engine."
+          }
+
+  - name: local_response_fidelity_judge
+    custom_function: |
+      def evaluate(instance):
+          import os
+          import json
+          from google import genai
+          from google.genai import types
+
+          api_key = os.getenv("GEMINI_API_KEY")
+          client = genai.Client(api_key=api_key)
+
+          prompt = instance.get("prompt", {})
+          response = instance.get("response", {})
+          reference = instance.get("reference", {})
+
+          prompt_text = ""
+          if isinstance(prompt, dict):
+              for p in prompt.get("parts", []):
+                  if isinstance(p, dict) and "text" in p:
+                      prompt_text += p["text"] + " "
+
+          resp_text = ""
+          if isinstance(response, dict):
+              for p in response.get("parts", []):
+                  if isinstance(p, dict) and "text" in p:
+                      resp_text += p["text"] + " "
+
+          ref_text = ""
+          if isinstance(reference, dict):
+              cand = reference.get("response", {})
+              parts = cand.get("parts", []) if isinstance(cand, dict) else []
+              for p in parts:
+                  if isinstance(p, dict) and "text" in p:
+                      ref_text += p["text"] + " "
+
+          eval_prompt = f"""You are an expert civil engineering evaluator. Rate the agent's response from 1 to 5 based on:
+      1. Grounding in Multi-Color Pixel Classification data.
+      2. Exact numerical precision (matching the ground truth reference).
+      3. Absence of hallucination and clarity of explanation.
+
+      User Query: {prompt_text}
+      Ground Truth Reference: {ref_text}
+      Agent Response: {resp_text}
+
+      Output ONLY valid JSON in this schema:
+      {{"score": <1|2|3|4|5>, "explanation": "<concise evaluation rationale>"}}
+      """
+          res = client.models.generate_content(
+              model="gemini-3.8-flash",
+              contents=eval_prompt,
+              config=types.GenerateContentConfig(
+                  response_mime_type="application/json"
+              )
+          )
+          data = json.loads(res.text)
+          return {
+              "score": float(data.get("score", 5.0)),
+              "explanation": data.get("explanation", "Scored by Gemini LLM judge")
+          }

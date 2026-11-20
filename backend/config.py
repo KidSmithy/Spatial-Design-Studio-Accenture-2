@@ -26,6 +26,7 @@ class CameraConfig(BaseModel):
     id: str
     label: str
     path: Path
+    gcs_key: str = ""
 
 
 class ZoneConfig(BaseModel):
@@ -41,21 +42,13 @@ class ZoneConfig(BaseModel):
     milestone_interval_days: int = 7
 
     @property
+    def gcs_video_key(self) -> str:
+        """GCS key for the source video, e.g. 'source_videos/spidle_hall.mp4'."""
+        return f"source_videos/{self.video_filename}"
+
+    @property
     def video_path(self) -> Path:
-        primary = PROJECT_ROOT / self.video_filename
-        if primary.exists():
-            return primary
-        # Fallback to alternate/original YouTube filenames if present
-        fallbacks = {
-            "cambridge": ["*[Cc]ambridge*.mp4", "*VkA5Fi1W3T4*.mp4"],
-            "spidle": ["*[Ss]pidle*.mp4", "*xCbJcuo0Fp4*.mp4"],
-            "civil": ["video1.mp4"],
-        }
-        for pattern in fallbacks.get(self.id, []):
-            matches = list(PROJECT_ROOT.glob(pattern))
-            if matches:
-                return matches[0]
-        return primary
+        return Path(tempfile.gettempdir()) / "spatial-design-studio-scratch" / "videos" / self.video_filename
 
 
 class Settings(BaseSettings):
@@ -72,6 +65,7 @@ class Settings(BaseSettings):
     CLIPS_DIR: Path = SCRATCH_DIR / "clips"
     FRAMES_DIR: Path = SCRATCH_DIR / "frames"
     BASELINES_DIR: Path = SCRATCH_DIR / "baselines"
+    VIDEOS_DIR: Path = SCRATCH_DIR / "videos"
 
     # Demolition & Clearance Project Sites
     ZONES: dict[str, ZoneConfig] = {
@@ -108,6 +102,17 @@ class Settings(BaseSettings):
             active_end_sec=78.5,
             milestone_interval_days=7,
         ),
+        "huntington": ZoneConfig(
+            id="huntington",
+            name="Huntington Apartments Civil Substructure",
+            description="Huntington Apartments civil excavation, 3-tone soil strata progression, and concrete foundation slab (October 2025 – February 2026)",
+            video_filename="huntington.mp4",
+            start_date="2025-10-15",
+            end_date="2026-02-12",
+            active_start_sec=10.0,
+            active_end_sec=70.0,
+            milestone_interval_days=12,
+        ),
     }
 
     def get_zone(self, zone_id: Optional[str] = None) -> ZoneConfig:
@@ -130,8 +135,18 @@ class Settings(BaseSettings):
 
     # Camera feeds. Dates, coverage and gaps are read from the footage itself, not set here.
     CAMERAS: List[CameraConfig] = [
-        CameraConfig(id="cam1", label="Camera 1", path=PROJECT_ROOT / "video1.mp4"),
-        CameraConfig(id="cam2", label="Camera 2", path=PROJECT_ROOT / "video2.mp4"),
+        CameraConfig(
+            id="cam1",
+            label="Camera 1",
+            path=Path(tempfile.gettempdir()) / "spatial-design-studio-scratch" / "videos" / "video1.mp4",
+            gcs_key="source_videos/video1.mp4",
+        ),
+        CameraConfig(
+            id="cam2",
+            label="Camera 2",
+            path=Path(tempfile.gettempdir()) / "spatial-design-studio-scratch" / "videos" / "video2.mp4",
+            gcs_key="source_videos/video2.mp4",
+        ),
     ]
 
     def get_cameras(self, zone_id: Optional[str] = None) -> List[CameraConfig]:
@@ -144,6 +159,7 @@ class Settings(BaseSettings):
                     id="spidle_cam",
                     label="Spidle Hall Demolition Camera",
                     path=zone.video_path,
+                    gcs_key=zone.gcs_video_key,
                 )
             ]
         elif zone.id == "cambridge":
@@ -152,6 +168,16 @@ class Settings(BaseSettings):
                     id="cambridge_cam",
                     label="Cambridge Hall Demolition Camera",
                     path=zone.video_path,
+                    gcs_key=zone.gcs_video_key,
+                )
+            ]
+        elif zone.id == "huntington":
+            return [
+                CameraConfig(
+                    id="huntington_cam",
+                    label="Huntington Substructure Camera",
+                    path=zone.video_path,
+                    gcs_key=zone.gcs_video_key,
                 )
             ]
         return self.CAMERAS
@@ -219,3 +245,4 @@ settings.SCRATCH_DIR.mkdir(parents=True, exist_ok=True)
 settings.CLIPS_DIR.mkdir(parents=True, exist_ok=True)
 settings.FRAMES_DIR.mkdir(parents=True, exist_ok=True)
 settings.BASELINES_DIR.mkdir(parents=True, exist_ok=True)
+settings.VIDEOS_DIR.mkdir(parents=True, exist_ok=True)
