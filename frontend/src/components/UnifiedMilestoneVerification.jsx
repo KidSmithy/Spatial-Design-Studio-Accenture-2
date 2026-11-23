@@ -21,6 +21,7 @@ import BeforeAfterSlider from './BeforeAfterSlider';
 import ClipPlayer from './ClipPlayer';
 import CameraOfflinePlaceholder from './CameraOfflinePlaceholder';
 import ErrorBox from './ErrorBox';
+import SpidleStageViewer from './SpidleStageViewer';
 
 /**
  * UnifiedMilestoneVerification
@@ -332,6 +333,9 @@ export default function UnifiedMilestoneVerification({
           ))}
         </div>
       </section>
+
+      {/* Spidle only: 3D model of the demolition stage closest to this milestone */}
+      {zone === 'spidle' && <SpidleStageViewer milestoneDate={milestone.date} />}
 
       {/* Loading & Error States for Synthesis */}
       {narrativeState?.loading && (
