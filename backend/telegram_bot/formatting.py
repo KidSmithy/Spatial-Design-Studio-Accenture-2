@@ -137,7 +137,7 @@ def week_summary(s: dict, area_is_placeholder: bool) -> str:
         f"<b>{e(s['site_name'])}</b> · Week {s['week']}",
         f"<i>{span(s['period_start'], s['period_end'])}</i>",
         "",
-        f"📈 <b>{num(s['progress_percent'])}%</b> done  ({signed(s['delta_percent'])} this week)",
+        f"📈 {_progress_word(s['progress_percent'])}  ({signed(s['delta_percent'])} this week)",
         *confidence_line(s["confidence"]),
         *_pay_lines(s["payment"], area_is_placeholder),
         *_flags_block(s["flags"]),
@@ -153,11 +153,16 @@ def status(site: dict, flags: Sequence[dict]) -> str:
         f"<b>{e(site['name'])}</b> · Week {l['week']}",
         f"<i>latest, {day(l['date'])}</i>",
         "",
-        f"📈 <b>{num(l['progress_percent'])}%</b> done  ({signed(l['delta_percent'])} this week)",
+        f"📈 {_progress_word(l['progress_percent'])}  ({signed(l['delta_percent'])} this week)",
         *confidence_line(l["confidence"]),
         f"💵 <b>{money(site['total_amount'], site['currency'])}</b> payable to date",
         count,
     ])
+
+
+def _progress_word(pct: float) -> str:
+    """'✅ <b>Completed</b>' at 100%, otherwise '<b>8%</b> done'."""
+    return "✅ <b>Completed</b>" if pct >= 99.95 else f"<b>{num(pct)}%</b> done"
 
 
 def sites_list(sites: Sequence[dict]) -> str:
@@ -166,7 +171,8 @@ def sites_list(sites: Sequence[dict]) -> str:
     lines = ["<b>Your sites</b>", ""]
     for s in sites:
         l = s["latest"]
-        lines.append(f"🏗 {e(s['name'])}  ·  <b>{num(l['progress_percent'])}%</b>" if l else f"🏗 {e(s['name'])}  ·  not measured")
+        lines.append(f"🏗 {e(s['name'])}  ·  {_progress_word(l['progress_percent'])}" if l
+                     else f"🏗 {e(s['name'])}  ·  not measured")
     lines += ["", "Tap a site 👇"]
     return "\n".join(lines)
 

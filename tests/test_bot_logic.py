@@ -248,6 +248,12 @@ def test_short_flag_lines():
     assert fmt.money(129000.0) == "S$129,000" and fmt.money(12.5) == "S$12.50" and fmt.money(None) == "not measured"
 
 
+def test_finished_sites_say_completed():
+    site = lambda pct: {"name": "S", "latest": {"progress_percent": pct}}
+    text = fmt.sites_list([site(100.0), site(8.0)])
+    assert "✅ <b>Completed</b>" in text and "<b>8%</b> done" in text and "100%" not in text
+
+
 def test_html_is_escaped():
     assert fmt.e("<b>x</b> & y") == "&lt;b&gt;x&lt;/b&gt; &amp; y"
     assert fmt.bar(65) == "▰▰▰▰▰▰▰▱▱▱" and fmt.bar(0) == "▱" * 10 and fmt.bar(100) == "▰" * 10
