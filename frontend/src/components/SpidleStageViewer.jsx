@@ -6,18 +6,13 @@ import { SPIDLE_STAGES, nearestSpidleStage } from '../constants/spidleStages';
 // opacity (0.35) they add up to a near solid block that hides what is still standing, so the viewer lowers it.
 const REMOVED_OPACITY = 0.12;
 
-// Interactive 3D model of one Spidle demolition stage. Opens on the stage closest to the milestone date
-// and lets the user step through stages 1 to 8. Red translucent parts are already demolished.
-export default function SpidleStageViewer({ milestoneDate }) {
-  const [stage, setStage] = useState(() => nearestSpidleStage(milestoneDate));
+// Interactive 3D model for the week chosen in the week picker at the top of the page: the stage model
+// whose approximate date is closest to that week's date. Red translucent parts are already demolished.
+export default function SpidleStageViewer({ milestoneDate, milestoneWeek }) {
   const [status, setStatus] = useState('loading'); // loading | ready | error
   const viewerRef = useRef(null);
+  const stage = nearestSpidleStage(milestoneDate);
   const current = SPIDLE_STAGES.find((s) => s.stage === stage) || SPIDLE_STAGES[0];
-
-  // A different milestone opens on its own closest stage
-  useEffect(() => {
-    setStage(nearestSpidleStage(milestoneDate));
-  }, [milestoneDate]);
 
   // Load the viewer (and its 3D library) only when this panel is shown
   useEffect(() => {
@@ -66,7 +61,7 @@ export default function SpidleStageViewer({ milestoneDate }) {
         <model-viewer
           ref={viewerRef}
           src={current.url}
-          alt={`Illustrative 3D model of Spidle Hall at demolition stage ${current.stage} of 8`}
+          alt={`Illustrative 3D model of Spidle Hall for the week of ${milestoneDate}`}
           camera-controls=""
           touch-action="pan-y"
           shadow-intensity="0.6"
@@ -77,7 +72,7 @@ export default function SpidleStageViewer({ milestoneDate }) {
         </model-viewer>
 
         <span className="absolute top-2 left-2 bg-ink/80 text-white text-[10px] font-mono px-2 py-0.5 rounded pointer-events-none">
-          Stage {current.stage} of {SPIDLE_STAGES.length} · approx. date {current.date}
+          {milestoneWeek ? `Week ${milestoneWeek} · ` : ''}{milestoneDate} · model from approx. {current.date}
         </span>
         <span className="absolute top-2 right-2 bg-accent/90 text-white text-[10px] font-mono px-2 py-0.5 rounded font-bold pointer-events-none">
           Estimated demolished: {current.percent}%
@@ -94,32 +89,6 @@ export default function SpidleStageViewer({ milestoneDate }) {
           </div>
         )}
       </div>
-
-      <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Choose demolition stage">
-        {SPIDLE_STAGES.map((s) => (
-          <button
-            key={s.stage}
-            type="button"
-            onClick={() => setStage(s.stage)}
-            aria-pressed={s.stage === stage}
-            aria-label={`Show stage ${s.stage}`}
-            className={`w-8 h-8 rounded border text-xs font-mono font-semibold transition ${
-              s.stage === stage
-                ? 'bg-accent text-white border-accent'
-                : 'bg-canvas text-ink border-line hover:bg-line'
-            }`}
-          >
-            {s.stage}
-          </button>
-        ))}
-        <span className="text-[11px] font-mono text-muted ml-1">
-          Opened on the stage closest to {milestoneDate}
-        </span>
-      </div>
-
-      <p className="text-[11px] font-mono text-muted">
-        Illustrative model. Demolition stage and percentage estimated from site video, not measured.
-      </p>
     </section>
   );
 }
