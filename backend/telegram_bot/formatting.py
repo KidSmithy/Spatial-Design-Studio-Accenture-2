@@ -29,6 +29,8 @@ def day(iso: str) -> str:
 
 def span(start: str, end: str) -> str:
     a, b = datetime.date.fromisoformat(start[:10]), datetime.date.fromisoformat(end[:10])
+    if a == b:
+        return f"{b:%d %b %Y}"
     if a.year != b.year:
         return f"{a:%d %b %Y} – {b:%d %b %Y}"
     return f"{a:%d %b} – {b:%d %b %Y}"
@@ -208,7 +210,7 @@ Tap the buttons, or just type a question:
 /sites · pick a site
 /status · latest numbers
 /week 4 · one week
-/compare 2 6 · two weeks
+/compare 2 6 · what changed, week 2 → 6
 /payment 4 · what's payable
 /flags · open issues
 /flag z3 note · report from site 📷

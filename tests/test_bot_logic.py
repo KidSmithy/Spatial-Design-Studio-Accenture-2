@@ -127,6 +127,14 @@ def test_compare(env):
     assert "0% → <b>40%</b>  (+40)" in text and "<b>S$350,000</b> payable in between" in text
 
 
+def test_compare_without_weeks_uses_first_and_latest(env):
+    bot, store, _ = env
+    weeks = [p["week"] for p in store.list_progress("demo")]
+    assert f"Week {weeks[0]} → {weeks[-1]}" in bot.handle(dm(RTO), "compare", []).reply
+    assert f"Week 2 → {weeks[-1]}" in bot.handle(dm(RTO), "compare", ["2"]).reply
+    assert "Pick two different weeks" in bot.handle(dm(RTO), "compare", ["2", "2"]).reply
+
+
 def test_bad_input_is_explained(env):
     bot, _, _ = env
     assert "must be a number" in bot.handle(dm(RTO), "week", ["three"]).reply

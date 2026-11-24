@@ -265,19 +265,30 @@ class BotLogic:
     def compare(self, s: Sender, args: List[str]) -> Result:
         u = self._require(s)
         site, rest = self.resolve_site(s, u, args)
-        if len(rest) < 2:
-            raise BotError("Usage: /compare &lt;week a&gt; &lt;week b&gt; [site]")
-        a, b = sorted((_int(rest[0], "Week a"), _int(rest[1], "Week b")))
+        weeks = self._weeks(site["id"])
+        if len(weeks) < 2:
+            raise BotError(f"{site['name']} needs at least two measured weeks to compare.")
+        first, latest = weeks[0], weeks[-1]
+        if not rest:                                   # /compare        -> whole project so far
+            a, b = first, latest
+        elif len(rest) == 1:                           # /compare 4      -> week 4 up to the latest
+            a = _int(rest[0], "Week")
+            b = latest if a != latest else weeks[-2]
+        else:                                          # /compare 2 6
+            a, b = _int(rest[0], "Week a"), _int(rest[1], "Week b")
+        a, b = sorted((a, b))
         if a == b:
-            raise BotError("Pick two different weeks.")
+            raise BotError("Pick two different weeks, e.g. /compare 2 6.")
         sa, sb = self._summary(site["id"], a), self._summary(site["id"], b)
         pays = [p for p in self.store.list_payments(site["id"]) if a < p["week"] <= b]
         amounts = [float(p["amount"]) for p in pays if p.get("amount") is not None]
         between = round(sum(amounts), 2) if amounts and len(amounts) == len(pays) else None
         flags = [f for f in self.store.list_flags(site["id"]) if f.get("week") and a < f["week"] <= b]
         sid = site["id"]
+        quick = [(label, f"compare {sid} {x} {y}") for label, x, y in
+                 (("Last week", weeks[-2], latest), ("Whole project", first, latest)) if (x, y) != (a, b)]
         buttons = self._rows([(f"📅 Week {a}", f"week {sid} {a}"), (f"📅 Week {b}", f"week {sid} {b}")],
-                             self._home_row(u, sid))
+                             quick, self._home_row(u, sid))
         return Result(fmt.compare(site["name"], sa, sb, between, site["currency"], flags), site_id=sid, buttons=buttons)
 
     def payment(self, s: Sender, args: List[str]) -> Result:

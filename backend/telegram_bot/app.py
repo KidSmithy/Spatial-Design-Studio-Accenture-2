@@ -36,7 +36,7 @@ MAX_LEN = 4000  # Telegram's limit is 4096
 COMMANDS = [
     ("status", "Latest progress, confidence and flags"),
     ("week", "One week's summary, e.g. /week 4"),
-    ("compare", "What changed, e.g. /compare 2 6"),
+    ("compare", "What changed between two weeks (blank = whole project)"),
     ("payment", "Quantity x rate = amount, e.g. /payment 4"),
     ("flags", "Open flags for a site"),
     ("sites", "Your sites"),
@@ -63,7 +63,10 @@ class BotRuntime:
         self.store = store
         self.summaries = summaries
         self.logic = BotLogic(store, summaries)
-        builder = ApplicationBuilder().token(token).post_init(self._register_commands)
+        # Generous timeouts: slow or inspecting networks time out on python-telegram-bot's 5 s default.
+        builder = (ApplicationBuilder().token(token).post_init(self._register_commands)
+                   .connect_timeout(20).read_timeout(30).write_timeout(30).pool_timeout(20)
+                   .get_updates_connect_timeout(20).get_updates_read_timeout(40))
         if webhook:
             builder = builder.updater(None)
         self.application: Application = builder.build()
