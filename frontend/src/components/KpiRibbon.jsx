@@ -1,10 +1,12 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { TrendingUp, TreePine, Video, ShieldCheck, Layers } from 'lucide-react';
 import ErrorBox from './ErrorBox';
 import { HUNTINGTON_STRATA_METRICS } from './SoilStrataViewer';
 
 const card = 'bg-panel border border-line rounded-xl p-4 shadow-sm relative overflow-hidden flex flex-col justify-between';
 const label = 'text-xs font-medium text-muted uppercase tracking-wider';
+const title = 'text-sm font-bold text-ink uppercase tracking-wide';
 
 export default function KpiRibbon({ state, zone = 'civil' }) {
   if (state.loading) {
@@ -33,7 +35,7 @@ export default function KpiRibbon({ state, zone = 'civil' }) {
       <div className={card}>
         <div>
           <div className="flex items-center justify-between">
-            <span className={label}>{isHuntington ? 'Substructure Progress' : 'Progress Since Start'}</span>
+            <span className={title}>{isHuntington ? 'Substructure Progress' : 'Progress Since Start'}</span>
             <TrendingUp className="w-4 h-4 text-accent" />
           </div>
           <div className="mt-2 flex items-baseline gap-2">
@@ -62,7 +64,7 @@ export default function KpiRibbon({ state, zone = 'civil' }) {
         <div className={card}>
           <div>
             <div className="flex items-center justify-between">
-              <span className={label}>Cured Concrete Slab</span>
+              <span className={title}>Cured Concrete Slab</span>
               <Layers className="w-4 h-4 text-positive" />
             </div>
             <div className="mt-2 flex items-baseline gap-2">
@@ -78,11 +80,12 @@ export default function KpiRibbon({ state, zone = 'civil' }) {
         <div className={card}>
           <div>
             <div className="flex items-center justify-between">
-              <span className={label}>Boxed Trees Seen</span>
+              <span className={title}>Protected Trees Seen</span>
               <TreePine className="w-4 h-4 text-positive" />
             </div>
-            <div className="mt-2">
+            <div className="mt-2 flex items-baseline gap-1.5">
               <span className="text-3xl font-extrabold text-ink tracking-tight">{k.total_trees_boxed}</span>
+              <span className="text-sm text-muted">{k.total_trees_boxed === 1 ? 'tree' : 'trees'}</span>
             </div>
           </div>
           <p className="mt-3 text-[11px] text-muted">
@@ -94,29 +97,47 @@ export default function KpiRibbon({ state, zone = 'civil' }) {
       <div className={card}>
         <div>
           <div className="flex items-center justify-between">
-            <span className={label}>{isHuntington ? 'Camera & Optical Engine' : 'Camera Coverage'}</span>
+            <span className={title}>{isHuntington ? 'Camera & Optical Engine' : 'Camera Footage'}</span>
             <Video className="w-4 h-4 text-warn" />
           </div>
-          <div className="mt-2 space-y-1.5">
-            {k.cameras.map((c) => (
-              <div key={c.camera_id} className="text-xs font-mono">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-ink">{c.camera_label}</span>
-                  <span className={c.milestones_without_footage.length ? 'text-warn' : 'text-positive'}>
-                    {c.milestones_with_footage}/{k.weeks_measured} milestones
-                  </span>
+          {(() => {
+            const isBase = (c) => c.camera_id?.endsWith('_baseline') || /baseline/i.test(c.camera_label || '');
+            const baseCam = k.cameras.find(isBase);
+            const liveCams = k.cameras.filter((c) => !isBase(c));
+            const baseDate = (baseCam?.first_timestamp || k.timeline_start || '').slice(0, 10);
+            return (
+              <div className="mt-3 space-y-3">
+                <div>
+                  <div className={label}>Baseline Reference</div>
+                  <Link
+                    to={`/site/${zone}/insights`}
+                    className="text-sm font-semibold text-accent underline underline-offset-2 hover:opacity-80"
+                  >
+                    {baseDate} →
+                  </Link>
                 </div>
-                <div className="text-[10px] text-muted">
-                  {c.first_timestamp.slice(0, 10)} → {c.last_timestamp.slice(0, 10)}
-                </div>
+                {liveCams.map((c) => (
+                  <div key={c.camera_id}>
+                    <div className={label}>Current · {c.camera_label.replace(/\s*\(Current\)/i, '')}</div>
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-3xl font-extrabold text-positive tracking-tight">
+                        {c.milestones_with_footage}/{k.weeks_measured}
+                      </span>
+                      <span className="text-sm text-muted">weekly checks</span>
+                    </div>
+                    <div className="text-xs text-muted">
+                      {c.first_timestamp.slice(0, 10)} → {c.last_timestamp.slice(0, 10)}
+                    </div>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            );
+          })()}
         </div>
-        <p className="mt-3 text-[11px] text-muted">
+        <p className="mt-3 text-xs text-muted">
           {isHuntington
             ? `Project span ${k.total_project_days} days · 12-day reporting cycles · Zero fallbacks.`
-            : `Read from each video's own timestamps. Project span ${k.total_project_days} days.`}
+            : `From video timestamps · ${k.total_project_days} days`}
         </p>
       </div>
 
@@ -124,7 +145,7 @@ export default function KpiRibbon({ state, zone = 'civil' }) {
         <div className={card}>
           <div>
             <div className="flex items-center justify-between">
-              <span className={label}>Latest Ground Strata Mix</span>
+              <span className={title}>Latest Ground Strata Mix</span>
               <ShieldCheck className="w-4 h-4 text-accent" />
             </div>
             <div className="mt-2.5 w-full h-3 rounded-full overflow-hidden flex border border-line">
@@ -148,22 +169,34 @@ export default function KpiRibbon({ state, zone = 'civil' }) {
         <div className={card}>
           <div>
             <div className="flex items-center justify-between">
-              <span className={label}>Camera Agreement</span>
+              <span className={title}>Do the Cameras Agree?</span>
               <ShieldCheck className="w-4 h-4 text-accent" />
             </div>
-            <div className="mt-2 flex items-baseline gap-2">
-              {k.perspective_agreement_percent === null ? (
-                <span className="text-2xl font-bold text-ink">n/a</span>
-              ) : (
-                <span className="text-3xl font-extrabold text-ink tracking-tight">{k.perspective_agreement_percent}%</span>
-              )}
-            </div>
+            {k.perspective_agreement_percent === null ? (
+              <div className="mt-3">
+                <span className="inline-flex items-center px-3 py-1 rounded-full border border-line bg-canvas text-base font-bold text-muted">
+                  1 camera
+                </span>
+                <p className="mt-2 text-sm text-muted">No second camera to cross-check</p>
+              </div>
+            ) : (
+              <div className="mt-2">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="text-3xl font-extrabold text-ink tracking-tight">{k.perspective_agreement_percent}%</span>
+                  <span className="text-sm text-muted">of weeks</span>
+                </div>
+                <div className="mt-2 h-2 rounded-full bg-line overflow-hidden">
+                  <div
+                    className="h-full bg-positive"
+                    style={{ width: `${Math.min(100, Math.max(0, k.perspective_agreement_percent))}%` }}
+                  />
+                </div>
+              </div>
+            )}
           </div>
-          <p className="mt-3 text-[11px] text-muted">
-            {k.perspective_agreement_percent === null
-              ? 'No milestone had two usable cameras.'
-              : 'Milestones with two or more usable cameras whose readings agree within the dispute threshold.'}
-          </p>
+          {k.perspective_agreement_percent !== null && (
+            <p className="mt-3 text-xs text-muted">Based on weeks when both cameras worked</p>
+          )}
         </div>
       )}
     </section>

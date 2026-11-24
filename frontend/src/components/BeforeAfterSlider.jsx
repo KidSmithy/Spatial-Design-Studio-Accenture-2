@@ -41,7 +41,9 @@ export default function BeforeAfterSlider({
   const isDemolition = zone === 'spidle' || zone === 'cambridge';
 
   // Extract camera readings from current milestone
-  const milestoneCameras = milestone?.cameras || [];
+  const milestoneCameras = (milestone?.cameras || []).filter(
+    (c) => !c.is_baseline && !c.camera_id?.endsWith('_baseline') && !/baseline/i.test(c.camera_label || '')
+  );
 
   // Active camera reading
   const activeCamera = milestoneCameras[activeCamIndex] || milestoneCameras[0];
@@ -146,7 +148,7 @@ export default function BeforeAfterSlider({
 
         <div className="flex items-center gap-2">
           {/* Camera Perspective Tabs (if multi-camera) */}
-          {milestoneCameras.length > 1 && (
+          {milestoneCameras.length >= 1 && (
             <div className="inline-flex rounded-lg border border-line p-0.5 bg-canvas text-xs font-medium">
               {milestoneCameras.map((cam, idx) => (
                 <button
