@@ -1,25 +1,26 @@
 """
 What every bot command does, independent of Telegram: a command, its arguments and who sent it go
-in; the reply and any notifications to other chats come out. backend/telegram_bot/app.py adapts
-this to python-telegram-bot and writes every message in and out to the audit log.
+in; the reply (and any message to another user, e.g. an approval) comes out.
+backend/telegram_bot/app.py adapts this to python-telegram-bot and logs every query to audit_log.
 
-Roles: lead_rto (all sites; approves users, issues payments, links groups), rto (assigned sites;
-on-site reports), contractor (assigned sites; acknowledges or disputes issued payments).
+The bot is a private-chat query tool for RTOs: it answers questions about site progress,
+confidence, payments and flags from the stored measurements. It does not post to groups.
+
+Roles: lead_rto (every site; approves users), rto (assigned sites; can also file on-site reports).
 Users who have not been approved can only use /start and /help.
 """
 import datetime
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Callable, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from backend.config import settings
 from backend.services.site_store import SiteStore
 from backend.services.summary_service import NotFound, SummaryService
 from backend.telegram_bot import formatting as fmt
 
-ROLES = ("lead_rto", "rto", "contractor")
-RTO_ROLES = ("lead_rto", "rto")
+ROLES = ("lead_rto", "rto")
 
 
 class BotError(Exception):
@@ -32,11 +33,11 @@ class Sender:
     name: str
     username: Optional[str]
     chat_id: int
-    chat_type: str          # private | group | supergroup
+    chat_type: str          # private | group | supergroup | channel
 
     @property
-    def in_group(self) -> bool:
-        return self.chat_type in ("group", "supergroup")
+    def private(self) -> bool:
+        return self.chat_type == "private"
 
 
 @dataclass
@@ -55,10 +56,6 @@ class Result:
 
 def lead_ids_from_env() -> List[int]:
     return [int(x) for x in re.findall(r"\d+", settings.LEAD_RTO_TELEGRAM_IDS or "")]
-
-
-def _now() -> str:
-    return datetime.datetime.now(datetime.timezone.utc).isoformat()
 
 
 def _int(token: str, what: str) -> int:
@@ -85,6 +82,7 @@ class BotLogic:
         self.summaries = summaries
         self.lead_ids = list(lead_ids) if lead_ids is not None else lead_ids_from_env()
         self.save_photo = photo_saver
+        self.last_site: Dict[int, str] = {}   # user -> site last asked about (in memory; resets on restart)
 
     # ---- who is asking ----------------------------------------------------------------------
 
@@ -94,12 +92,13 @@ class BotLogic:
     def _require(self, s: Sender, roles: Sequence[str] = ROLES) -> dict:
         u = self.user(s)
         if u is None:
-            raise BotError("You are not registered. Send /start to the bot in a private chat first.")
+            raise BotError("You are not registered yet. Send /start first.")
         if not u["approved"]:
             raise BotError("Your access is waiting for the lead RTO's approval.")
         if u["role"] not in roles:
-            nice = {"lead_rto": "the lead RTO", "rto": "RTOs", "contractor": "contractors"}
-            raise BotError(f"Only {' or '.join(nice[r] for r in roles)} can do that (you are: {u['role']}).")
+            if u["role"] not in ROLES:
+                raise BotError(f"Your role ({u['role']}) no longer has access. Ask the lead RTO to re-approve you.")
+            raise BotError(f"Only the lead RTO can do that (you are: {u['role']}).")
         return u
 
     def site_ids_for(self, u: dict) -> List[str]:
@@ -108,7 +107,7 @@ class BotLogic:
         return self.store.tg_user_sites(u["telegram_user_id"])
 
     def resolve_site(self, s: Sender, u: dict, tokens: List[str]) -> Tuple[dict, List[str]]:
-        """Site named in the arguments, else this group's site, else the user's only site."""
+        """Site named in the arguments, else the site this user last asked about, else their only site."""
         sites = {x["id"]: x for x in self.store.list_sites()}
         allowed = self.site_ids_for(u)
         rest, named = [], None
@@ -117,15 +116,15 @@ class BotLogic:
                 named = t.lower()
             else:
                 rest.append(t)
-        if named is None and s.in_group:
-            linked = self.store.site_by_chat(s.chat_id)
-            named = linked["id"] if linked else None
+        if named is None and self.last_site.get(s.user_id) in allowed:
+            named = self.last_site[s.user_id]
         if named is None and len(allowed) == 1:
             named = allowed[0]
         if named is None:
             raise BotError("Which site? Add one of: " + ", ".join(allowed) if allowed else "You have no sites yet.")
         if named not in allowed:
-            raise BotError(f"You do not have access to '{named}'.")
+            raise BotError(f"You do not have access to '{fmt.e(named)}'.")
+        self.last_site[s.user_id] = named
         return sites[named], rest
 
     def _week_of(self, site: dict, tokens: List[str], what: str = "Week") -> int:
@@ -136,10 +135,6 @@ class BotLogic:
             raise BotError(f"{site['name']} has no measured weeks yet.")
         return progress[-1]["week"]
 
-    def _rto_chats(self, site_id: str, exclude: int) -> List[int]:
-        return [u["telegram_user_id"] for u in self.store.list_site_users(site_id, RTO_ROLES)
-                if u["telegram_user_id"] != exclude]
-
     def _summary(self, site_id: str, week: int) -> dict:
         try:
             return self.summaries.week(site_id, week)
@@ -149,17 +144,15 @@ class BotLogic:
     # ---- onboarding -------------------------------------------------------------------------
 
     def start(self, s: Sender) -> Result:
-        if s.in_group:
-            return Result("Send /start to me in a private chat to register.")
         u = self.store.create_tg_user(s.user_id, s.name, s.username)
         if s.user_id in self.lead_ids and not (u["approved"] and u["role"] == "lead_rto"):
-            u = self.store.approve_tg_user(s.user_id, "lead_rto", [], approved_by=None)
+            self.store.approve_tg_user(s.user_id, "lead_rto", [], approved_by=None)
             return Result(f"Welcome {fmt.e(s.name)}. You are set up as <b>lead RTO</b> with access to every site.\n\n" + fmt.HELP)
-        if u["approved"]:
-            return Result(f"Welcome back {fmt.e(s.name)} ({u['role']}). /help lists the commands.")
+        if u["approved"] and u["role"] in ROLES:
+            return Result(f"Welcome back {fmt.e(s.name)} ({u['role']}). Ask me anything about your sites, or /help.")
         notes = [Outgoing(lead, f"🆕 <b>{fmt.e(s.name)}</b>" + (f" (@{fmt.e(s.username)})" if s.username else "")
-                          + f" asked for access.\nApprove with:\n<code>/approve {s.user_id} contractor &lt;site&gt;</code>\n"
-                            f"(or rto / lead_rto; site can be a list like spidle,civil or all)")
+                          + f" asked for access.\nApprove with:\n<code>/approve {s.user_id} rto &lt;site&gt;</code>\n"
+                            f"(or lead_rto; site can be a list like spidle,civil or all)")
                  for lead in self._lead_chats() if lead != s.user_id]
         return Result(f"Hi {fmt.e(s.name)}. Your request is with the lead RTO. "
                       f"You will get a message here once you are approved.\nYour Telegram id: <code>{s.user_id}</code>",
@@ -174,7 +167,7 @@ class BotLogic:
     def approve(self, s: Sender, args: List[str]) -> Result:
         self._require(s, ("lead_rto",))
         if len(args) != 3:
-            raise BotError("Usage: /approve &lt;user_id&gt; &lt;lead_rto|rto|contractor&gt; &lt;site,site|all&gt;")
+            raise BotError("Usage: /approve &lt;user_id&gt; &lt;rto|lead_rto&gt; &lt;site,site|all&gt;")
         uid = int(args[0]) if args[0].isdigit() else None
         role = args[1].lower()
         target = self.store.get_tg_user(uid) if uid else None
@@ -190,7 +183,8 @@ class BotLogic:
         self.store.approve_tg_user(uid, role, site_ids, approved_by=s.user_id)
         where = "every site" if role == "lead_rto" else ", ".join(site_ids)
         return Result(f"✅ {fmt.e(target['name'])} approved as <b>{role}</b> for {where}.",
-                      notify=[Outgoing(uid, f"✅ You are approved as <b>{role}</b> for {where}. /help lists what you can do.")])
+                      notify=[Outgoing(uid, f"✅ You are approved as <b>{role}</b> for {where}. "
+                                            "Ask me anything about your sites, or /help.")])
 
     def pending(self, s: Sender) -> Result:
         self._require(s, ("lead_rto",))
@@ -199,21 +193,9 @@ class BotLogic:
             return Result("Nobody is waiting for approval.")
         return Result("<b>Waiting for approval</b>\n" + "\n".join(
             f"• {fmt.e(u['name'])}" + (f" (@{fmt.e(u['username'])})" if u.get("username") else "")
-            + f": <code>/approve {u['telegram_user_id']} contractor &lt;site&gt;</code>" for u in rows))
+            + f": <code>/approve {u['telegram_user_id']} rto &lt;site&gt;</code>" for u in rows))
 
-    def linkgroup(self, s: Sender, args: List[str]) -> Result:
-        u = self._require(s, ("lead_rto",))
-        if not s.in_group:
-            raise BotError("Run /linkgroup inside the site's group chat.")
-        known = {x["id"]: x for x in self.store.list_sites()}
-        if len(args) != 1 or args[0].lower() not in known:
-            raise BotError("Usage: /linkgroup &lt;site&gt;. Sites: " + ", ".join(known))
-        site = known[args[0].lower()]
-        self.store.link_site_chat(site["id"], s.chat_id)
-        return Result(f"🔗 This group is now the shared record for <b>{fmt.e(site['name'])}</b>. "
-                      "Weekly summaries are posted here and every message is logged.", site_id=site["id"])
-
-    # ---- read-only views --------------------------------------------------------------------
+    # ---- queries ----------------------------------------------------------------------------
 
     def sites(self, s: Sender) -> Result:
         u = self._require(s)
@@ -228,9 +210,7 @@ class BotLogic:
     def week(self, s: Sender, args: List[str]) -> Result:
         u = self._require(s)
         site, rest = self.resolve_site(s, u, args)
-        if not rest:
-            raise BotError("Usage: /week &lt;n&gt; [site]")
-        summary = self._summary(site["id"], _int(rest[0], "Week"))
+        summary = self._summary(site["id"], self._week_of(site, rest))
         return Result(fmt.week_summary(summary, bool(site.get("area_is_placeholder"))), site_id=site["id"])
 
     def compare(self, s: Sender, args: List[str]) -> Result:
@@ -253,85 +233,19 @@ class BotLogic:
         site, rest = self.resolve_site(s, u, args)
         summary = self._summary(site["id"], self._week_of(site, rest))
         totals = self.summaries.payments(site["id"])["totals"]
-        ack = summary["payment"].get("acknowledged_by")
-        ack_user = self.store.get_tg_user(ack) if ack else None
-        return Result(fmt.payment(summary, totals, ack_user["name"] if ack_user else None), site_id=site["id"])
+        return Result(fmt.payment(summary, totals), site_id=site["id"])
 
-    # ---- payment workflow -------------------------------------------------------------------
-
-    def issue(self, s: Sender, args: List[str]) -> Result:
-        self._require(s, ("lead_rto",))
-        site, rest = self.resolve_site(s, self.user(s), args)
-        if not rest:
-            raise BotError("Usage: /issue &lt;week&gt; [site]")
-        week = _int(rest[0], "Week")
-        summary = self._summary(site["id"], week)
-        pay = summary["payment"]
-        if pay["status"] != "draft":
-            raise BotError(f"Week {week} is already {pay['status']}.")
-        if pay["amount"] is None:
-            raise BotError(f"Week {week} cannot be issued: {pay['formula']}.")
-        group = site.get("telegram_chat_id")
-        if not group:
-            raise BotError(f"{site['name']} has no group yet. In its group chat run /linkgroup {site['id']} first.")
-        self.store.update_payment(site["id"], week, {"status": "issued", "issued_at": _now(), "issued_by": s.user_id})
-        text = fmt.week_summary(self._summary(site["id"], week), bool(site.get("area_is_placeholder")))
-        text += "\n\n📣 <b>Payment issued.</b> Contractor: reply /ack {w} to acknowledge or /dispute {w} &lt;reason&gt;.".format(w=week)
-        post = Outgoing(group, text, site["id"])
-        if s.chat_id == group:
-            return Result(None, site_id=site["id"], notify=[post])
-        return Result(f"✅ Week {week} issued ({fmt.money(pay['amount'], pay['currency'])}). Summary posted to the site group.",
-                      site_id=site["id"], notify=[post])
-
-    def ack(self, s: Sender, args: List[str]) -> Result:
-        u = self._require(s, ("contractor",))
+    def flags(self, s: Sender, args: List[str]) -> Result:
+        u = self._require(s)
         site, rest = self.resolve_site(s, u, args)
-        if not rest:
-            raise BotError("Usage: /ack &lt;week&gt; [site]")
-        week = _int(rest[0], "Week")
-        pay = self._summary(site["id"], week)["payment"]
-        if pay["status"] != "issued":
-            raise BotError(f"Week {week} is {pay['status']}; only an issued payment can be acknowledged.")
-        self.store.update_payment(site["id"], week, {"status": "acknowledged", "acknowledged_by": s.user_id,
-                                                     "acknowledged_at": _now()})
-        text = (f"✅ <b>{fmt.e(s.name)}</b> acknowledged the week {week} payment for {fmt.e(site['name'])}: "
-                f"{fmt.e(pay['formula'])}")
-        return self._announce(s, site, text)
+        week = _int(rest[0], "Week") if rest else None
+        rows = self.store.list_flags(site["id"], week=week)
+        return Result(fmt.flags_list(site["name"], rows, week), site_id=site["id"])
 
-    def dispute(self, s: Sender, args: List[str]) -> Result:
-        u = self._require(s, ("contractor",))
-        site, rest = self.resolve_site(s, u, args)
-        if len(rest) < 2:
-            raise BotError("Usage: /dispute &lt;week&gt; &lt;reason&gt;")
-        week = _int(rest[0], "Week")
-        reason = " ".join(rest[1:]).strip()
-        pay = self._summary(site["id"], week)["payment"]
-        if pay["status"] not in ("issued", "acknowledged"):
-            raise BotError(f"Week {week} is {pay['status']}; only an issued or acknowledged payment can be disputed.")
-        self.store.update_payment(site["id"], week, {"status": "disputed"})
-        flag = self.store.add_flag({
-            "site_id": site["id"], "week": week, "type": "dispute", "severity": "critical", "source": "telegram",
-            "created_by": s.user_id,
-            "message": f"{s.name} disputed the week {week} payment ({pay['formula']}): {reason}"})
-        text = (f"🔴 <b>{fmt.e(s.name)}</b> disputed the week {week} payment for {fmt.e(site['name'])} "
-                f"({fmt.e(pay['formula'])}).\nReason: {fmt.e(reason)}\nFlag #{flag['id']} opened for the RTOs.")
-        return self._announce(s, site, text, dm_rtos=True)
-
-    def _announce(self, s: Sender, site: dict, text: str, dm_rtos: bool = False) -> Result:
-        """Post to the site group (or reply there if that is where the command came from)."""
-        group = site.get("telegram_chat_id")
-        notify = []
-        if group and group != s.chat_id:
-            notify.append(Outgoing(group, text, site["id"]))
-        if dm_rtos or not group:
-            notify += [Outgoing(uid, text, site["id"]) for uid in self._rto_chats(site["id"], exclude=s.user_id)
-                       if uid != s.chat_id]
-        return Result(text, site_id=site["id"], notify=notify)
-
-    # ---- on-site reports --------------------------------------------------------------------
+    # ---- on-site reports (stored for the dashboard; not broadcast) --------------------------
 
     def flag(self, s: Sender, args: List[str], photo: Optional[bytes] = None) -> Result:
-        u = self._require(s, RTO_ROLES)
+        u = self._require(s)
         site, rest = self.resolve_site(s, u, args)
         if len(rest) < 2:
             raise BotError("Usage: /flag &lt;zone&gt; &lt;message&gt; (send a photo with this as its caption to attach it)")
@@ -352,9 +266,9 @@ class BotLogic:
         flag = self.store.add_flag({"site_id": site["id"], "zone_id": zone_id, "type": "site_report",
                                     "severity": "warning", "source": "telegram", "created_by": s.user_id,
                                     "message": message, "photo_url": photo_url})
-        text = (f"📍 <b>Site report #{flag['id']}</b> · {fmt.e(site['name'])}, {fmt.e(zones[zone_id]['name'])}\n"
-                f"{fmt.e(message)}" + ("\n📷 photo attached" if photo_url else "") + f"\n— {fmt.e(s.name)}")
-        return self._announce(s, site, text)
+        return Result(f"📍 <b>Site report #{flag['id']} saved</b> · {fmt.e(site['name'])}, {fmt.e(zones[zone_id]['name'])}\n"
+                      f"{fmt.e(message)}" + ("\n📷 photo attached" if photo_url else "")
+                      + "\nIt now shows in the dashboard's flags panel.", site_id=site["id"])
 
     # ---- free text --------------------------------------------------------------------------
 
@@ -369,10 +283,9 @@ class BotLogic:
             "start": lambda: self.start(s), "help": lambda: Result(fmt.HELP),
             "sites": lambda: self.sites(s), "status": lambda: self.status(s, args),
             "week": lambda: self.week(s, args), "compare": lambda: self.compare(s, args),
-            "payment": lambda: self.payment(s, args), "ack": lambda: self.ack(s, args),
-            "dispute": lambda: self.dispute(s, args), "flag": lambda: self.flag(s, args, photo),
-            "issue": lambda: self.issue(s, args), "approve": lambda: self.approve(s, args),
-            "pending": lambda: self.pending(s), "linkgroup": lambda: self.linkgroup(s, args),
+            "payment": lambda: self.payment(s, args), "flags": lambda: self.flags(s, args),
+            "flag": lambda: self.flag(s, args, photo),
+            "approve": lambda: self.approve(s, args), "pending": lambda: self.pending(s),
         }
         fn = table.get(command)
         if fn is None:

@@ -102,7 +102,7 @@ class SiteStore:
             self.db.table("flags").update({"resolved": True, "resolved_at": _now()}).in_("id", stale).execute()
         return {"open": len(write), "kept_resolved": len(rows) - len(write), "closed": len(stale)}
 
-    # ---- Telegram users and group links ---------------------------------------------------
+    # ---- Telegram users ---------------------------------------------------
     def get_tg_user(self, user_id: int) -> Optional[dict]:
         rows = self.db.table("telegram_users").select("*").eq("telegram_user_id", user_id).execute().data
         return rows[0] if rows else None
@@ -138,14 +138,6 @@ class SiteStore:
         users = self.db.table("telegram_users").select("*").eq("approved", True).in_("role", list(roles)).execute().data
         return [u for u in users if u["role"] == "lead_rto" or u["telegram_user_id"] in ids]
 
-    def site_by_chat(self, chat_id: int) -> Optional[dict]:
-        rows = self.db.table("sites").select("*").eq("telegram_chat_id", chat_id).execute().data
-        return rows[0] if rows else None
-
-    def link_site_chat(self, site_id: str, chat_id: int) -> None:
-        """Point the site at this group; a group belongs to one site, so any earlier link to it is removed."""
-        self.db.table("sites").update({"telegram_chat_id": None}).eq("telegram_chat_id", chat_id).execute()
-        self.db.table("sites").update({"telegram_chat_id": chat_id, "updated_at": _now()}).eq("id", site_id).execute()
 
     # ---- audit trail ----------------------------------------------------------------------
     def list_audit(self, site_id: str, limit: int = 100) -> List[dict]:

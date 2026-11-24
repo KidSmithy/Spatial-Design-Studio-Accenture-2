@@ -7,8 +7,6 @@ from html import escape
 from typing import List, Optional, Sequence
 
 SEVERITY_ICON = {"critical": "🔴", "warning": "🟠", "info": "🔵"}
-STATUS_TEXT = {"draft": "draft (not issued)", "issued": "issued, awaiting contractor acknowledgement",
-               "acknowledged": "acknowledged by contractor", "disputed": "DISPUTED by contractor"}
 
 
 def e(x) -> str:
@@ -52,8 +50,8 @@ def flag_lines(flags: Sequence[dict], limit: int = 6) -> List[str]:
     return lines
 
 
-def week_summary(s: dict, area_is_placeholder: bool, audit_id: Optional[int] = None) -> str:
-    """The weekly summary posted to the site group, and the answer to /week."""
+def week_summary(s: dict, area_is_placeholder: bool) -> str:
+    """The answer to /week."""
     p = s["payment"]
     lines = [
         f"🏗 <b>{e(s['site_name'])}</b> · Week {s['week']}",
@@ -62,11 +60,8 @@ def week_summary(s: dict, area_is_placeholder: bool, audit_id: Optional[int] = N
         *confidence_lines(s["confidence"]),
         f"📐 Quantity: {e(_qty(p))}" + (" <i>(placeholder site area)</i>" if area_is_placeholder and p["quantity"] is not None else ""),
         f"💵 {e(p['formula'])}",
-        f"🧾 Status: {e(STATUS_TEXT.get(p['status'], p['status']))}",
         *flag_lines(s["flags"]),
     ]
-    if audit_id is not None:
-        lines += ["—", f"<i>Logged to audit trail #{audit_id}</i>"]
     return "\n".join(lines)
 
 
@@ -100,24 +95,23 @@ def sites_list(sites: Sequence[dict]) -> str:
     return "\n".join(lines)
 
 
-def payment(s: dict, totals: dict, acknowledged_name: Optional[str]) -> str:
+def payment(s: dict, totals: dict) -> str:
     p = s["payment"]
     lines = [
         f"💵 <b>{e(s['site_name'])}</b> · Week {s['week']} ({day(s['period_start'])} – {day(s['period_end'])})",
         f"{e(p['formula'])}",
-        f"🧾 Status: {e(STATUS_TEXT.get(p['status'], p['status']))}",
+        f"🎯 Measured with {s['confidence']['score']}% confidence",
+        f"Σ Site total to date: {money(totals['amount'], totals['currency'])}",
     ]
-    if p.get("issued_at"):
-        lines.append(f"   issued {day(p['issued_at'])}")
-    if p.get("acknowledged_at"):
-        who = f" by {e(acknowledged_name)}" if acknowledged_name else ""
-        lines.append(f"   acknowledged{who} on {day(p['acknowledged_at'])}")
-    lines += [f"🎯 Measured with {s['confidence']['score']}% confidence",
-              f"Σ Site total to date: {money(totals['amount'], totals['currency'])}"]
-    anomalies = [f for f in s["flags"] if f["type"] in ("velocity", "payment_mismatch", "dispute")]
+    anomalies = [f for f in s["flags"] if f["type"] in ("velocity", "payment_mismatch")]
     if anomalies:
         lines += flag_lines(anomalies)
     return "\n".join(lines)
+
+
+def flags_list(site_name: str, flags: Sequence[dict], week: Optional[int] = None) -> str:
+    where = f" · Week {week}" if week is not None else ""
+    return f"🚩 <b>{e(site_name)}</b>{where}\n" + "\n".join(flag_lines(flags, limit=15))
 
 
 def compare(site_name: str, a: dict, b: dict, payable_between: Optional[float], currency: str,
@@ -138,28 +132,23 @@ def compare(site_name: str, a: dict, b: dict, payable_between: Optional[float], 
     return "\n".join(lines)
 
 
-HELP = """<b>Site record bot</b>
-Every message here is logged to the audit trail.
+HELP = """<b>Site query bot</b>
+Ask me about site progress, confidence, payments and flags. Answers come only from the stored
+camera measurements; if something was not measured, I say so.
 
-<b>Everyone</b>
+<b>Ask in plain words</b>, e.g. <i>how much did spidle progress in week 4?</i>
+
+<b>Commands</b>
 /sites · your sites
-/status [site] · latest progress, confidence, flags
-/week &lt;n&gt; [site] · one week's summary
+/status [site] · latest progress, confidence, open flags
+/week [n] [site] · one week's summary (latest if no n)
 /compare &lt;a&gt; &lt;b&gt; [site] · what changed between two weeks
-/payment [week] [site] · quantity × rate = amount, status
-Or just ask a question in plain words.
-
-<b>Contractors</b>
-/ack &lt;week&gt; [site] · acknowledge an issued payment
-/dispute &lt;week&gt; &lt;reason&gt; · dispute it (RTOs are notified)
-
-<b>RTOs</b>
-/flag &lt;zone&gt; &lt;message&gt; · on-site report (attach a photo with this as its caption)
+/payment [week] [site] · quantity × rate = amount
+/flags [week] [site] · open flags
+/flag &lt;zone&gt; &lt;message&gt; · file an on-site report (attach a photo with this as its caption)
 
 <b>Lead RTO</b>
-/issue &lt;week&gt; [site] · issue the payment, post the summary to the site group
-/approve &lt;user_id&gt; &lt;lead_rto|rto|contractor&gt; &lt;site,site|all&gt;
 /pending · users waiting for approval
-/linkgroup &lt;site&gt; · (in a group) make this the site's group
+/approve &lt;user_id&gt; &lt;rto|lead_rto&gt; &lt;site,site|all&gt;
 
-[site] can be left out inside a site's group or if you have one site."""
+[site] can be left out: I use the site you last asked about, or your only site."""

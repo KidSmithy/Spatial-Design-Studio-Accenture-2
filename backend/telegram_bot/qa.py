@@ -3,7 +3,7 @@ Free-text questions, answered by Gemini from one site's stored data only.
 
 The model gets the site's terms, every week's progress / confidence / payment / status, and the
 open flags as JSON, and is told to answer only from that. If the data does not say, the answer is
-"not measured". It never sees other sites (contractors only see their own).
+"not measured". It never sees other sites (RTOs only see the sites they are approved for).
 """
 import json
 import logging
@@ -16,8 +16,8 @@ from backend.services.summary_service import SummaryService
 
 log = logging.getLogger(__name__)
 
-INSTRUCTION = """You answer questions in a Telegram group shared by site RTOs (the client's site
-supervisors) and the contractor, about ONE construction site. Use ONLY the JSON data supplied.
+INSTRUCTION = """You answer questions from a site RTO (the client's site supervisor) in a private
+Telegram chat, about ONE construction site. Use ONLY the JSON data supplied.
 
 Rules:
 - Never invent, estimate or extrapolate a number, date, name or event. Quote figures exactly as given.
@@ -35,7 +35,7 @@ def site_context(summaries: SummaryService, site_id: str) -> dict:
     pays = summaries.payments(site_id)
     weeks = [{
         "week": r["week"], "date": r["date"], "progress_percent": r["progress_percent"],
-        "change_pts": r["delta_percent"], "payment": r["formula"], "payment_status": r["status"],
+        "change_pts": r["delta_percent"], "payment": r["formula"],
         "confidence": r["confidence"]["score"], "confidence_reasons": [x["message"] for x in r["confidence"]["reasons"]],
         "flags": [f"{f['severity']}: {f['message']}" for f in r["flags"]],
     } for r in pays["rows"]]

@@ -104,14 +104,6 @@ class FakeStore:
         return [u for u in self.tg_users.values() if u["approved"] and u["role"] in roles
                 and (u["role"] == "lead_rto" or site_id in self.tg_sites.get(u["telegram_user_id"], []))]
 
-    def site_by_chat(self, chat_id: int) -> Optional[dict]:
-        return next((s for s in self.sites.values() if s.get("telegram_chat_id") == chat_id), None)
-
-    def link_site_chat(self, site_id: str, chat_id: int) -> None:
-        for s in self.sites.values():
-            if s.get("telegram_chat_id") == chat_id:
-                s["telegram_chat_id"] = None
-        self.sites[site_id]["telegram_chat_id"] = chat_id
 
     def list_audit(self, site_id: str, limit: int = 100) -> List[dict]:
         return sorted((a for a in self.audit if a.get("site_id") == site_id), key=lambda a: -a["id"])[:limit]
