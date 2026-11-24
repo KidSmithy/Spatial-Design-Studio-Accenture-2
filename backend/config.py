@@ -131,6 +131,10 @@ class Settings(BaseSettings):
             active_start_sec=10.0,
             active_end_sec=70.0,
             milestone_interval_days=12,
+            use_case="earthworks",
+            payment_unit="m3",           # volume excavated: needs excavation_depth_m on the site row
+            placeholder_area_m2=4_000.0,
+            placeholder_zone_count=4,
         ),
     }
 
