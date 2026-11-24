@@ -56,7 +56,7 @@ export default function VelocityCurve({ state, selectedDate, onSelectDate }) {
     });
   });
 
-  const current = milestones.find((m) => m.date === selectedDate) || hovered;
+  const current = hovered;
   const mid = milestones[Math.floor(milestones.length / 2)];
   const first = milestones[0];
   const last = milestones[milestones.length - 1];
@@ -150,26 +150,45 @@ export default function VelocityCurve({ state, selectedDate, onSelectDate }) {
           ))}
         </svg>
 
-        {current && (
-          <div className="absolute top-2 right-2 bg-panel border border-line rounded-lg p-2 text-xs font-mono shadow-xl backdrop-blur max-w-xs pointer-events-none">
-            <div className="flex items-center gap-1 font-bold text-ink border-b border-line pb-1 mb-1">
-              <Calendar className="w-3 h-3 text-accent" /> Week {current.week} ({current.date})
-            </div>
-            <div className="text-[11px] text-ink">
-              Mean: <span className="font-bold text-accent">{current.clearance_percent}%</span>
-              {current.spread_pct > 0 && <span className="text-muted"> (range {current.clearance_min_pct}–{current.clearance_max_pct}%)</span>}
-            </div>
-            <div className="text-[10px] text-muted mt-0.5">{current.verdict}</div>
-            {current.cameras.map((c) => (
-              <div key={c.camera_id} className="text-[10px] text-muted">
-                {c.camera_label}:{' '}
-                {c.status === 'ACTIVE'
-                  ? `${c.clearance_pct}%${c.included ? '' : ' (excluded)'}`
-                  : 'camera offline'}
+        {current && (() => {
+          const i = milestones.findIndex((m) => m.date === current.date);
+          const prev = i > 0 ? milestones[i - 1] : null;
+          const delta = prev ? Math.round((current.clearance_percent - prev.clearance_percent) * 10) / 10 : null;
+          const leftPct = (xAt(i) / W) * 100;
+          const flip = leftPct > 60;
+          return (
+            <div
+              className="absolute top-2 z-10 bg-panel border border-line rounded-lg p-3 text-sm shadow-xl min-w-[220px] pointer-events-none"
+              style={{ left: `${leftPct}%`, transform: flip ? 'translateX(calc(-100% - 14px))' : 'translateX(14px)' }}
+            >
+              <div className="flex items-center gap-1 font-bold text-ink font-mono text-xs border-b border-line pb-1.5 mb-1.5">
+                <Calendar className="w-3 h-3 text-accent" /> Week {current.week} · {current.date}
               </div>
-            ))}
-          </div>
-        )}
+              <div className="flex items-baseline justify-between gap-3">
+                <span className="text-muted">Progress</span>
+                <span className="text-xl font-extrabold text-accent">{current.clearance_percent}%</span>
+              </div>
+              {delta === null ? (
+                <div className="text-xs text-muted">First week, no previous week</div>
+              ) : (
+                <div className={`text-xs font-bold ${delta < 0 ? 'text-critical' : 'text-positive'}`}>
+                  {delta < 0 ? '▼' : '▲'} {delta > 0 ? '+' : ''}{delta} pts vs previous week
+                </div>
+              )}
+              {current.cameras.map((c) => (
+                <div key={c.camera_id} className="text-xs text-muted mt-1">
+                  {c.camera_label}:{' '}
+                  {c.status === 'ACTIVE'
+                    ? `${c.clearance_pct}%${c.included ? '' : ' (excluded)'}`
+                    : 'camera offline'}
+                </div>
+              ))}
+              <div className="text-xs text-accent font-semibold border-t border-line pt-1.5 mt-2">
+                Click to open in Insights
+              </div>
+            </div>
+          );
+        })()}
       </div>
 
       <div className="flex justify-between text-[11px] text-muted font-mono mt-2.5 px-2">

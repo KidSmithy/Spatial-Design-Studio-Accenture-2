@@ -504,7 +504,7 @@ export default function InsightsPage({ timeline, selectedDate, onSelectDate, onA
             ) : (
               <>
                 <Stat label="Surface scraped" value={`${data.stats.end_surface_scraped_pct}%`} />
-                <Stat label="Boxed trees" value={data.stats.trees_boxed} sub="highest seen so far" />
+                <Stat label="Protected trees seen" value={data.stats.trees_boxed} sub="most seen in one view" />
               </>
             )}
             <Stat
