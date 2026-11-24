@@ -1,0 +1,370 @@
+{
+  "project": "Huntington Apartments Civil Substructure \u2014 3D Soilworks & Volumetrics",
+  "source_video": "Huntington Apartments Time Lapse [KV3wcnMOs30].mp4",
+  "calibration_mode": "visual_anchor_estimate",
+  "calibration_note": "Dimensions calibrated from monocular visual scale anchors (2-lane 60 km/h arterial road, adjacent townhouses, ~3.2 m excavators, and 2-level basement retaining walls). Volumes are exact mesh/integral computations on the calibrated 3D terrain, not LiDAR survey data.",
+  "site_dimensions_m": {
+    "width_x": 35.0,
+    "length_y": 45.0,
+    "area_m2": 1575.0,
+    "street_datum_z": 0.0,
+    "base_datum_z": -8.0,
+    "grid_nx": 71,
+    "grid_ny": 91,
+    "cell_size_m": 0.5
+  },
+  "milestones": [
+    {
+      "milestone_index": 1,
+      "code": "M01",
+      "date": "2025-10-15",
+      "timestamp_sec": 10.0,
+      "phase": "Initial Bare Site & Surface Setup",
+      "raw_keyframe": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\scratch\\molmo_sam2_results\\milestone_01_raw.jpg",
+      "heightfield_npy": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\heightfields\\M01_heightfield.npy",
+      "strata_texture_png": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\textures\\M01_strata_map.png",
+      "raw_unwarped_png": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\textures\\M01_raw_unwarped.png",
+      "frontend_strata_metrics": {
+        "yellow_sand_pct": 73.6,
+        "terracotta_clay_pct": 13.9,
+        "dark_earth_pct": 10.0,
+        "concrete_slab_pct": 1.7,
+        "machinery_pct": 1.2,
+        "worked_footprint_pct": 90.0,
+        "progress_pct": 9.0
+      },
+      "analytical_volumetrics": {
+        "terrain_solid_m3": 13208.65,
+        "weekly_cut_m3": 0.0,
+        "weekly_fill_m3": 0.0,
+        "weekly_net_excavated_m3": 0.0,
+        "cum_cut_vs_m01_m3": 0.0,
+        "cum_fill_vs_m01_m3": 0.0,
+        "cum_net_excavated_m3": 0.0,
+        "avg_depth_below_datum_m": 0.003,
+        "max_depth_below_datum_m": 0.057,
+        "volume_below_datum_m3": 5.03
+      }
+    },
+    {
+      "milestone_index": 2,
+      "code": "M02",
+      "date": "2025-10-27",
+      "timestamp_sec": 16.0,
+      "phase": "Perimeter Shoring & Contiguous Piling",
+      "raw_keyframe": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\scratch\\molmo_sam2_results\\milestone_02_raw.jpg",
+      "heightfield_npy": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\heightfields\\M02_heightfield.npy",
+      "strata_texture_png": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\textures\\M02_strata_map.png",
+      "raw_unwarped_png": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\textures\\M02_raw_unwarped.png",
+      "frontend_strata_metrics": {
+        "yellow_sand_pct": 60.8,
+        "terracotta_clay_pct": 17.7,
+        "dark_earth_pct": 15.1,
+        "concrete_slab_pct": 5.8,
+        "machinery_pct": 0.9,
+        "worked_footprint_pct": 96.9,
+        "progress_pct": 18.0
+      },
+      "analytical_volumetrics": {
+        "terrain_solid_m3": 11528.92,
+        "weekly_cut_m3": 1682.87,
+        "weekly_fill_m3": 3.14,
+        "weekly_net_excavated_m3": 1679.73,
+        "cum_cut_vs_m01_m3": 1682.87,
+        "cum_fill_vs_m01_m3": 3.14,
+        "cum_net_excavated_m3": 1679.73,
+        "avg_depth_below_datum_m": 0.692,
+        "max_depth_below_datum_m": 2.314,
+        "volume_below_datum_m3": 1090.31
+      }
+    },
+    {
+      "milestone_index": 3,
+      "code": "M03",
+      "date": "2025-11-08",
+      "timestamp_sec": 22.0,
+      "phase": "Initial Bulk Excavation Cut & Haul Ramp",
+      "raw_keyframe": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\scratch\\molmo_sam2_results\\milestone_03_raw.jpg",
+      "heightfield_npy": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\heightfields\\M03_heightfield.npy",
+      "strata_texture_png": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\textures\\M03_strata_map.png",
+      "raw_unwarped_png": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\textures\\M03_raw_unwarped.png",
+      "frontend_strata_metrics": {
+        "yellow_sand_pct": 44.6,
+        "terracotta_clay_pct": 26.3,
+        "dark_earth_pct": 16.3,
+        "concrete_slab_pct": 11.7,
+        "machinery_pct": 1.6,
+        "worked_footprint_pct": 99.8,
+        "progress_pct": 27.5
+      },
+      "analytical_volumetrics": {
+        "terrain_solid_m3": 10332.44,
+        "weekly_cut_m3": 1687.37,
+        "weekly_fill_m3": 490.89,
+        "weekly_net_excavated_m3": 1196.48,
+        "cum_cut_vs_m01_m3": 2911.95,
+        "cum_fill_vs_m01_m3": 35.73,
+        "cum_net_excavated_m3": 2876.21,
+        "avg_depth_below_datum_m": 1.544,
+        "max_depth_below_datum_m": 3.619,
+        "volume_below_datum_m3": 2432.32
+      }
+    },
+    {
+      "milestone_index": 4,
+      "code": "M04",
+      "date": "2025-11-20",
+      "timestamp_sec": 28.0,
+      "phase": "Active Deep Bulk Pit Excavation",
+      "raw_keyframe": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\scratch\\molmo_sam2_results\\milestone_04_raw.jpg",
+      "heightfield_npy": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\heightfields\\M04_heightfield.npy",
+      "strata_texture_png": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\textures\\M04_strata_map.png",
+      "raw_unwarped_png": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\textures\\M04_raw_unwarped.png",
+      "frontend_strata_metrics": {
+        "yellow_sand_pct": 35.9,
+        "terracotta_clay_pct": 42.2,
+        "dark_earth_pct": 9.2,
+        "concrete_slab_pct": 11.1,
+        "machinery_pct": 2.9,
+        "worked_footprint_pct": 100.0,
+        "progress_pct": 41.0
+      },
+      "analytical_volumetrics": {
+        "terrain_solid_m3": 8268.93,
+        "weekly_cut_m3": 2186.78,
+        "weekly_fill_m3": 123.28,
+        "weekly_net_excavated_m3": 2063.51,
+        "cum_cut_vs_m01_m3": 4942.0,
+        "cum_fill_vs_m01_m3": 2.28,
+        "cum_net_excavated_m3": 4939.72,
+        "avg_depth_below_datum_m": 2.75,
+        "max_depth_below_datum_m": 3.551,
+        "volume_below_datum_m3": 4331.92
+      }
+    },
+    {
+      "milestone_index": 5,
+      "code": "M05",
+      "date": "2025-12-02",
+      "timestamp_sec": 34.0,
+      "phase": "Pit Deepening & Earth Haulage Operations",
+      "raw_keyframe": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\scratch\\molmo_sam2_results\\milestone_05_raw.jpg",
+      "heightfield_npy": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\heightfields\\M05_heightfield.npy",
+      "strata_texture_png": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\textures\\M05_strata_map.png",
+      "raw_unwarped_png": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\textures\\M05_raw_unwarped.png",
+      "frontend_strata_metrics": {
+        "yellow_sand_pct": 35.6,
+        "terracotta_clay_pct": 31.8,
+        "dark_earth_pct": 12.7,
+        "concrete_slab_pct": 19.3,
+        "machinery_pct": 1.0,
+        "worked_footprint_pct": 100.0,
+        "progress_pct": 55.0
+      },
+      "analytical_volumetrics": {
+        "terrain_solid_m3": 7451.47,
+        "weekly_cut_m3": 928.61,
+        "weekly_fill_m3": 111.15,
+        "weekly_net_excavated_m3": 817.46,
+        "cum_cut_vs_m01_m3": 5757.67,
+        "cum_fill_vs_m01_m3": 0.49,
+        "cum_net_excavated_m3": 5757.18,
+        "avg_depth_below_datum_m": 3.269,
+        "max_depth_below_datum_m": 3.926,
+        "volume_below_datum_m3": 5148.53
+      }
+    },
+    {
+      "milestone_index": 6,
+      "code": "M06",
+      "date": "2025-12-14",
+      "timestamp_sec": 40.0,
+      "phase": "Foundation Cap Piling Across Pit Floor",
+      "raw_keyframe": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\scratch\\molmo_sam2_results\\milestone_06_raw.jpg",
+      "heightfield_npy": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\heightfields\\M06_heightfield.npy",
+      "strata_texture_png": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\textures\\M06_strata_map.png",
+      "raw_unwarped_png": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\textures\\M06_raw_unwarped.png",
+      "frontend_strata_metrics": {
+        "yellow_sand_pct": 35.4,
+        "terracotta_clay_pct": 29.0,
+        "dark_earth_pct": 13.9,
+        "concrete_slab_pct": 19.7,
+        "machinery_pct": 2.3,
+        "worked_footprint_pct": 100.0,
+        "progress_pct": 68.0
+      },
+      "analytical_volumetrics": {
+        "terrain_solid_m3": 6961.57,
+        "weekly_cut_m3": 694.59,
+        "weekly_fill_m3": 204.68,
+        "weekly_net_excavated_m3": 489.9,
+        "cum_cut_vs_m01_m3": 6247.51,
+        "cum_fill_vs_m01_m3": 0.43,
+        "cum_net_excavated_m3": 6247.09,
+        "avg_depth_below_datum_m": 3.58,
+        "max_depth_below_datum_m": 4.452,
+        "volume_below_datum_m3": 5638.43
+      }
+    },
+    {
+      "milestone_index": 7,
+      "code": "M07",
+      "date": "2025-12-26",
+      "timestamp_sec": 46.0,
+      "phase": "Subgrade Leveling & Detailed Pit Trimming",
+      "raw_keyframe": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\scratch\\molmo_sam2_results\\milestone_07_raw.jpg",
+      "heightfield_npy": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\heightfields\\M07_heightfield.npy",
+      "strata_texture_png": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\textures\\M07_strata_map.png",
+      "raw_unwarped_png": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\textures\\M07_raw_unwarped.png",
+      "frontend_strata_metrics": {
+        "yellow_sand_pct": 29.8,
+        "terracotta_clay_pct": 40.9,
+        "dark_earth_pct": 8.2,
+        "concrete_slab_pct": 20.6,
+        "machinery_pct": 1.3,
+        "worked_footprint_pct": 100.0,
+        "progress_pct": 79.0
+      },
+      "analytical_volumetrics": {
+        "terrain_solid_m3": 7339.22,
+        "weekly_cut_m3": 267.66,
+        "weekly_fill_m3": 645.31,
+        "weekly_net_excavated_m3": -377.65,
+        "cum_cut_vs_m01_m3": 5872.46,
+        "cum_fill_vs_m01_m3": 3.02,
+        "cum_net_excavated_m3": 5869.43,
+        "avg_depth_below_datum_m": 3.34,
+        "max_depth_below_datum_m": 4.789,
+        "volume_below_datum_m3": 5260.78
+      }
+    },
+    {
+      "milestone_index": 8,
+      "code": "M08",
+      "date": "2026-01-07",
+      "timestamp_sec": 52.0,
+      "phase": "Blinding Concrete & Tower Crane Base",
+      "raw_keyframe": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\scratch\\molmo_sam2_results\\milestone_08_raw.jpg",
+      "heightfield_npy": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\heightfields\\M08_heightfield.npy",
+      "strata_texture_png": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\textures\\M08_strata_map.png",
+      "raw_unwarped_png": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\textures\\M08_raw_unwarped.png",
+      "frontend_strata_metrics": {
+        "yellow_sand_pct": 26.2,
+        "terracotta_clay_pct": 41.7,
+        "dark_earth_pct": 9.0,
+        "concrete_slab_pct": 22.6,
+        "machinery_pct": 0.9,
+        "worked_footprint_pct": 100.0,
+        "progress_pct": 86.5
+      },
+      "analytical_volumetrics": {
+        "terrain_solid_m3": 5701.16,
+        "weekly_cut_m3": 1644.51,
+        "weekly_fill_m3": 6.45,
+        "weekly_net_excavated_m3": 1638.06,
+        "cum_cut_vs_m01_m3": 7509.2,
+        "cum_fill_vs_m01_m3": 1.71,
+        "cum_net_excavated_m3": 7507.49,
+        "avg_depth_below_datum_m": 4.381,
+        "max_depth_below_datum_m": 5.946,
+        "volume_below_datum_m3": 6899.34
+      }
+    },
+    {
+      "milestone_index": 9,
+      "code": "M09",
+      "date": "2026-01-19",
+      "timestamp_sec": 58.0,
+      "phase": "Basement Slab Rebar Grid Placement",
+      "raw_keyframe": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\scratch\\molmo_sam2_results\\milestone_09_raw.jpg",
+      "heightfield_npy": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\heightfields\\M09_heightfield.npy",
+      "strata_texture_png": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\textures\\M09_strata_map.png",
+      "raw_unwarped_png": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\textures\\M09_raw_unwarped.png",
+      "frontend_strata_metrics": {
+        "yellow_sand_pct": 15.3,
+        "terracotta_clay_pct": 27.3,
+        "dark_earth_pct": 17.6,
+        "concrete_slab_pct": 39.4,
+        "machinery_pct": 0.7,
+        "worked_footprint_pct": 100.0,
+        "progress_pct": 92.0
+      },
+      "analytical_volumetrics": {
+        "terrain_solid_m3": 5341.04,
+        "weekly_cut_m3": 669.07,
+        "weekly_fill_m3": 308.95,
+        "weekly_net_excavated_m3": 360.13,
+        "cum_cut_vs_m01_m3": 7872.16,
+        "cum_fill_vs_m01_m3": 4.54,
+        "cum_net_excavated_m3": 7867.62,
+        "avg_depth_below_datum_m": 4.611,
+        "max_depth_below_datum_m": 7.032,
+        "volume_below_datum_m3": 7261.95
+      }
+    },
+    {
+      "milestone_index": 10,
+      "code": "M10",
+      "date": "2026-01-31",
+      "timestamp_sec": 64.0,
+      "phase": "Continuous Concrete Slab Pouring",
+      "raw_keyframe": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\scratch\\molmo_sam2_results\\milestone_10_raw.jpg",
+      "heightfield_npy": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\heightfields\\M10_heightfield.npy",
+      "strata_texture_png": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\textures\\M10_strata_map.png",
+      "raw_unwarped_png": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\textures\\M10_raw_unwarped.png",
+      "frontend_strata_metrics": {
+        "yellow_sand_pct": 28.3,
+        "terracotta_clay_pct": 8.0,
+        "dark_earth_pct": 34.2,
+        "concrete_slab_pct": 29.1,
+        "machinery_pct": 0.9,
+        "worked_footprint_pct": 100.0,
+        "progress_pct": 96.5
+      },
+      "analytical_volumetrics": {
+        "terrain_solid_m3": 4978.75,
+        "weekly_cut_m3": 409.19,
+        "weekly_fill_m3": 46.9,
+        "weekly_net_excavated_m3": 362.28,
+        "cum_cut_vs_m01_m3": 8231.91,
+        "cum_fill_vs_m01_m3": 2.01,
+        "cum_net_excavated_m3": 8229.9,
+        "avg_depth_below_datum_m": 4.839,
+        "max_depth_below_datum_m": 6.805,
+        "volume_below_datum_m3": 7621.61
+      }
+    },
+    {
+      "milestone_index": 11,
+      "code": "M11",
+      "date": "2026-02-12",
+      "timestamp_sec": 70.0,
+      "phase": "Ground Substructure & Slab Complete (100%)",
+      "raw_keyframe": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\scratch\\molmo_sam2_results\\milestone_11_raw.jpg",
+      "heightfield_npy": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\heightfields\\M11_heightfield.npy",
+      "strata_texture_png": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\textures\\M11_strata_map.png",
+      "raw_unwarped_png": "C:\\Users\\Rald999\\Documents\\GitHub\\Spatial-Design-Studio-Accenture-2\\blender_soilworks\\huntington\\textures\\M11_raw_unwarped.png",
+      "frontend_strata_metrics": {
+        "yellow_sand_pct": 9.9,
+        "terracotta_clay_pct": 2.4,
+        "dark_earth_pct": 43.0,
+        "concrete_slab_pct": 43.5,
+        "machinery_pct": 1.3,
+        "worked_footprint_pct": 100.0,
+        "progress_pct": 100.0
+      },
+      "analytical_volumetrics": {
+        "terrain_solid_m3": 4803.91,
+        "weekly_cut_m3": 198.7,
+        "weekly_fill_m3": 23.85,
+        "weekly_net_excavated_m3": 174.85,
+        "cum_cut_vs_m01_m3": 8405.12,
+        "cum_fill_vs_m01_m3": 0.37,
+        "cum_net_excavated_m3": 8404.75,
+        "avg_depth_below_datum_m": 4.95,
+        "max_depth_below_datum_m": 6.409,
+        "volume_below_datum_m3": 7796.09
+      }
+    }
+  ]
+}
