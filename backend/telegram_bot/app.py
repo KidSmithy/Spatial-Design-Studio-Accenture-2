@@ -17,9 +17,11 @@ import logging
 import re
 from typing import Optional
 
-from telegram import BotCommand, Update
+from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.constants import ChatType, ParseMode
-from telegram.ext import Application, ApplicationBuilder, ChatMemberHandler, ContextTypes, MessageHandler, TypeHandler, filters
+from telegram.error import BadRequest
+from telegram.ext import (Application, ApplicationBuilder, CallbackQueryHandler, ChatMemberHandler, ContextTypes,
+                          MessageHandler, TypeHandler, filters)
 
 from backend.services.site_store import SiteStore, site_store
 from backend.services.summary_service import SummaryService, summary_service
@@ -43,6 +45,13 @@ COMMANDS = [
 ]
 
 
+def keyboard(rows) -> Optional[InlineKeyboardMarkup]:
+    if not rows:
+        return None
+    return InlineKeyboardMarkup([[InlineKeyboardButton(label, callback_data=data[:64]) for label, data in row]
+                                 for row in rows])
+
+
 def _command_of(text: str) -> Optional[str]:
     m = re.match(r"^/([A-Za-z_]+)(@\w+)?", text or "")
     return m.group(1).lower() if m else None
@@ -64,6 +73,7 @@ class BotRuntime:
         a.add_handler(MessageHandler(private & filters.PHOTO & filters.CaptionRegex(r"^/flag"), self.on_photo_flag))
         a.add_handler(MessageHandler(private & filters.COMMAND, self.on_command))
         a.add_handler(MessageHandler(private & filters.TEXT & ~filters.COMMAND, self.on_text))
+        a.add_handler(CallbackQueryHandler(self.on_button))
         a.add_handler(ChatMemberHandler(self.on_added_to_group, ChatMemberHandler.MY_CHAT_MEMBER))
         a.add_error_handler(self.on_error)
 
@@ -99,9 +109,12 @@ class BotRuntime:
         if msg is None or chat is None or user is None or chat.type != ChatType.PRIVATE:
             return  # groups and channels are not served, so not logged
         text = msg.text or msg.caption or ""
+        if update.callback_query is not None:            # a button tap: log what was tapped
+            text = f"[button] {update.callback_query.data}"
         row = {
             "telegram_user_id": user.id, "chat_id": chat.id, "direction": "in",
-            "command": _command_of(text), "text": text or None,
+            "command": (update.callback_query.data.split()[0] if update.callback_query else _command_of(text)),
+            "text": text or None,
             "payload": {"message_id": msg.message_id, "chat_type": chat.type,
                         "from_name": user.full_name, "from_username": user.username,
                         "has_photo": bool(msg.photo), "date": msg.date.isoformat() if msg.date else None},
@@ -116,15 +129,27 @@ class BotRuntime:
             log.exception("Could not write inbound message to the query log")
 
     async def send(self, chat_id: int, text: str, site_id: Optional[str], command: Optional[str] = None,
-                   reply_to: Optional[int] = None) -> None:
+                   reply_to: Optional[int] = None, buttons=None, edit_message_id: Optional[int] = None) -> None:
         if len(text) > MAX_LEN:
             text = text[:MAX_LEN] + "\n… (cut short; see the dashboard)"
         row = await asyncio.to_thread(self.store.append_audit, {
             "site_id": site_id, "telegram_user_id": None, "chat_id": chat_id, "direction": "out",
-            "command": command, "text": text, "payload": {"reply_to_message_id": reply_to}})
+            "command": command, "text": text,
+            "payload": {"reply_to_message_id": reply_to, "edited_message_id": edit_message_id,
+                        "buttons": [[d for _, d in row] for row in buttons or []]}})
+        bot = self.application.bot
         try:
-            await self.application.bot.send_message(chat_id, text, parse_mode=ParseMode.HTML,
-                                                    reply_to_message_id=reply_to, disable_web_page_preview=True)
+            if edit_message_id is not None:
+                try:
+                    await bot.edit_message_text(text, chat_id, edit_message_id, parse_mode=ParseMode.HTML,
+                                                reply_markup=keyboard(buttons), disable_web_page_preview=True)
+                    return
+                except BadRequest as exc:
+                    if "not modified" in str(exc).lower():
+                        return
+                    # too old to edit, or deleted: fall through and send a new message
+            await bot.send_message(chat_id, text, parse_mode=ParseMode.HTML, reply_markup=keyboard(buttons),
+                                   reply_to_message_id=reply_to, disable_web_page_preview=True)
         except Exception as exc:
             log.warning("Sending log #%s to %s failed: %s", row["id"], chat_id, exc)
             await asyncio.to_thread(self.store.append_audit, {
@@ -135,7 +160,7 @@ class BotRuntime:
     async def _deliver(self, update: Update, result, command: Optional[str]) -> None:
         msg = update.effective_message
         if result.reply:
-            await self.send(msg.chat_id, result.reply, result.site_id, command, reply_to=msg.message_id)
+            await self.send(msg.chat_id, result.reply, result.site_id, command, buttons=result.buttons)
         for out in result.notify:   # e.g. "you are approved" to another user
             await self.send(out.chat_id, out.text, out.site_id or result.site_id, command)
 
@@ -172,9 +197,24 @@ class BotRuntime:
             return
         await context.bot.send_chat_action(msg.chat_id, "typing")
         text = await qa.answer(self.summaries, site["id"], question)
-        await self.send(msg.chat_id, f"🤖 <b>{fmt.e(site['name'])}</b>\n{fmt.e(text)}\n"
-                                     f"<i>Answered from stored measurements only.</i>",
-                        site["id"], "ask", reply_to=msg.message_id)
+        await self.send(msg.chat_id, fmt.answer(site["name"], text), site["id"], "ask",
+                        buttons=[[("🏗 Overview", f"status {site['id']}"), ("🚩 Flags", f"flags {site['id']}")]])
+
+    async def on_button(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        """A tap on a reply's button: run that command and show the result in the same message."""
+        q = update.callback_query
+        await q.answer()
+        if q.message is None or q.message.chat.type != ChatType.PRIVATE or not q.data:
+            return
+        command, *args = q.data.split()
+        sender = Sender(user_id=q.from_user.id, name=q.from_user.full_name, username=q.from_user.username,
+                        chat_id=q.message.chat.id, chat_type=q.message.chat.type)
+        result = await asyncio.to_thread(self.logic.handle, sender, command, args)
+        if result.reply:
+            await self.send(q.message.chat.id, result.reply, result.site_id, command,
+                            buttons=result.buttons, edit_message_id=q.message.message_id)
+        for out in result.notify:
+            await self.send(out.chat_id, out.text, out.site_id or result.site_id, command)
 
     async def on_added_to_group(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         """Groups and channels are not supported: explain once, then leave."""

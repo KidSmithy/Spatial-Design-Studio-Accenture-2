@@ -1,12 +1,17 @@
 """
 Telegram message text (HTML parse mode) built from summary_service views. Pure functions.
-Every number shown comes from the stored data; anything missing is written as "not measured".
+
+Kept short on purpose: one idea per line, the headline number in bold, details only when they
+matter (a confidence reason only when confidence is below 100%). Every number comes from the
+stored data; anything missing is "not measured".
 """
 import datetime
+import re
 from html import escape
 from typing import List, Optional, Sequence
 
 SEVERITY_ICON = {"critical": "🔴", "warning": "🟠", "info": "🔵"}
+UNIT = {"m2": "m²", "m3": "m³"}
 
 
 def e(x) -> str:
@@ -19,136 +24,193 @@ def bar(score: int, width: int = 10) -> str:
 
 
 def day(iso: str) -> str:
-    return datetime.date.fromisoformat(iso[:10]).strftime("%d %b %Y")
+    return datetime.date.fromisoformat(iso[:10]).strftime("%d %b")
 
 
-def money(amount: Optional[float], currency: str) -> str:
+def span(start: str, end: str) -> str:
+    a, b = datetime.date.fromisoformat(start[:10]), datetime.date.fromisoformat(end[:10])
+    if a.year != b.year:
+        return f"{a:%d %b %Y} – {b:%d %b %Y}"
+    return f"{a:%d %b} – {b:%d %b %Y}"
+
+
+def num(x: float) -> str:
+    """43.0 -> '43', 43.25 -> '43.3'."""
+    return f"{x:.0f}" if abs(x - round(x)) < 0.05 else f"{x:.1f}"
+
+
+def signed(x: float) -> str:
+    return ("+" if x >= 0 else "−") + num(abs(x))
+
+
+def money(amount: Optional[float], currency: str = "SGD") -> str:
     if amount is None:
         return "not measured"
     sym = "S$" if currency == "SGD" else f"{currency} "
-    return f"{sym}{amount:,.2f}"
+    return f"{sym}{amount:,.0f}" if float(amount).is_integer() else f"{sym}{amount:,.2f}"
 
 
-def confidence_lines(conf: dict, indent: str = "   ") -> List[str]:
-    lines = [f"🎯 Confidence: {bar(conf['score'])} <b>{conf['score']}%</b>"]
-    lines += [f"{indent}• {e(r['message'])} (−{r['penalty']})" for r in conf["reasons"]]
-    if not conf["reasons"]:
-        lines.append(f"{indent}• All cameras clear and in agreement")
+# ---- small pieces ---------------------------------------------------------------------------
+
+def _reason(r: dict) -> str:
+    cam = r["message"].split(":")[0] if ":" in r["message"] else ""
+    short = {
+        "NO_FOOTAGE": f"{cam}: no footage", "SITE_NOT_IN_VIEW": f"{cam}: site out of view",
+        "OCCLUDED": f"{cam}: view blocked", "SINGLE_SOURCE": "one camera only, no cross-check",
+        "DISPUTE": "cameras disagree", "REVISED": "figure was revised", "PROGRESS_DROP": f"{cam}: reading dropped",
+    }.get(r.get("code"), r["message"])
+    return short
+
+
+def confidence_line(conf: dict) -> List[str]:
+    lines = [f"🎯 <b>{conf['score']}%</b> confident  {bar(conf['score'], 5)}"]
+    reasons = sorted(conf["reasons"], key=lambda r: -r["penalty"])
+    if reasons:
+        more = f" (+{len(reasons) - 1} more)" if len(reasons) > 1 else ""
+        lines.append(f"     <i>{e(_reason(reasons[0]))}{more}</i>")
     return lines
 
 
-def flag_lines(flags: Sequence[dict], limit: int = 6) -> List[str]:
+def flag_short(f: dict) -> str:
+    """One short line per flag, e.g. '🟠 Wk 4 · Big jump +43 pts'."""
+    m = f["message"]
+    pts = re.search(r"[+-]\d+(?:\.\d+)? pts", m)
+    if f["type"] == "velocity" and m.startswith("Progress jumped"):
+        text = "Big jump" + (f" {signed(float(pts.group(0)[:-4]))} pts" if pts else "")
+    elif f["type"] == "velocity" and m.startswith("Progress slowed"):
+        text = "Slowed down" + (f" ({signed(float(pts.group(0)[:-4]))} pts)" if pts else "")
+    elif f["type"] == "velocity" and m.startswith("No measurable progress"):
+        n = re.search(r"for (\d+) weeks", m)
+        at = re.search(r"still at ([\d.]+)%", m)
+        text = "No progress" + (f" for {n.group(1)} weeks" if n else "") + (f", stuck at {num(float(at.group(1)))}%" if at else "")
+    elif f["type"] == "payment_mismatch" and "confidence measurement" in m:
+        text = "Payment rests on low confidence"
+    elif f["type"] == "payment_mismatch" and m.startswith("Measured progress fell"):
+        text = "Progress fell after being paid"
+    elif f["type"] == "payment_mismatch":
+        text = "Payment no longer matches measurement"
+    elif f["type"] == "obstruction":
+        text = "Camera view blocked"
+    elif f["type"] == "site_report":
+        text = "Report: " + (m if len(m) <= 50 else m[:48] + "…")
+    else:
+        text = m if len(m) <= 55 else m[:53] + "…"
+    icon = "📍" if f["type"] == "site_report" else SEVERITY_ICON.get(f["severity"], "•")
+    wk = f"Wk {f['week']} · " if f.get("week") else ""
+    return f"{icon} {wk}{e(text)}" + (" 📷" if f.get("photo_url") else "")
+
+
+def _flags_block(flags: Sequence[dict], limit: int = 3) -> List[str]:
     if not flags:
-        return ["✅ Flags: none open"]
-    lines = [f"⚠️ Flags ({len(flags)} open):"]
-    for f in list(flags)[:limit]:
-        wk = f"wk {f['week']}: " if f.get("week") else ""
-        photo = " 📷" if f.get("photo_url") else ""
-        lines.append(f"   {SEVERITY_ICON.get(f['severity'], '•')} {wk}{e(f['message'])}{photo}")
+        return []
+    lines = [""] + [flag_short(f) for f in list(flags)[:limit]]
     if len(flags) > limit:
-        lines.append(f"   … and {len(flags) - limit} more on the dashboard")
+        lines.append(f"<i>+{len(flags) - limit} more flags</i>")
     return lines
 
+
+def _pay_lines(p: dict, area_is_placeholder: bool) -> List[str]:
+    if p["amount"] is None:
+        why = re.search(r"\((.*)\)\s*$", p["formula"] or "")
+        return ["💵 <b>Not measured</b>"] + ([f"     <i>{e(why.group(1))}</i>"] if why else [])
+    unit = UNIT.get(p["unit"], p["unit"])
+    note = " · placeholder area" if area_is_placeholder else ""
+    return [f"💵 <b>{money(p['amount'], p['currency'])}</b>",
+            f"     <i>{p['quantity']:,.0f} {unit} × {money(p['rate'], p['currency'])}{note}</i>"]
+
+
+# ---- messages -------------------------------------------------------------------------------
 
 def week_summary(s: dict, area_is_placeholder: bool) -> str:
-    """The answer to /week."""
-    p = s["payment"]
-    lines = [
-        f"🏗 <b>{e(s['site_name'])}</b> · Week {s['week']}",
-        f"📅 {day(s['period_start'])} – {day(s['period_end'])}",
-        f"📈 Progress: <b>{s['progress_percent']:.1f}%</b> ({s['delta_percent']:+.1f} pts)",
-        *confidence_lines(s["confidence"]),
-        f"📐 Quantity: {e(_qty(p))}" + (" <i>(placeholder site area)</i>" if area_is_placeholder and p["quantity"] is not None else ""),
-        f"💵 {e(p['formula'])}",
-        *flag_lines(s["flags"]),
-    ]
-    return "\n".join(lines)
-
-
-def _qty(p: dict) -> str:
-    unit = {"m2": "m²", "m3": "m³"}.get(p["unit"], p["unit"])
-    return "not measured" if p["quantity"] is None else f"{p['quantity']:,.2f} {unit}"
+    return "\n".join([
+        f"<b>{e(s['site_name'])}</b> · Week {s['week']}",
+        f"<i>{span(s['period_start'], s['period_end'])}</i>",
+        "",
+        f"📈 <b>{num(s['progress_percent'])}%</b> done  ({signed(s['delta_percent'])} this week)",
+        *confidence_line(s["confidence"]),
+        *_pay_lines(s["payment"], area_is_placeholder),
+        *_flags_block(s["flags"]),
+    ])
 
 
 def status(site: dict, flags: Sequence[dict]) -> str:
     l = site["latest"]
     if l is None:
-        return f"🏗 <b>{e(site['name'])}</b>\nNo weeks measured yet."
+        return f"<b>{e(site['name'])}</b>\nNo weeks measured yet."
+    count = f"🚩 {len(flags)} open flag{'s' if len(flags) != 1 else ''}" if flags else "✅ No open flags"
     return "\n".join([
-        f"🏗 <b>{e(site['name'])}</b> · latest: Week {l['week']} ({day(l['date'])})",
-        f"📈 Progress: <b>{l['progress_percent']:.1f}%</b> ({l['delta_percent']:+.1f} pts this week)",
-        *confidence_lines(l["confidence"]),
-        f"💵 Total payable to date: {money(site['total_amount'], site['currency'])}",
-        *flag_lines(flags),
+        f"<b>{e(site['name'])}</b> · Week {l['week']}",
+        f"<i>latest, {day(l['date'])}</i>",
+        "",
+        f"📈 <b>{num(l['progress_percent'])}%</b> done  ({signed(l['delta_percent'])} this week)",
+        *confidence_line(l["confidence"]),
+        f"💵 <b>{money(site['total_amount'], site['currency'])}</b> payable to date",
+        count,
     ])
 
 
 def sites_list(sites: Sequence[dict]) -> str:
     if not sites:
         return "You have no sites yet. Ask the lead RTO to add you."
-    lines = ["<b>Your sites</b>"]
+    lines = ["<b>Your sites</b>", ""]
     for s in sites:
         l = s["latest"]
-        prog = f"{l['progress_percent']:.1f}% · wk {l['week']} · confidence {l['confidence']['score']}%" if l else "not measured"
-        lines.append(f"• <code>{e(s['id'])}</code> {e(s['name'])}: {prog}")
-    lines.append("\nUse the code in commands, e.g. <code>/status {}</code>".format(e(sites[0]["id"])))
+        lines.append(f"🏗 {e(s['name'])}  ·  <b>{num(l['progress_percent'])}%</b>" if l else f"🏗 {e(s['name'])}  ·  not measured")
+    lines += ["", "Tap a site 👇"]
     return "\n".join(lines)
 
 
 def payment(s: dict, totals: dict) -> str:
-    p = s["payment"]
-    lines = [
-        f"💵 <b>{e(s['site_name'])}</b> · Week {s['week']} ({day(s['period_start'])} – {day(s['period_end'])})",
-        f"{e(p['formula'])}",
-        f"🎯 Measured with {s['confidence']['score']}% confidence",
-        f"Σ Site total to date: {money(totals['amount'], totals['currency'])}",
-    ]
-    anomalies = [f for f in s["flags"] if f["type"] in ("velocity", "payment_mismatch")]
-    if anomalies:
-        lines += flag_lines(anomalies)
-    return "\n".join(lines)
+    return "\n".join([
+        f"<b>{e(s['site_name'])}</b> · Week {s['week']} payment",
+        f"<i>{span(s['period_start'], s['period_end'])}</i>",
+        "",
+        *_pay_lines(s["payment"], False),
+        f"🎯 {s['confidence']['score']}% confident",
+        f"Σ {money(totals['amount'], totals['currency'])} to date",
+        *_flags_block([f for f in s["flags"] if f["type"] in ("velocity", "payment_mismatch")], limit=2),
+    ])
 
 
 def flags_list(site_name: str, flags: Sequence[dict], week: Optional[int] = None) -> str:
     where = f" · Week {week}" if week is not None else ""
-    return f"🚩 <b>{e(site_name)}</b>{where}\n" + "\n".join(flag_lines(flags, limit=15))
+    if not flags:
+        return f"<b>{e(site_name)}</b>{where}\n\n✅ No open flags"
+    return f"<b>{e(site_name)}</b>{where} · {len(flags)} open\n\n" + "\n".join(flag_short(f) for f in list(flags)[:12]) \
+        + (f"\n<i>+{len(flags) - 12} more on the dashboard</i>" if len(flags) > 12 else "")
 
 
 def compare(site_name: str, a: dict, b: dict, payable_between: Optional[float], currency: str,
             flags_between: Sequence[dict]) -> str:
     change = b["progress_percent"] - a["progress_percent"]
     lines = [
-        f"🔍 <b>{e(site_name)}</b> · Week {a['week']} → Week {b['week']}",
-        f"📅 {day(a['period_end'])} → {day(b['period_end'])}",
-        f"📈 Progress: {a['progress_percent']:.1f}% → <b>{b['progress_percent']:.1f}%</b> ({change:+.1f} pts)",
-        f"🎯 Confidence: {a['confidence']['score']}% → {b['confidence']['score']}%",
-        f"💵 Payable for weeks {a['week'] + 1}–{b['week']}: {money(payable_between, currency)}",
+        f"<b>{e(site_name)}</b> · Week {a['week']} → {b['week']}",
+        f"<i>{span(a['period_end'], b['period_end'])}</i>",
+        "",
+        f"📈 {num(a['progress_percent'])}% → <b>{num(b['progress_percent'])}%</b>  ({signed(change)})",
+        f"🎯 {a['confidence']['score']}% → {b['confidence']['score']}% confident",
+        f"💵 <b>{money(payable_between, currency)}</b> payable in between",
     ]
-    seen = [c for c in b["cameras"] if c.get("change_since_previous_week")]
-    if seen:
-        lines.append(f"🛰 Week {b['week']} camera notes:")
-        lines += [f"   • {e(c['camera_label'])}: {e(c['change_since_previous_week'])}" for c in seen[:3]]
-    lines += flag_lines(flags_between)
+    if flags_between:
+        lines.append(f"🚩 {len(flags_between)} flag{'s' if len(flags_between) != 1 else ''} in between")
     return "\n".join(lines)
 
 
-HELP = """<b>Site query bot</b>
-Ask me about site progress, confidence, payments and flags. Answers come only from the stored
-camera measurements; if something was not measured, I say so.
+def answer(site_name: str, text: str) -> str:
+    return f"{e(text)}\n\n<i>— {e(site_name)}, from measured data</i>"
 
-<b>Ask in plain words</b>, e.g. <i>how much did spidle progress in week 4?</i>
 
-<b>Commands</b>
-/sites · your sites
-/status [site] · latest progress, confidence, open flags
-/week [n] [site] · one week's summary (latest if no n)
-/compare &lt;a&gt; &lt;b&gt; [site] · what changed between two weeks
-/payment [week] [site] · quantity × rate = amount
-/flags [week] [site] · open flags
-/flag &lt;zone&gt; &lt;message&gt; · file an on-site report (attach a photo with this as its caption)
+HELP = """<b>Ask me about your sites</b>
 
-<b>Lead RTO</b>
-/pending · users waiting for approval
-/approve &lt;user_id&gt; &lt;rto|lead_rto&gt; &lt;site,site|all&gt;
+Tap the buttons, or just type a question:
+<i>how far is spidle in week 4?</i>
 
-[site] can be left out: I use the site you last asked about, or your only site."""
+/sites · pick a site
+/status · latest numbers
+/week 4 · one week
+/compare 2 6 · two weeks
+/payment 4 · what's payable
+/flags · open issues
+/flag z3 note · report from site 📷
+
+<i>Lead RTO: /pending, /approve</i>"""

@@ -81,9 +81,9 @@ def test_removed_workflow_commands_are_unknown(env):
 def test_week_summary_has_confidence_bar_and_reasons(env):
     bot, _, _ = env
     text = bot.handle(dm(RTO), "week", ["3"]).reply
-    assert "40.0%" in text and "+30.0 pts" in text and "65%" in text and "▰" in text
-    assert "Camera 2: view obstructed" in text and "S$300,000.00" in text and "placeholder" in text
-    assert "Status" not in text and "audit trail" not in text
+    assert "<b>40%</b> done" in text and "+30 this week" in text and "<b>65%</b> confident" in text and "▰" in text
+    assert "Camera 2: view blocked" in text and "S$300,000" in text and "placeholder area" in text
+    assert "Status" not in text and "audit trail" not in text and len(text) < 400
 
 
 def test_week_without_number_gives_latest(env):
@@ -95,8 +95,8 @@ def test_week_without_number_gives_latest(env):
 def test_payment_and_flags(env):
     bot, _, _ = env
     text = bot.handle(dm(RTO), "payment", ["3"]).reply
-    assert "S$300,000.00" in text and "confidence" in text and "acknowledged" not in text
-    assert "🚩 <b>Demo Site</b>" in bot.handle(dm(RTO), "flags", []).reply
+    assert "<b>S$300,000</b>" in text and "3,000 m² × S$100" in text and "65% confident" in text
+    assert "<b>Demo Site</b>" in bot.handle(dm(RTO), "flags", []).reply
 
 
 def test_rto_report_with_photo_is_stored_not_broadcast(env):
@@ -104,7 +104,7 @@ def test_rto_report_with_photo_is_stored_not_broadcast(env):
     r = bot.handle(dm(RTO, "Rita"), "flag", ["z3", "stockpile", "blocking", "drain"], photo=b"jpegbytes")
     flag = next(f for f in store.flags if f["type"] == "site_report")
     assert flag["zone_id"] == "demo-z3" and flag["photo_url"].startswith("/media/reports/demo/")
-    assert photos[0][2] == b"jpegbytes" and "Site report" in r.reply and not r.notify
+    assert photos[0][2] == b"jpegbytes" and "Report #" in r.reply and not r.notify
 
 
 def test_flag_unknown_zone(env):
@@ -124,7 +124,7 @@ def test_photo_failure_saves_nothing(env):
 def test_compare(env):
     bot, _, _ = env
     text = bot.handle(dm(RTO), "compare", ["1", "3"]).reply
-    assert "0.0% → <b>40.0%</b> (+40.0 pts)" in text and "S$350,000.00" in text
+    assert "0% → <b>40%</b>  (+40)" in text and "<b>S$350,000</b> payable in between" in text
 
 
 def test_bad_input_is_explained(env):
@@ -132,6 +132,35 @@ def test_bad_input_is_explained(env):
     assert "must be a number" in bot.handle(dm(RTO), "week", ["three"]).reply
     assert "not been measured" in bot.handle(dm(RTO), "week", ["99"]).reply
     assert "Unknown command" in bot.handle(dm(RTO), "frobnicate", []).reply
+
+
+def test_buttons_navigate_weeks_and_views(env):
+    bot, _, _ = env
+    r = bot.handle(dm(RTO), "week", ["2"])
+    flat = [d for row in r.buttons for _, d in row]
+    assert "week demo 1" in flat and "week demo 3" in flat and "payment demo 2" in flat and "status demo" in flat
+    assert "sites" not in flat                                  # one site: no "All sites" button
+    assert all(len(d.encode()) <= 64 for d in flat)             # Telegram's callback data limit
+    first = bot.handle(dm(RTO), "week", ["1"])
+    assert not any(d.startswith("week demo 0") for row in first.buttons for _, d in row)
+    lead = [d for row in bot.handle(dm(LEAD), "sites", []).buttons for _, d in row]
+    assert lead == ["status demo", "status other"]
+
+
+def test_start_shows_sites_with_buttons(env):
+    bot, _, _ = env
+    r = bot.handle(dm(RTO, "Rita"), "start", [])
+    assert "Welcome back" in r.reply and r.buttons == [[("🏗 Demo Site", "status demo")]]
+
+
+def test_short_flag_lines():
+    f = {"type": "velocity", "severity": "warning", "week": 4,
+         "message": "Progress jumped +43.0 pts in one week (S$129,000.00 payable). Check the frames before issuing payment."}
+    assert fmt.flag_short(f) == "🟠 Wk 4 · Big jump +43 pts"
+    stall = {"type": "velocity", "severity": "warning", "week": 5,
+             "message": "No measurable progress for 52 weeks (weeks 5-56, 2025-01-01 to 2025-12-31); still at 8.0%."}
+    assert fmt.flag_short(stall) == "🟠 Wk 5 · No progress for 52 weeks, stuck at 8%"
+    assert fmt.money(129000.0) == "S$129,000" and fmt.money(12.5) == "S$12.50" and fmt.money(None) == "not measured"
 
 
 def test_html_is_escaped():

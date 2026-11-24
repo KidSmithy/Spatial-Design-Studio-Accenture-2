@@ -47,11 +47,15 @@ class Outgoing:
     site_id: Optional[str] = None
 
 
+Button = Tuple[str, str]          # (label, callback data: "<command> <args...>", at most 64 bytes)
+
+
 @dataclass
 class Result:
     reply: Optional[str]
     site_id: Optional[str] = None
     notify: List[Outgoing] = field(default_factory=list)
+    buttons: List[List[Button]] = field(default_factory=list)   # rows of tap buttons under the reply
 
 
 def lead_ids_from_env() -> List[int]:
@@ -147,9 +151,13 @@ class BotLogic:
         u = self.store.create_tg_user(s.user_id, s.name, s.username)
         if s.user_id in self.lead_ids and not (u["approved"] and u["role"] == "lead_rto"):
             self.store.approve_tg_user(s.user_id, "lead_rto", [], approved_by=None)
-            return Result(f"Welcome {fmt.e(s.name)}. You are set up as <b>lead RTO</b> with access to every site.\n\n" + fmt.HELP)
+            r = self.sites(s)
+            r.reply = f"👋 Welcome {fmt.e(s.name)}, you're the <b>lead RTO</b>.\n\n" + r.reply
+            return r
         if u["approved"] and u["role"] in ROLES:
-            return Result(f"Welcome back {fmt.e(s.name)} ({u['role']}). Ask me anything about your sites, or /help.")
+            r = self.sites(s)
+            r.reply = f"👋 Welcome back {fmt.e(s.name)}.\n\n" + r.reply
+            return r
         notes = [Outgoing(lead, f"🆕 <b>{fmt.e(s.name)}</b>" + (f" (@{fmt.e(s.username)})" if s.username else "")
                           + f" asked for access.\nApprove with:\n<code>/approve {s.user_id} rto &lt;site&gt;</code>\n"
                             f"(or lead_rto; site can be a list like spidle,civil or all)")
@@ -195,23 +203,64 @@ class BotLogic:
             f"• {fmt.e(u['name'])}" + (f" (@{fmt.e(u['username'])})" if u.get("username") else "")
             + f": <code>/approve {u['telegram_user_id']} rto &lt;site&gt;</code>" for u in rows))
 
+    # ---- buttons ----------------------------------------------------------------------------
+
+    def _weeks(self, site_id: str) -> List[int]:
+        return [p["week"] for p in self.store.list_progress(site_id)]
+
+    def _prev_next(self, cmd: str, site_id: str, week: int) -> List[Button]:
+        weeks = self._weeks(site_id)
+        earlier = [w for w in weeks if w < week]
+        later = [w for w in weeks if w > week]
+        row = []
+        if earlier:
+            row.append((f"‹ Week {earlier[-1]}", f"{cmd} {site_id} {earlier[-1]}"))
+        if later:
+            row.append((f"Week {later[0]} ›", f"{cmd} {site_id} {later[0]}"))
+        return row
+
+    def _home_row(self, u: dict, site_id: str, overview: bool = True) -> List[Button]:
+        row = [("🏗 Overview", f"status {site_id}")] if overview else []
+        if len(self.site_ids_for(u)) > 1:
+            row.append(("🗂 All sites", "sites"))
+        return row
+
+    @staticmethod
+    def _rows(*rows: List[Button]) -> List[List[Button]]:
+        return [r for r in rows if r]
+
     # ---- queries ----------------------------------------------------------------------------
 
     def sites(self, s: Sender) -> Result:
         u = self._require(s)
-        return Result(fmt.sites_list(self.summaries.sites(self.site_ids_for(u))))
+        sites = self.summaries.sites(self.site_ids_for(u))
+        return Result(fmt.sites_list(sites), buttons=[[(f"🏗 {x['name']}", f"status {x['id']}")] for x in sites])
 
     def status(self, s: Sender, args: List[str]) -> Result:
         u = self._require(s)
         site, _ = self.resolve_site(s, u, args)
-        [overview] = self.summaries.sites([site["id"]])
-        return Result(fmt.status(overview, self.store.list_flags(site["id"])), site_id=site["id"])
+        sid = site["id"]
+        [overview] = self.summaries.sites([sid])
+        flags = self.store.list_flags(sid)
+        buttons = []
+        if overview["latest"]:
+            latest, first = overview["latest"]["week"], self._weeks(sid)[0]
+            buttons = self._rows(
+                [(f"📅 Week {latest}", f"week {sid} {latest}"), ("💵 Payment", f"payment {sid} {latest}")],
+                [(f"🚩 Flags ({len(flags)})", f"flags {sid}")]
+                + ([(f"🔍 Week {first} → {latest}", f"compare {sid} {first} {latest}")] if first != latest else []),
+                self._home_row(u, sid, overview=False))
+        return Result(fmt.status(overview, flags), site_id=sid, buttons=buttons)
 
     def week(self, s: Sender, args: List[str]) -> Result:
         u = self._require(s)
         site, rest = self.resolve_site(s, u, args)
-        summary = self._summary(site["id"], self._week_of(site, rest))
-        return Result(fmt.week_summary(summary, bool(site.get("area_is_placeholder"))), site_id=site["id"])
+        sid, wk = site["id"], self._week_of(site, rest)
+        summary = self._summary(sid, wk)
+        buttons = self._rows(self._prev_next("week", sid, wk),
+                             [("💵 Payment", f"payment {sid} {wk}"), ("🚩 Flags", f"flags {sid} {wk}")],
+                             self._home_row(u, sid))
+        return Result(fmt.week_summary(summary, bool(site.get("area_is_placeholder"))), site_id=sid, buttons=buttons)
 
     def compare(self, s: Sender, args: List[str]) -> Result:
         u = self._require(s)
@@ -226,21 +275,29 @@ class BotLogic:
         amounts = [float(p["amount"]) for p in pays if p.get("amount") is not None]
         between = round(sum(amounts), 2) if amounts and len(amounts) == len(pays) else None
         flags = [f for f in self.store.list_flags(site["id"]) if f.get("week") and a < f["week"] <= b]
-        return Result(fmt.compare(site["name"], sa, sb, between, site["currency"], flags), site_id=site["id"])
+        sid = site["id"]
+        buttons = self._rows([(f"📅 Week {a}", f"week {sid} {a}"), (f"📅 Week {b}", f"week {sid} {b}")],
+                             self._home_row(u, sid))
+        return Result(fmt.compare(site["name"], sa, sb, between, site["currency"], flags), site_id=sid, buttons=buttons)
 
     def payment(self, s: Sender, args: List[str]) -> Result:
         u = self._require(s)
         site, rest = self.resolve_site(s, u, args)
-        summary = self._summary(site["id"], self._week_of(site, rest))
-        totals = self.summaries.payments(site["id"])["totals"]
-        return Result(fmt.payment(summary, totals), site_id=site["id"])
+        sid, wk = site["id"], self._week_of(site, rest)
+        summary = self._summary(sid, wk)
+        totals = self.summaries.payments(sid)["totals"]
+        buttons = self._rows(self._prev_next("payment", sid, wk), [(f"📅 Week {wk} details", f"week {sid} {wk}")],
+                             self._home_row(u, sid))
+        return Result(fmt.payment(summary, totals), site_id=sid, buttons=buttons)
 
     def flags(self, s: Sender, args: List[str]) -> Result:
         u = self._require(s)
         site, rest = self.resolve_site(s, u, args)
         week = _int(rest[0], "Week") if rest else None
         rows = self.store.list_flags(site["id"], week=week)
-        return Result(fmt.flags_list(site["name"], rows, week), site_id=site["id"])
+        buttons = self._rows(([("All weeks", f"flags {site['id']}")] if week is not None else [])
+                             + self._home_row(u, site["id"]))
+        return Result(fmt.flags_list(site["name"], rows, week), site_id=site["id"], buttons=buttons)
 
     # ---- on-site reports (stored for the dashboard; not broadcast) --------------------------
 
@@ -266,9 +323,10 @@ class BotLogic:
         flag = self.store.add_flag({"site_id": site["id"], "zone_id": zone_id, "type": "site_report",
                                     "severity": "warning", "source": "telegram", "created_by": s.user_id,
                                     "message": message, "photo_url": photo_url})
-        return Result(f"📍 <b>Site report #{flag['id']} saved</b> · {fmt.e(site['name'])}, {fmt.e(zones[zone_id]['name'])}\n"
-                      f"{fmt.e(message)}" + ("\n📷 photo attached" if photo_url else "")
-                      + "\nIt now shows in the dashboard's flags panel.", site_id=site["id"])
+        return Result(f"📍 <b>Report #{flag['id']} saved</b>" + (" 📷" if photo_url else "") + "\n"
+                      f"{fmt.e(site['name'])} · {fmt.e(zones[zone_id]['name'])}\n<i>{fmt.e(message)}</i>\n\n"
+                      "Shows on the dashboard now.", site_id=site["id"],
+                      buttons=[[("🚩 Flags", f"flags {site['id']}")]])
 
     # ---- free text --------------------------------------------------------------------------
 

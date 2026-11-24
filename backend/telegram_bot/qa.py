@@ -27,7 +27,8 @@ Rules:
 - Progress is percent cleared/demolished since the camera baseline. Payment = quantity x rate.
 - Mention the confidence score and its reasons when a figure rests on a week with confidence below 80%.
 - Site areas marked area_is_placeholder are not surveyed; say so if the answer depends on them.
-- Reply in plain text, at most 6 short lines, no markdown tables."""
+- Be brief: lead with the answer (the number first), then at most 2 short lines of context.
+  Plain text, no markdown, no tables, no preamble like "Based on the data"."""
 
 
 def site_context(summaries: SummaryService, site_id: str) -> dict:
