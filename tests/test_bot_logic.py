@@ -99,12 +99,89 @@ def test_payment_and_flags(env):
     assert "<b>Demo Site</b>" in bot.handle(dm(RTO), "flags", []).reply
 
 
-def test_rto_report_with_photo_is_stored_not_broadcast(env):
+def test_rto_report_with_photo_is_stored_and_other_rtos_are_told(env):
     bot, store, photos = env
     r = bot.handle(dm(RTO, "Rita"), "flag", ["z3", "stockpile", "blocking", "drain"], photo=b"jpegbytes")
     flag = next(f for f in store.flags if f["type"] == "site_report")
     assert flag["zone_id"] == "demo-z3" and flag["photo_url"].startswith("/media/reports/demo/")
-    assert photos[0][2] == b"jpegbytes" and "Report #" in r.reply and not r.notify
+    assert photos[0][2] == b"jpegbytes" and "Report #" in r.reply
+    assert [n.chat_id for n in r.notify] == [LEAD] and "New report" in r.notify[0].text   # not back to Rita
+    assert r.notify[0].buttons == [[("Open flag", f"view {flag['id']}")]]
+
+
+# ---- the flag conversation ----------------------------------------------------------------
+
+def _open_flag(store):
+    SummaryService(store).refresh_flags("demo")
+    return next(f for f in store.flags if f["site_id"] == "demo" and not f["resolved"])
+
+
+def test_flags_list_has_ids_and_tap_buttons(env):
+    bot, store, _ = env
+    f = _open_flag(store)
+    r = bot.handle(dm(RTO), "flags", [])
+    flat = [d for row in r.buttons for _, d in row]
+    assert f"<code>#{f['id']}</code>" in r.reply and f"view {f['id']}" in flat and "flags demo done" in flat
+
+
+def test_resolve_with_note_tells_others_and_stays_resolved(env):
+    bot, store, _ = env
+    f = _open_flag(store)
+    r = bot.handle(dm(RTO, "Rita"), "resolve", [str(f["id"]), "frames", "checked,", "truck", "moved"])
+    assert "✅ Resolved" in r.reply and "1 other RTO told" in r.reply and "Reopen" in str(r.buttons)
+    assert f["resolved"] and f["resolved_by"] == RTO and f["resolution_note"] == "frames checked, truck moved"
+    assert [n.chat_id for n in r.notify] == [LEAD] and "frames checked" in r.notify[0].text
+    [u] = store.flag_updates
+    assert u["action"] == "resolved" and u["source"] == "telegram" and u["author_name"] == "Rita"
+    SummaryService(store).refresh_flags("demo")                       # recomputing keeps it closed
+    assert f["resolved"]
+    assert f"#{f['id']}" in bot.handle(dm(LEAD), "flags", ["demo", "done"]).reply
+    assert "already resolved by Rita" in bot.handle(dm(LEAD), "resolve", [str(f["id"]), "x"]).reply
+
+
+def test_tap_resolve_asks_for_note_and_takes_next_message(env):
+    bot, store, _ = env
+    f = _open_flag(store)
+    ask = bot.handle(dm(RTO), "resolve", [str(f["id"])])
+    assert "What was done?" in ask.reply and ("✅ Resolve without a note", f"resolve {f['id']} -") in ask.buttons[0]
+    assert not f["resolved"]
+    r = bot.take_text(dm(RTO), "contractor removed the stockpile")
+    assert f["resolved"] and f["resolution_note"] == "contractor removed the stockpile" and "Updates" in r.reply
+    assert bot.take_text(dm(RTO), "how far is demo?") is None            # back to normal questions
+
+
+def test_resolve_without_note_and_reopen(env):
+    bot, store, _ = env
+    f = _open_flag(store)
+    bot.handle(dm(RTO), "resolve", [str(f["id"]), "-"])
+    assert f["resolved"] and f["resolution_note"] is None
+    bot.handle(dm(LEAD), "reopen", [str(f["id"]), "still", "blocked"])
+    assert not f["resolved"] and [u["action"] for u in store.flag_updates] == ["resolved", "reopened"]
+
+
+def test_note_prompt_is_cancelled_by_a_command(env):
+    bot, store, _ = env
+    f = _open_flag(store)
+    bot.handle(dm(RTO), "note", [str(f["id"])])
+    bot.handle(dm(RTO), "status", [])
+    assert bot.take_text(dm(RTO), "hello") is None and not store.flag_updates
+
+
+def test_flag_card_shows_thread(env):
+    bot, store, _ = env
+    f = _open_flag(store)
+    bot.handle(dm(LEAD, "Lead"), "note", [str(f["id"]), "contractor", "says", "Friday"])
+    card = bot.handle(dm(RTO), "view", [str(f["id"])]).reply
+    assert "🔴 <b>Open</b>" in card and "Lead 💬 “contractor says Friday”" in card and "Telegram" in card
+
+
+def test_cannot_see_or_resolve_other_sites_flags(env):
+    bot, store, _ = env
+    other = store.add_flag({"site_id": "other", "type": "site_report", "severity": "warning",
+                            "source": "telegram", "message": "x"})
+    assert "There is no flag" in bot.handle(dm(RTO), "view", [str(other["id"])]).reply
+    assert "There is no flag" in bot.handle(dm(RTO), "resolve", [str(other["id"]), "done"]).reply
+    assert not other["resolved"]
 
 
 def test_flag_unknown_zone(env):

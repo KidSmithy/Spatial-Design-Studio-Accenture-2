@@ -28,8 +28,35 @@ class FlagOut(BaseModel):
     photo_url: Optional[str] = None
     source: str = Field(description="system | telegram")
     created_by: Optional[int] = None
+    created_by_name: Optional[str] = Field(None, description="Telegram name of whoever filed an on-site report")
     resolved: bool
+    resolved_by_name: Optional[str] = Field(None, description="Who resolved it; null if closed automatically")
+    resolved_at: Optional[str] = None
+    resolution_note: Optional[str] = None
     created_at: str
+
+
+class FlagUpdateOut(BaseModel):
+    id: int
+    flag_id: int
+    site_id: str
+    action: str = Field(description="comment | resolved | reopened")
+    note: Optional[str] = None
+    author_name: str
+    telegram_user_id: Optional[int] = None
+    source: str = Field(description="telegram | dashboard")
+    created_at: str
+
+
+class FlagActionIn(BaseModel):
+    author: str = Field(min_length=1, max_length=80, description="Name shown to the other RTOs")
+    note: Optional[str] = Field(None, max_length=500)
+
+
+class FlagActionOut(BaseModel):
+    flag: FlagOut
+    update: FlagUpdateOut
+    notified: int = Field(description="RTOs messaged on Telegram")
 
 
 class LatestWeek(BaseModel):

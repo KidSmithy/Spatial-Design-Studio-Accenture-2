@@ -79,6 +79,44 @@ def test_person_resolved_flag_stays_resolved(store):
     assert f["resolved"] is True
 
 
+@pytest.fixture
+def sent():
+    from backend.routers.sites import get_notifier
+    calls = []
+
+    async def fake_push(store, notices):
+        calls.extend(n.chat_id for n in notices)
+        return [n.chat_id for n in notices]
+    app.dependency_overrides[get_notifier] = lambda: fake_push
+    yield calls
+
+
+def test_dashboard_resolve_tells_rtos_and_shows_in_thread(client, store, sent):
+    store.create_tg_user(7, "Rita", None)
+    store.approve_tg_user(7, "rto", ["demo"], approved_by=None)
+    fid = client.get("/api/sites/demo/flags").json()[0]["id"]
+    r = client.post(f"/api/sites/demo/flags/{fid}/resolve", json={"author": "Emma", "note": "checked on site"})
+    assert r.status_code == 200 and r.json()["notified"] == 1 and sent == [7]
+    flag = r.json()["flag"]
+    assert flag["resolved"] and flag["resolved_by_name"] == "Emma" and flag["resolution_note"] == "checked on site"
+    assert fid not in [f["id"] for f in client.get("/api/sites/demo/flags").json()]
+    assert fid in [f["id"] for f in client.get("/api/sites/demo/flags?include_resolved=true").json()]
+    client.post("/api/sites/demo/flags/refresh")                              # stays closed after a recompute
+    assert store.get_flag(fid)["resolved"]
+    [u] = client.get(f"/api/sites/demo/flags/{fid}/updates").json()
+    assert u["source"] == "dashboard" and u["author_name"] == "Emma"
+    assert client.get("/api/sites/demo/flag-updates").json()[0]["id"] == u["id"]
+
+
+def test_dashboard_flag_errors(client, sent):
+    fid = client.get("/api/sites/demo/flags").json()[0]["id"]
+    assert client.post(f"/api/sites/demo/flags/{fid}/reopen", json={"author": "Emma"}).status_code == 409
+    assert client.post(f"/api/sites/demo/flags/{fid}/comment", json={"author": "Emma"}).status_code == 400
+    assert client.post(f"/api/sites/demo/flags/{fid}/resolve", json={"author": ""}).status_code == 422
+    assert client.post("/api/sites/demo/flags/999999/resolve", json={"author": "E"}).status_code == 404
+    assert client.post(f"/api/sites/demo/flags/{fid}/delete", json={"author": "E"}).status_code == 422
+
+
 def test_audit_trail(client, store):
     store.append_audit({"site_id": "demo", "direction": "in", "command": "/status", "text": "/status"})
     [entry] = client.get("/api/sites/demo/audit").json()

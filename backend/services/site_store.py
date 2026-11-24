@@ -1,5 +1,5 @@
 """
-Reads and writes the sites / weekly_progress / payments / flags / audit_log tables in Supabase.
+Reads and writes the sites / weekly_progress / payments / flags / flag_updates / audit_log tables in Supabase.
 
 The only module that queries those tables. Routers, the summary service and the Telegram bot call
 these methods, so tests can pass a fake store instead (see tests/fakes.py).
@@ -23,6 +23,10 @@ def terms_from_site(row: dict) -> SiteTerms:
         area_is_placeholder=bool(row.get("area_is_placeholder", True)),
         excavation_depth_m=num(row.get("excavation_depth_m")),
     )
+
+
+def _closed_by_person(flag: dict) -> bool:
+    return bool(flag.get("resolved")) and (flag.get("resolved_by") is not None or bool(flag.get("resolved_by_name")))
 
 
 class SiteStore:
@@ -89,18 +93,39 @@ class SiteStore:
         A flag a person resolved (resolved_by set) stays resolved; one closed automatically reopens
         if the condition comes back.
         """
-        existing = self.db.table("flags").select("id,dedupe_key,resolved,resolved_by").eq("site_id", site_id) \
+        existing = self.db.table("flags").select("id,dedupe_key,resolved,resolved_by,resolved_by_name").eq("site_id", site_id) \
             .eq("source", "system").execute().data
         by_key = {r["dedupe_key"]: r for r in existing}
         keys = {r["dedupe_key"] for r in rows}
         write = [{**r, "resolved": False, "resolved_at": None} for r in rows
-                 if by_key.get(r["dedupe_key"], {}).get("resolved_by") is None]
+                 if not _closed_by_person(by_key.get(r["dedupe_key"], {}))]
         if write:
             self.db.table("flags").upsert(write, on_conflict="dedupe_key").execute()
         stale = [r["id"] for r in existing if r["dedupe_key"] not in keys and not r["resolved"]]
         if stale:
             self.db.table("flags").update({"resolved": True, "resolved_at": _now()}).in_("id", stale).execute()
         return {"open": len(write), "kept_resolved": len(rows) - len(write), "closed": len(stale)}
+
+    def get_flag(self, flag_id: int) -> Optional[dict]:
+        rows = self.db.table("flags").select("*").eq("id", flag_id).execute().data
+        return rows[0] if rows else None
+
+    def set_flag_resolved(self, flag_id: int, resolved: bool, by_id: Optional[int], by_name: Optional[str],
+                          note: Optional[str]) -> dict:
+        fields = {"resolved": resolved, "resolved_by": by_id if resolved else None,
+                  "resolved_by_name": by_name if resolved else None, "resolution_note": note if resolved else None,
+                  "resolved_at": _now() if resolved else None, "updated_at": _now()}
+        return self.db.table("flags").update(fields).eq("id", flag_id).execute().data[0]
+
+    def add_flag_update(self, row: dict) -> dict:
+        return self.db.table("flag_updates").insert(row).execute().data[0]
+
+    def list_flag_updates(self, site_id: str, flag_id: Optional[int] = None, limit: int = 50) -> List[dict]:
+        """Newest first."""
+        q = self.db.table("flag_updates").select("*").eq("site_id", site_id)
+        if flag_id is not None:
+            q = q.eq("flag_id", flag_id)
+        return q.order("id", desc=True).limit(limit).execute().data
 
     # ---- Telegram users ---------------------------------------------------
     def get_tg_user(self, user_id: int) -> Optional[dict]:

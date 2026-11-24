@@ -7,7 +7,8 @@ python-telegram-bot adapter around BotLogic.
   audit_log, a query log of who asked what and what they were told. Rows are never edited (the
   table is append-only); a failed delivery adds a second 'out' row.
 - Commands run BotLogic in a worker thread (the Supabase client is synchronous).
-- Plain text gets a Gemini answer grounded in that site's stored data only.
+- Plain text gets a Gemini answer grounded in that site's stored data only, unless the bot has
+  just asked for a flag note (after tapping Resolve / Reopen / Note): then the text is that note.
 
 Run modes: polling for local development (backend/telegram_bot/run_polling.py) or webhook inside
 FastAPI (BotRuntime started in backend/main.py's lifespan when PUBLIC_BASE_URL is set).
@@ -38,7 +39,10 @@ COMMANDS = [
     ("week", "One week's summary, e.g. /week 4"),
     ("compare", "What changed between two weeks (blank = whole project)"),
     ("payment", "Quantity x rate = amount, e.g. /payment 4"),
-    ("flags", "Open flags for a site"),
+    ("flags", "Open flags; tap one to resolve or comment"),
+    ("resolve", "Close a flag with a note, e.g. /resolve 12 cleared"),
+    ("note", "Comment on a flag, e.g. /note 12 contractor says Friday"),
+    ("reopen", "Reopen a resolved flag, e.g. /reopen 12 still blocked"),
     ("sites", "Your sites"),
     ("flag", "File an on-site report, e.g. /flag z3 message"),
     ("help", "How to use this bot"),
@@ -164,8 +168,11 @@ class BotRuntime:
         msg = update.effective_message
         if result.reply:
             await self.send(msg.chat_id, result.reply, result.site_id, command, buttons=result.buttons)
-        for out in result.notify:   # e.g. "you are approved" to another user
-            await self.send(out.chat_id, out.text, out.site_id or result.site_id, command)
+        await self._notify(result, command)
+
+    async def _notify(self, result, command: Optional[str]) -> None:
+        for out in result.notify:   # e.g. "you are approved", or a flag update to the site's other RTOs
+            await self.send(out.chat_id, out.text, out.site_id or result.site_id, command, buttons=out.buttons)
 
     @staticmethod
     def _sender(update: Update) -> Sender:
@@ -193,6 +200,10 @@ class BotRuntime:
         if update.effective_user is None or not msg.text:
             return
         question = msg.text.strip()
+        noted = await asyncio.to_thread(self.logic.take_text, self._sender(update), question)
+        if noted is not None:       # the note the bot just asked for (resolve / reopen / comment)
+            await self._deliver(update, noted, "note")
+            return
         try:
             _, site = await asyncio.to_thread(self.logic.site_for_question, self._sender(update), question)
         except BotError as exc:
@@ -216,8 +227,7 @@ class BotRuntime:
         if result.reply:
             await self.send(q.message.chat.id, result.reply, result.site_id, command,
                             buttons=result.buttons, edit_message_id=q.message.message_id)
-        for out in result.notify:
-            await self.send(out.chat_id, out.text, out.site_id or result.site_id, command)
+        await self._notify(result, command)
 
     async def on_added_to_group(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         """Groups and channels are not supported: explain once, then leave."""

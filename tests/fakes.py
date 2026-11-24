@@ -10,6 +10,7 @@ class FakeStore:
         self.payments = [dict(p) for p in payments]
         self.flags = [dict(f) for f in flags]
         self.audit = [dict(a) for a in audit]
+        self.flag_updates = []
         self._ids = itertools.count(1000)
 
     def list_sites(self) -> List[dict]:
@@ -57,7 +58,7 @@ class FakeStore:
             if old is None:
                 self.add_flag({**r, "resolved_by": None})
                 written += 1
-            elif old.get("resolved_by") is None:
+            elif not (old["resolved"] and (old.get("resolved_by") is not None or old.get("resolved_by_name"))):
                 old.update(r, resolved=False)
                 written += 1
         closed = 0
@@ -66,6 +67,26 @@ class FakeStore:
                 f["resolved"] = True
                 closed += 1
         return {"open": written, "kept_resolved": len(rows) - written, "closed": closed}
+
+    def get_flag(self, flag_id: int) -> Optional[dict]:
+        return next((f for f in self.flags if f["id"] == flag_id), None)
+
+    def set_flag_resolved(self, flag_id, resolved, by_id, by_name, note) -> dict:
+        f = self.get_flag(flag_id)
+        f.update(resolved=resolved, resolved_by=by_id if resolved else None,
+                 resolved_by_name=by_name if resolved else None, resolution_note=note if resolved else None,
+                 resolved_at="2026-01-02T00:00:00+00:00" if resolved else None)
+        return f
+
+    def add_flag_update(self, row: dict) -> dict:
+        row = {"id": next(self._ids), "created_at": "2026-01-02T00:00:00+00:00", "note": None,
+               "telegram_user_id": None, **row}
+        self.flag_updates.append(row)
+        return row
+
+    def list_flag_updates(self, site_id: str, flag_id: Optional[int] = None, limit: int = 50) -> List[dict]:
+        rows = [u for u in self.flag_updates if u["site_id"] == site_id and (flag_id is None or u["flag_id"] == flag_id)]
+        return sorted(rows, key=lambda u: -u["id"])[:limit]
 
     # Telegram users -------------------------------------------------------------------------
     tg_users: dict

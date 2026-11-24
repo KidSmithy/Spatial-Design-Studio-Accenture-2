@@ -3,19 +3,23 @@ What every bot command does, independent of Telegram: a command, its arguments a
 in; the reply (and any message to another user, e.g. an approval) comes out.
 backend/telegram_bot/app.py adapts this to python-telegram-bot and logs every query to audit_log.
 
-The bot is a private-chat query tool for RTOs: it answers questions about site progress,
-confidence, payments and flags from the stored measurements. It does not post to groups.
+The bot is a private-chat tool for RTOs: it answers questions about site progress, confidence,
+payments and flags from the stored measurements, and it carries the flag conversation. An RTO can
+resolve, reopen or comment on a flag (here or on the dashboard); the site's other RTOs get a
+private message about it, and the dashboard shows the same thread. It does not post to groups.
 
 Roles: lead_rto (every site; approves users), rto (assigned sites; can also file on-site reports).
 Users who have not been approved can only use /start and /help.
 """
 import datetime
 import re
+import time
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from backend.config import settings
+from backend.services.flag_service import FlagError, FlagService, Notice
 from backend.services.site_store import SiteStore
 from backend.services.summary_service import NotFound, SummaryService
 from backend.telegram_bot import formatting as fmt
@@ -40,14 +44,25 @@ class Sender:
         return self.chat_type == "private"
 
 
+Button = Tuple[str, str]          # (label, callback data: "<command> <args...>", at most 64 bytes)
+
+
 @dataclass
 class Outgoing:
     chat_id: int
     text: str
     site_id: Optional[str] = None
+    buttons: List[List[Button]] = field(default_factory=list)
 
 
-Button = Tuple[str, str]          # (label, callback data: "<command> <args...>", at most 64 bytes)
+def notice_message(n: Notice) -> Outgoing:
+    """A flag update for one RTO, with a button that opens the flag."""
+    return Outgoing(n.chat_id, fmt.flag_notice(n.site_name, n.flag, n.update), n.flag["site_id"],
+                    buttons=[[("Open flag", f"view {n.flag['id']}")]])
+
+
+AWAIT_SECONDS = 15 * 60            # how long "type your note" waits for the next message
+VERB = {"resolve": "resolved", "reopen": "reopened", "note": "comment"}
 
 
 @dataclass
@@ -86,7 +101,10 @@ class BotLogic:
         self.summaries = summaries
         self.lead_ids = list(lead_ids) if lead_ids is not None else lead_ids_from_env()
         self.save_photo = photo_saver
+        self.flag_service = FlagService(store)
         self.last_site: Dict[int, str] = {}   # user -> site last asked about (in memory; resets on restart)
+        # user -> (verb, flag id, deadline): the next plain message is that flag's note
+        self.awaiting: Dict[int, Tuple[str, int, float]] = {}
 
     # ---- who is asking ----------------------------------------------------------------------
 
@@ -304,13 +322,97 @@ class BotLogic:
     def flags(self, s: Sender, args: List[str]) -> Result:
         u = self._require(s)
         site, rest = self.resolve_site(s, u, args)
+        sid = site["id"]
+        if rest and rest[0].lower() in ("done", "resolved"):
+            done = [f for f in self.store.list_flags(sid, include_resolved=True) if f["resolved"]]
+            done.sort(key=lambda f: str(f.get("resolved_at") or ""), reverse=True)
+            buttons = self._rows(*[[(f"✅ #{f['id']}", f"view {f['id']}") for f in done[i:i + 3]]
+                                   for i in range(0, min(len(done), 6), 3)],
+                                 [("🚩 Open flags", f"flags {sid}")] + self._home_row(u, sid))
+            return Result(fmt.resolved_list(site["name"], done), site_id=sid, buttons=buttons)
         week = _int(rest[0], "Week") if rest else None
-        rows = self.store.list_flags(site["id"], week=week)
-        buttons = self._rows(([("All weeks", f"flags {site['id']}")] if week is not None else [])
-                             + self._home_row(u, site["id"]))
-        return Result(fmt.flags_list(site["name"], rows, week), site_id=site["id"], buttons=buttons)
+        rows = self.store.list_flags(sid, week=week)
+        taps = [(f"{fmt.flag_icon(f)} #{f['id']}", f"view {f['id']}") for f in rows[:9]]
+        buttons = self._rows(*[taps[i:i + 3] for i in range(0, len(taps), 3)],
+                             ([("All weeks", f"flags {sid}")] if week is not None else [])
+                             + [("✅ Resolved", f"flags {sid} done")],
+                             self._home_row(u, sid))
+        return Result(fmt.flags_list(site["name"], rows, week), site_id=sid, buttons=buttons)
 
-    # ---- on-site reports (stored for the dashboard; not broadcast) --------------------------
+    # ---- the flag conversation: view, resolve, reopen, note ---------------------------------
+
+    def _flag_for(self, s: Sender, u: dict, token: Optional[str]) -> dict:
+        flag_id = _int((token or "").lstrip("#"), "Flag number")
+        try:
+            flag = self.flag_service.get(None, flag_id)
+        except FlagError as exc:
+            raise BotError(str(exc))
+        if flag["site_id"] not in self.site_ids_for(u):
+            raise BotError(f"There is no flag #{flag_id}.")      # not revealing other sites' flags
+        self.last_site[s.user_id] = flag["site_id"]
+        return flag
+
+    def view(self, s: Sender, args: List[str], header: str = "") -> Result:
+        u = self._require(s)
+        flag = self._flag_for(s, u, args[0] if args else None)
+        return self._card(u, flag, header)
+
+    def _card(self, u: dict, flag: dict, header: str = "") -> Result:
+        sid, fid = flag["site_id"], flag["id"]
+        site = self.store.get_site(sid)
+        zones = {z["id"]: z["name"] for z in self.store.list_zones(sid)}
+        text = fmt.flag_card(site["name"], flag, zones.get(flag.get("zone_id")),
+                             self.flag_service.creator_name(flag), self.flag_service.thread(flag))
+        act = [("↩️ Reopen", f"reopen {fid}")] if flag["resolved"] else [("✅ Resolve", f"resolve {fid}")]
+        buttons = self._rows(act + [("💬 Note", f"note {fid}")],
+                             [("‹ Flags", f"flags {sid}")] + self._home_row(u, sid))
+        return Result(header + text, site_id=sid, buttons=buttons)
+
+    def flag_action(self, s: Sender, verb: str, args: List[str]) -> Result:
+        """/resolve 12 [note], /reopen 12 [note], /note 12 text. With no note, ask for one."""
+        u = self._require(s)
+        if not args:
+            raise BotError(f"Usage: /{verb} &lt;flag number&gt; &lt;note&gt;, e.g. /{verb} 12 "
+                           + ("checked the frames, truck parked" if verb != "reopen" else "still blocked"))
+        flag = self._flag_for(s, u, args[0])
+        note = " ".join(args[1:]).strip()
+        if not note:                                    # ask, and take the next message as the note
+            if verb == "resolve" and flag["resolved"] or verb == "reopen" and not flag["resolved"]:
+                return self._card(u, flag, f"ℹ️ #{flag['id']} is already {'resolved' if flag['resolved'] else 'open'}.\n\n")
+            self.awaiting[s.user_id] = (verb, flag["id"], time.time() + AWAIT_SECONDS)
+            skip = {"resolve": "Resolve without a note", "reopen": "Reopen without a note"}.get(verb)
+            buttons = self._rows([(f"✅ {skip}" if verb == "resolve" else f"↩️ {skip}", f"{verb} {flag['id']} -")]
+                                 if skip else [], [("Cancel", f"view {flag['id']}")])
+            return Result(fmt.ask_note(flag, VERB[verb]), site_id=flag["site_id"], buttons=buttons)
+        return self._do(s, u, flag, verb, None if note == "-" else note)
+
+    def _do(self, s: Sender, u: dict, flag: dict, verb: str, note: Optional[str]) -> Result:
+        try:
+            out = self.flag_service.act(flag, VERB[verb], u["name"] or s.name, "telegram", note,
+                                        telegram_user_id=s.user_id)
+        except FlagError as exc:
+            raise BotError(str(exc))
+        told = len(out.notices)
+        done = {"resolve": "✅ Resolved", "reopen": "↩️ Reopened", "note": "💬 Note added"}[verb]
+        header = f"{done}" + (f" · {told} other RTO{'s' if told != 1 else ''} told" if told else "") \
+            + " · on the dashboard now\n\n"
+        r = self._card(u, out.flag, header)
+        r.notify = [notice_message(n) for n in out.notices]
+        return r
+
+    def take_text(self, s: Sender, text: str) -> Optional[Result]:
+        """If this user was asked for a note, use their message as it. None otherwise."""
+        pending = self.awaiting.pop(s.user_id, None)
+        if pending is None or pending[2] < time.time():
+            return None
+        verb, flag_id, _ = pending
+        try:
+            u = self._require(s)
+            return self._do(s, u, self._flag_for(s, u, str(flag_id)), verb, text.strip())
+        except BotError as exc:
+            return Result(f"⚠️ {exc}")
+
+    # ---- on-site reports (stored for the dashboard; the site's other RTOs are told) ---------
 
     def flag(self, s: Sender, args: List[str], photo: Optional[bytes] = None) -> Result:
         u = self._require(s)
@@ -334,10 +436,13 @@ class BotLogic:
         flag = self.store.add_flag({"site_id": site["id"], "zone_id": zone_id, "type": "site_report",
                                     "severity": "warning", "source": "telegram", "created_by": s.user_id,
                                     "message": message, "photo_url": photo_url})
+        _, notices = self.flag_service.reported(flag, s.user_id, u["name"] or s.name)
+        told = f" and {len(notices)} other RTO{'s' if len(notices) != 1 else ''}" if notices else ""
         return Result(f"📍 <b>Report #{flag['id']} saved</b>" + (" 📷" if photo_url else "") + "\n"
                       f"{fmt.e(site['name'])} · {fmt.e(zones[zone_id]['name'])}\n<i>{fmt.e(message)}</i>\n\n"
-                      "Shows on the dashboard now.", site_id=site["id"],
-                      buttons=[[("🚩 Flags", f"flags {site['id']}")]])
+                      f"Sent to the dashboard{told}.", site_id=site["id"],
+                      notify=[notice_message(n) for n in notices],
+                      buttons=[[("Open report", f"view {flag['id']}"), ("🚩 Flags", f"flags {site['id']}")]])
 
     # ---- free text --------------------------------------------------------------------------
 
@@ -353,9 +458,14 @@ class BotLogic:
             "sites": lambda: self.sites(s), "status": lambda: self.status(s, args),
             "week": lambda: self.week(s, args), "compare": lambda: self.compare(s, args),
             "payment": lambda: self.payment(s, args), "flags": lambda: self.flags(s, args),
-            "flag": lambda: self.flag(s, args, photo),
+            "flag": lambda: self.flag(s, args, photo), "view": lambda: self.view(s, args),
+            "resolve": lambda: self.flag_action(s, "resolve", args),
+            "reopen": lambda: self.flag_action(s, "reopen", args),
+            "note": lambda: self.flag_action(s, "note", args),
+            "cancel": lambda: Result("OK, cancelled."),
             "approve": lambda: self.approve(s, args), "pending": lambda: self.pending(s),
         }
+        self.awaiting.pop(s.user_id, None)        # any command ends a "type your note" prompt
         fn = table.get(command)
         if fn is None:
             return Result(f"Unknown command /{fmt.e(command)}. /help lists the commands.")

@@ -8,6 +8,7 @@ import InsightsPage from '../components/InsightsPage';
 import ChatWidget from '../components/ChatWidget';
 import InspectionChat from '../components/InspectionChat';
 import BaselinePage from '../components/BaselinePage';
+import FlagsPage from '../components/FlagsPage';
 import { HUNTINGTON_STRATA_METRICS } from '../components/SoilStrataViewer';
 import { SITE_ZONES } from '../constants/zones';
 import { api } from '../api';
@@ -228,6 +229,8 @@ export default function SiteConsole({ tab = 'overview' }) {
             }}
           />
         )}
+
+        {tab === 'flags' && <FlagsPage siteId={siteId} />}
 
         {tab === 'baseline' && (
           <BaselinePage siteId={siteId} currentZone={currentZone} onRebuilt={loadOverview} />

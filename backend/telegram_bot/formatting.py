@@ -73,8 +73,8 @@ def confidence_line(conf: dict) -> List[str]:
     return lines
 
 
-def flag_short(f: dict) -> str:
-    """One short line per flag, e.g. '🟠 Wk 4 · Big jump +43 pts'."""
+def flag_label(f: dict) -> str:
+    """The flag's short wording without icon or week, e.g. 'Big jump +43 pts'."""
     m = f["message"]
     pts = re.search(r"[+-]\d+(?:\.\d+)? pts", m)
     if f["type"] == "velocity" and m.startswith("Progress jumped"):
@@ -97,9 +97,18 @@ def flag_short(f: dict) -> str:
         text = "Report: " + (m if len(m) <= 50 else m[:48] + "…")
     else:
         text = m if len(m) <= 55 else m[:53] + "…"
-    icon = "📍" if f["type"] == "site_report" else SEVERITY_ICON.get(f["severity"], "•")
+    return text
+
+
+def flag_icon(f: dict) -> str:
+    return "📍" if f["type"] == "site_report" else SEVERITY_ICON.get(f["severity"], "•")
+
+
+def flag_short(f: dict, with_id: bool = False) -> str:
+    """One short line per flag, e.g. '🟠 Wk 4 · Big jump +43 pts' (with_id: '#12 🟠 Wk 4 · ...')."""
     wk = f"Wk {f['week']} · " if f.get("week") else ""
-    return f"{icon} {wk}{e(text)}" + (" 📷" if f.get("photo_url") else "")
+    tag = f"<code>#{f['id']}</code> " if with_id else ""
+    return f"{tag}{flag_icon(f)} {wk}{e(flag_label(f))}" + (" 📷" if f.get("photo_url") else "")
 
 
 def _flags_block(flags: Sequence[dict], limit: int = 3) -> List[str]:
@@ -178,8 +187,78 @@ def flags_list(site_name: str, flags: Sequence[dict], week: Optional[int] = None
     where = f" · Week {week}" if week is not None else ""
     if not flags:
         return f"<b>{e(site_name)}</b>{where}\n\n✅ No open flags"
-    return f"<b>{e(site_name)}</b>{where} · {len(flags)} open\n\n" + "\n".join(flag_short(f) for f in list(flags)[:12]) \
-        + (f"\n<i>+{len(flags) - 12} more on the dashboard</i>" if len(flags) > 12 else "")
+    return f"<b>{e(site_name)}</b>{where} · {len(flags)} open\n\n" \
+        + "\n".join(flag_short(f, with_id=True) for f in list(flags)[:12]) \
+        + (f"\n<i>+{len(flags) - 12} more on the dashboard</i>" if len(flags) > 12 else "") \
+        + "\n\nTap a flag to resolve it or add a note 👇"
+
+
+def resolved_list(site_name: str, flags: Sequence[dict]) -> str:
+    """Flags that were closed, newest first."""
+    if not flags:
+        return f"<b>{e(site_name)}</b> · resolved\n\nNothing resolved yet."
+    lines = [f"<b>{e(site_name)}</b> · recently resolved", ""]
+    for f in list(flags)[:10]:
+        who = f.get("resolved_by_name") or "auto"
+        when = f" {day(f['resolved_at'])}" if f.get("resolved_at") else ""
+        lines.append(f"✅ <code>#{f['id']}</code> {e(flag_label(f))}  <i>· {e(who)}{when}</i>")
+    return "\n".join(lines)
+
+
+ACTION_TEXT = {"resolved": "✅ resolved", "reopened": "↩️ reopened", "comment": "💬"}
+SOURCE_TEXT = {"telegram": "Telegram", "dashboard": "dashboard"}
+
+
+def _update_line(u: dict) -> str:
+    note = f" “{e(u['note'])}”" if u.get("note") else ""
+    return (f"• {e(u['author_name'])} {ACTION_TEXT[u['action']]}{note}  "
+            f"<i>{day(u['created_at'])}, {SOURCE_TEXT[u['source']]}</i>")
+
+
+def flag_card(site_name: str, f: dict, zone_name: Optional[str], creator: Optional[str],
+              updates: Sequence[dict]) -> str:
+    wk = f" · Week {f['week']}" if f.get("week") else ""
+    where = e(site_name) + (f" · {e(zone_name)}" if zone_name else "")
+    by = (f"Reported by {e(creator)}" if creator
+          else "On-site report" if f["type"] == "site_report" else "Raised by the system")
+    if f["resolved"]:
+        state = "✅ <b>Resolved</b>" + (f" by {e(f['resolved_by_name'])}" if f.get("resolved_by_name")
+                                       else " (no longer applies)")
+        if f.get("resolution_note") and not updates:      # otherwise it is in the updates below
+            state += f"\n     <i>“{e(f['resolution_note'])}”</i>"
+    else:
+        state = "🔴 <b>Open</b>"
+    lines = [f"{flag_icon(f)} <b>#{f['id']} {e(flag_label(f))}</b>{wk}", f"<i>{where}</i>", "",
+             e(f["message"]) + (" 📷" if f.get("photo_url") else ""), f"<i>{by}, {day(f['created_at'])}</i>",
+             "", state]
+    if updates:
+        lines += ["", "<b>Updates</b>"] + [_update_line(u) for u in list(updates)[-5:]]
+        if len(updates) > 5:
+            lines.append(f"<i>+{len(updates) - 5} earlier on the dashboard</i>")
+    return "\n".join(lines)
+
+
+def ask_note(f: dict, action: str) -> str:
+    what = f"<b>#{f['id']} {e(flag_label(f))}</b>"
+    if action == "resolved":
+        return f"✅ Resolving {what}\n\nWhat was done? Type a short note 👇\n<i>or tap Resolve without a note</i>"
+    if action == "reopened":
+        return f"↩️ Reopening {what}\n\nWhy? Type a short note 👇"
+    return f"💬 Note on {what}\n\nType it now 👇"
+
+
+def flag_notice(site_name: str, f: dict, u: dict) -> str:
+    """Telegram message to the site's other RTOs when someone acts on a flag."""
+    if u.get("new_report"):
+        head = f"📍 <b>New report</b> from {e(u['author_name'])}"
+    else:
+        head = {"resolved": "✅ <b>Resolved</b>", "reopened": "↩️ <b>Reopened</b>",
+                "comment": "💬 <b>New note</b>"}[u["action"]] \
+            + f" by {e(u['author_name'])} ({SOURCE_TEXT[u['source']]})"
+    lines = [head, f"<i>{e(site_name)}</i>", "", flag_short(f, with_id=True)]
+    if u.get("note") and not u.get("new_report"):
+        lines.append(f"<i>“{e(u['note'])}”</i>")
+    return "\n".join(lines)
 
 
 def compare(site_name: str, a: dict, b: dict, payable_between: Optional[float], currency: str,
@@ -212,7 +291,9 @@ Tap the buttons, or just type a question:
 /week 4 · one week
 /compare 2 6 · what changed, week 2 → 6
 /payment 4 · what's payable
-/flags · open issues
+/flags · open issues, tap one to resolve
+/resolve 12 note · close flag #12
+/note 12 text · comment on flag #12
 /flag z3 note · report from site 📷
 
 <i>Lead RTO: /pending, /approve</i>"""

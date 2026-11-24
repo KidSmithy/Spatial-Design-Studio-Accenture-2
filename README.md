@@ -146,10 +146,13 @@ OpenCV, ffmpeg and Gemini need real files, so frames and clips are worked on in 
 temp directory (outside the repository). A file is removed from it right after it is uploaded, and the folder is
 emptied when the backend starts. The bucket is the only lasting copy.
 
-## Telegram bot (site query bot for RTOs)
+## Telegram bot (site query and flag bot for RTOs)
 
 A private-chat bot that RTOs use to query site data from their phone: progress, confidence with reasons,
-quantity × rate = amount, and flags. It does not work in groups or channels; if it is added to one, it
+quantity × rate = amount, and flags. It also carries the flag conversation: an RTO can resolve, reopen or
+comment on a flag in Telegram or on the dashboard's **Flags** tab, and the site's other RTOs get a private
+message about it (with an "Open flag" button). Both sides show the same thread, stored in `flag_updates`;
+the dashboard refreshes every 15 s. It does not work in groups or channels; if it is added to one, it
 says so and leaves. Answers come only from the stored measurements, and anything the data does not
 cover is "not measured". Every question and answer is written to the append-only `audit_log` table as a
 query log. Settings in `.env`: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `LEAD_RTO_TELEGRAM_IDS`
@@ -168,7 +171,10 @@ the sites they were approved for.
 Commands (also shown in Telegram's command menu): `/sites`, `/status [site]`, `/week [n] [site]`,
 `/compare <a> <b> [site]`, `/payment [week] [site]`, `/flags [week] [site]`, and `/flag <zone> <message>`
 to file an on-site report (attach a photo with the command as its caption; it shows in the dashboard's
-flags panel). Lead RTO: `/pending`, `/approve`. The site can be left out: the bot uses the site you last
+Flags tab; the site's other RTOs are told). In `/flags`, tap a flag to open it, then ✅ Resolve, ↩️ Reopen
+or 💬 Note: the bot asks for a short note and takes your next message as it. Typed forms:
+`/resolve <n> [note]`, `/reopen <n> [note]`, `/note <n> <text>`. `/flags done` lists recently resolved
+flags. A flag a person resolved stays resolved when system flags are recomputed. Lead RTO: `/pending`, `/approve`. The site can be left out: the bot uses the site you last
 asked about, or your only site. Or just ask in plain words, e.g. "how much did spidle progress in week 4?"
 
 ## API
@@ -190,6 +196,9 @@ asked about, or your only site. Or just ask in plain words, e.g. "how much did s
 | GET | `/api/sites/{id}/payments` | Week-by-week payment table (quantity × rate = amount), status, confidence, anomaly flags, totals |
 | GET | `/api/sites/{id}/flags` | Open flags (`?include_resolved=true` for all): velocity, payment mismatch, obstruction, site reports, disputes |
 | POST | `/api/sites/{id}/flags/refresh` | Recompute the site's system flags from stored data |
+| POST | `/api/sites/{id}/flags/{flag}/{resolve\|reopen\|comment}` | Act on a flag from the dashboard: `{ "author": "name", "note": "..." }`; the site's RTOs are messaged on Telegram |
+| GET | `/api/sites/{id}/flags/{flag}/updates` | One flag's conversation (Telegram and dashboard), oldest first |
+| GET | `/api/sites/{id}/flag-updates` | Recent flag activity on the site, newest first |
 | GET | `/api/sites/{id}/weeks/{week}/summary` | One week: period, progress (Δ), confidence + reasons, payment, flags, per-camera evidence |
 | GET | `/api/sites/{id}/audit` | The site's Telegram audit trail, newest first |
 | POST | `/telegram/webhook/{secret}` | Telegram updates (secret in path and `X-Telegram-Bot-Api-Secret-Token` header) |
