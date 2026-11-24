@@ -22,15 +22,14 @@ npm-debug.log*
 /video*.mp4
 *.mp4
 
-# Old local media (no longer written by the app; kept only until the Supabase migration has been run)
-backend/media/clips/
-backend/media/frames/
+# Cloud-backed persistent storage (stored in Supabase & GCS)
+backend/data/
+backend/media/
 
 # Scratch and analysis output
 scratch/
 gemini_analysis_output/
 .playwright-mcp/
-backend/data/timeline_backup/
 temp_frames/
 
 # Agent working files

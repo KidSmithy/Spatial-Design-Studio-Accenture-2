@@ -108,9 +108,18 @@ def read_root():
 
 @app.get("/health", summary="Health Probe")
 def health_check():
+    from backend.services.cloud import gcs_bucket
+    def camera_status(c):
+        if c.path.exists():
+            return "local"
+        try:
+            return "in_gcs" if c.gcs_key and gcs_bucket().blob(c.gcs_key).exists() else "missing"
+        except Exception:
+            return "unknown"
+
     return {
         "status": "HEALTHY",
-        "cameras": {c.id: c.path.exists() for c in settings.CAMERAS},
+        "cameras": {c.id: camera_status(c) for c in settings.get_all_cameras()},
         "gemini_configured": bool(settings.GEMINI_API_KEY),
         "cloud_settings_missing": missing_settings(),
     }

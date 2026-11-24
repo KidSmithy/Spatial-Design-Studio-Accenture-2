@@ -8,6 +8,7 @@ import ErrorBox from './ErrorBox';
 import ClipPlayer from './ClipPlayer';
 import CameraOfflinePlaceholder from './CameraOfflinePlaceholder';
 import UnifiedMilestoneVerification from './UnifiedMilestoneVerification';
+import SoilStrataViewer, { HUNTINGTON_STRATA_METRICS } from './SoilStrataViewer';
 
 const EVENT_STYLE = {
   PROGRESS: { icon: TrendingUp, label: 'Progress' },
@@ -487,8 +488,25 @@ export default function InsightsPage({ timeline, selectedDate, onSelectDate, onA
               sub={`${signed(data.stats.clearance_change)} pts vs ${data.series[0].in_period ? 'period start' : 'previous week'}`}
               tone={data.stats.clearance_change < 0 ? 'text-critical' : 'text-accent'}
             />
-            <Stat label="Surface scraped" value={`${data.stats.end_surface_scraped_pct}%`} />
-            <Stat label="Boxed trees" value={data.stats.trees_boxed} sub="highest seen so far" />
+            {zone === 'huntington' ? (
+              <>
+                <Stat
+                  label="Cured concrete slab"
+                  value={`${(HUNTINGTON_STRATA_METRICS[currentMilestone?.week || 1]?.slab ?? 0).toFixed(1)}%`}
+                  sub="foundation bays"
+                />
+                <Stat
+                  label="Worked footprint"
+                  value={`${(HUNTINGTON_STRATA_METRICS[currentMilestone?.week || 1]?.footprint ?? 0).toFixed(1)}%`}
+                  sub="stabilized pit floor"
+                />
+              </>
+            ) : (
+              <>
+                <Stat label="Surface scraped" value={`${data.stats.end_surface_scraped_pct}%`} />
+                <Stat label="Boxed trees" value={data.stats.trees_boxed} sub="highest seen so far" />
+              </>
+            )}
             <Stat
               label="Camera disputes"
               value={data.stats.disputes}
@@ -502,6 +520,17 @@ export default function InsightsPage({ timeline, selectedDate, onSelectDate, onA
             />
             <Stat label="Views left out" value={data.stats.occluded_readings} sub="blocked or site not in view" />
           </section>
+
+          {zone === 'huntington' && (
+            <SoilStrataViewer
+              embedded={true}
+              timeline={timeline}
+              selectedDate={weekDate}
+              mode={mode}
+              onSelectDate={onSelectDate}
+              onAsk={onAsk}
+            />
+          )}
 
           <TrendChart series={data.series} events={data.events} />
         </>

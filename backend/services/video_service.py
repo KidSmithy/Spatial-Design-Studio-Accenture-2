@@ -24,11 +24,10 @@ class VideoService:
 
     @staticmethod
     def _open(camera: CameraConfig) -> cv2.VideoCapture:
-        if not camera.path.exists():
-            raise FileNotFoundError(f"Source video file not found at: {camera.path}")
-        cap = cv2.VideoCapture(str(camera.path))
+        local_path = media_store.ensure_source_video(camera.gcs_key, camera.path)
+        cap = cv2.VideoCapture(str(local_path))
         if not cap.isOpened():
-            raise RuntimeError(f"Unable to open video source: {camera.path}")
+            raise RuntimeError(f"Unable to open video source: {local_path}")
         return cap
 
     @staticmethod

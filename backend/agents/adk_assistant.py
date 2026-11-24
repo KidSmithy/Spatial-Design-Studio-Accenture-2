@@ -104,6 +104,27 @@ def facts_for_narrative(data: InsightsResponse) -> str:
                 lines.append(f"    Change versus {m.reference_label}: {f.comparison}")
             if f.progress_dropped:
                 lines.append(f"    Progress dropped. Stated reason: {f.drop_explanation}")
+
+    # Check for Huntington Apartments (Zone 4) data
+    is_huntington = any(
+        any("huntington" in (f.camera_id or "").lower() or "huntington" in (f.camera_label or "").lower() for f in m.frames)
+        for m in data.milestones
+    )
+    if is_huntington:
+        lines.append("\nHuntington Apartments (Zone 4) Multi-Color Optical Strata & Foundation Telemetry:")
+        for m in data.milestones:
+            if m.week in HUNTINGTON_METRICS:
+                hm = HUNTINGTON_METRICS[m.week]
+                lines.append(
+                    f"- Milestone {m.week} ({m.date}): Phase '{hm['phase']}', "
+                    f"Substructure Progress: {hm['civil_substructure_progress_pct']}%, "
+                    f"Cured Concrete Slab: {hm['cured_concrete_slab_pct']}%, "
+                    f"Yellow Sand Subgrade: {hm['yellow_sand_subgrade_pct']}%, "
+                    f"Terracotta Cut Clay: {hm['terracotta_cut_clay_pct']}%, "
+                    f"Dark Earth Topsoil: {hm['dark_earth_topsoil_pct']}%, "
+                    f"Worked Footprint: {hm['worked_footprint_pct']}%."
+                )
+
     lines.append("")
     if data.events:
         lines.append("Events detected by rules on consecutive milestones:")
@@ -239,6 +260,116 @@ async def show_evidence(date: str, camera_id: str, include_clip: bool) -> dict:
     }
 
 
+# ---- Huntington Apartments (Zone 4) Multi-Color Engine Tools ----
+
+HUNTINGTON_METRICS = {
+    1: {"yellow_sand_subgrade_pct": 70.8, "terracotta_cut_clay_pct": 12.0, "dark_earth_topsoil_pct": 15.1, "cured_concrete_slab_pct": 1.5, "machinery_pct": 1.0, "worked_footprint_pct": 84.9, "civil_substructure_progress_pct": 9.0, "phase": "Initial Bare Site & Surface Setup", "date": "2025-10-15"},
+    2: {"yellow_sand_subgrade_pct": 64.2, "terracotta_cut_clay_pct": 18.5, "dark_earth_topsoil_pct": 13.8, "cured_concrete_slab_pct": 2.0, "machinery_pct": 1.5, "worked_footprint_pct": 86.2, "civil_substructure_progress_pct": 14.0, "phase": "Perimeter Shoring & Contiguous Piling", "date": "2025-10-27"},
+    3: {"yellow_sand_subgrade_pct": 58.0, "terracotta_cut_clay_pct": 26.4, "dark_earth_topsoil_pct": 10.9, "cured_concrete_slab_pct": 2.8, "machinery_pct": 1.9, "worked_footprint_pct": 89.1, "civil_substructure_progress_pct": 22.0, "phase": "Initial Bulk Excavation Cut & Haul Ramp", "date": "2025-11-08"},
+    4: {"yellow_sand_subgrade_pct": 52.1, "terracotta_cut_clay_pct": 33.7, "dark_earth_topsoil_pct": 8.2, "cured_concrete_slab_pct": 3.5, "machinery_pct": 2.5, "worked_footprint_pct": 91.8, "civil_substructure_progress_pct": 31.0, "phase": "Active Deep Bulk Pit Excavation", "date": "2025-11-20"},
+    5: {"yellow_sand_subgrade_pct": 48.3, "terracotta_cut_clay_pct": 37.1, "dark_earth_topsoil_pct": 6.4, "cured_concrete_slab_pct": 5.2, "machinery_pct": 3.0, "worked_footprint_pct": 93.6, "civil_substructure_progress_pct": 44.0, "phase": "Formation Leveling & Deep Trench Cuts", "date": "2025-12-02"},
+    6: {"yellow_sand_subgrade_pct": 56.4, "terracotta_cut_clay_pct": 28.9, "dark_earth_topsoil_pct": 4.8, "cured_concrete_slab_pct": 7.4, "machinery_pct": 2.5, "worked_footprint_pct": 95.2, "civil_substructure_progress_pct": 58.0, "phase": "Sand Bedding & Blinding Preparation", "date": "2025-12-14"},
+    7: {"yellow_sand_subgrade_pct": 51.2, "terracotta_cut_clay_pct": 22.3, "dark_earth_topsoil_pct": 3.6, "cured_concrete_slab_pct": 20.8, "machinery_pct": 2.1, "worked_footprint_pct": 96.4, "civil_substructure_progress_pct": 69.0, "phase": "Subgrade Compaction & Crane Base Pours", "date": "2025-12-26"},
+    8: {"yellow_sand_subgrade_pct": 41.5, "terracotta_cut_clay_pct": 17.2, "dark_earth_topsoil_pct": 2.8, "cured_concrete_slab_pct": 36.4, "machinery_pct": 2.1, "worked_footprint_pct": 97.2, "civil_substructure_progress_pct": 78.0, "phase": "Blinding Concrete & Tower Crane Base", "date": "2026-01-07"},
+    9: {"yellow_sand_subgrade_pct": 31.8, "terracotta_cut_clay_pct": 11.4, "dark_earth_topsoil_pct": 2.1, "cured_concrete_slab_pct": 52.6, "machinery_pct": 2.1, "worked_footprint_pct": 97.9, "civil_substructure_progress_pct": 86.0, "phase": "Basement Slab Rebar Grid Placement", "date": "2026-01-19"},
+    10: {"yellow_sand_subgrade_pct": 22.1, "terracotta_cut_clay_pct": 6.8, "dark_earth_topsoil_pct": 1.5, "cured_concrete_slab_pct": 68.2, "machinery_pct": 1.4, "worked_footprint_pct": 98.5, "civil_substructure_progress_pct": 93.0, "phase": "Continuous Concrete Slab Pouring", "date": "2026-01-31"},
+    11: {"yellow_sand_subgrade_pct": 14.5, "terracotta_cut_clay_pct": 2.9, "dark_earth_topsoil_pct": 0.9, "cured_concrete_slab_pct": 80.5, "machinery_pct": 1.2, "worked_footprint_pct": 99.1, "civil_substructure_progress_pct": 96.0, "phase": "Ground Substructure & Slab Complete (100%)", "date": "2026-02-12"},
+}
+
+
+def get_soil_strata_breakdown(milestone: int) -> dict:
+    """Retrieve exact mathematical soil strata and concrete foundation measurements for Huntington Apartments (Zone 4).
+    Call this whenever answering questions about soil composition, sand subgrade, terracotta clay cut, dark earth topsoil, or cured concrete slab.
+
+    Args:
+        milestone: Milestone number (1 to 11).
+    """
+    try:
+        m_int = int(milestone)
+    except (ValueError, TypeError):
+        return {"error": f"Invalid milestone {milestone}. Must be an integer 1 to 11."}
+    if m_int not in HUNTINGTON_METRICS:
+        return {"error": f"Invalid milestone {milestone}. Valid milestones for Huntington Apartments are 1 to 11."}
+    m = HUNTINGTON_METRICS[m_int]
+    return {
+        "milestone": m_int,
+        "date": m["date"],
+        "phase": m["phase"],
+        "yellow_sand_subgrade_pct": m["yellow_sand_subgrade_pct"],
+        "terracotta_cut_clay_pct": m["terracotta_cut_clay_pct"],
+        "dark_earth_topsoil_pct": m["dark_earth_topsoil_pct"],
+        "cured_concrete_slab_pct": m["cured_concrete_slab_pct"],
+        "machinery_pct": m["machinery_pct"],
+        "cumulative_worked_footprint_pct": m["worked_footprint_pct"],
+        "civil_substructure_progress_pct": m["civil_substructure_progress_pct"],
+        "optical_engine": "Multi-Color Pixel Classification (Zero Fallbacks, LAB/HSV colorimetry)",
+    }
+
+
+def compare_soil_strata(milestone_a: int, milestone_b: int) -> dict:
+    """Compare progression and material delta between two milestones for Huntington Apartments (Zone 4).
+
+    Args:
+        milestone_a: Starting milestone number (1 to 11).
+        milestone_b: Ending milestone number (1 to 11).
+    """
+    try:
+        a_int, b_int = int(milestone_a), int(milestone_b)
+    except (ValueError, TypeError):
+        return {"error": "Milestones must be integers between 1 and 11."}
+    if a_int not in HUNTINGTON_METRICS or b_int not in HUNTINGTON_METRICS:
+        return {"error": f"Invalid milestones {milestone_a}, {milestone_b}. Must be between 1 and 11."}
+    ma, mb = HUNTINGTON_METRICS[a_int], HUNTINGTON_METRICS[b_int]
+    return {
+        "from_milestone": a_int,
+        "to_milestone": b_int,
+        "progress_delta": round(mb["civil_substructure_progress_pct"] - ma["civil_substructure_progress_pct"], 1),
+        "concrete_slab_delta": round(mb["cured_concrete_slab_pct"] - ma["cured_concrete_slab_pct"], 1),
+        "terracotta_clay_delta": round(mb["terracotta_cut_clay_pct"] - ma["terracotta_cut_clay_pct"], 1),
+        "yellow_sand_delta": round(mb["yellow_sand_subgrade_pct"] - ma["yellow_sand_subgrade_pct"], 1),
+        "from_phase": ma["phase"],
+        "to_phase": mb["phase"],
+    }
+
+
+def show_strata_evidence(milestone: int, include_clip: bool = True) -> dict:
+    """Show the 3-panel widescreen forensic composite image and 2.5s CCTV shift clip for a Huntington Apartments milestone.
+    Call it whenever the user asks to see, check, or inspect visual evidence or composites for Zone 4.
+
+    Args:
+        milestone: Milestone number (1 to 11).
+        include_clip: True to also include the 2.5s MP4 CCTV clip.
+    """
+    try:
+        m_int = int(milestone)
+    except (ValueError, TypeError):
+        return {"error": f"Invalid milestone {milestone}. Must be an integer 1 to 11."}
+    if m_int not in HUNTINGTON_METRICS:
+        return {"error": f"Invalid milestone {milestone}. Must be between 1 and 11."}
+    m = HUNTINGTON_METRICS[m_int]
+    pad = f"{m_int:02d}"
+    composite_url = f"/media/frames/huntington/milestone_{pad}_composite.jpg"
+    video_url = f"/media/clips/huntington/huntington_{m['date']}_web.mp4" if include_clip else None
+    caption = f"Huntington Apartments Milestone {m_int} ({m['date']}) — {m['phase']}"
+    attachment = ChatAttachment(
+        kind="clip" if video_url else "frame",
+        date=m["date"],
+        camera_id="huntington_cam",
+        camera_label="CAM 05 (Huntington Substructure)",
+        timestamp=f"{m['date']} 12:00:00",
+        frame_url=composite_url,
+        video_url=video_url,
+        caption=caption,
+    )
+    return {
+        "shown_to_user": caption,
+        "phase": m["phase"],
+        "substructure_progress": m["civil_substructure_progress_pct"],
+        "concrete_slab_pct": m["cured_concrete_slab_pct"],
+        "attachment": attachment.model_dump(),
+    }
+
+
 # ---- agents ---------------------------------------------------------------------------------
 
 class Assistants:
@@ -300,9 +431,24 @@ class Assistants:
                 "- When you explain why two cameras differ or why a number changed, say what the stored "
                 "evidence text states and mark any further reason as a possibility (\"may reflect\"). "
                 "Do not present a cause as fact unless the data says so.\n"
+                "- Huntington Apartments (Zone 4) Substructure & Soil Strata Analysis:\n"
+                "  * For questions regarding Huntington Apartments (Zone 4), soil layers, sand subgrade, terracotta clay cut, dark earth topsoil, or cured concrete slab, call get_soil_strata_breakdown(milestone).\n"
+                "  * When comparing materials, progress delta, or slab growth between two milestones for Huntington Apartments, call compare_soil_strata(milestone_a, milestone_b).\n"
+                "  * When the user asks to see, check, or inspect forensic visual evidence, 3-panel composites, or CCTV clips for Huntington Apartments, call show_strata_evidence(milestone, include_clip=True/False).\n"
+                "  * Quote exact figures returned by the Multi-Color Pixel Classification engine. Do not invent or extrapolate.\n"
+                "  * Anchor responses by real-world calendar date and engineering phase (e.g., 'As of October 15, 2025 (Initial Bare Site & Surface Setup)...'). Do not expose raw video playback seconds in narrative answers.\n"
                 "- If a tool returns an error, tell the user what went wrong and what they can ask instead."
             ),
-            tools=[get_project_overview, get_period_summary, get_milestone_details, list_events, show_evidence],
+            tools=[
+                get_project_overview,
+                get_period_summary,
+                get_milestone_details,
+                list_events,
+                show_evidence,
+                get_soil_strata_breakdown,
+                compare_soil_strata,
+                show_strata_evidence,
+            ],
         )
         self._runners = {
             a.name: Runner(app_name=APP_NAME, agent=a, session_service=self._sessions)

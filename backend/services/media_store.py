@@ -1,14 +1,13 @@
 """
-Media (keyframes, clips, baseline images) lives only in the Google Cloud Storage bucket. OpenCV,
+Media (keyframes, clips, baseline images, source videos) lives only in the Google Cloud Storage bucket. OpenCV,
 ffmpeg and Gemini need real file paths, so files are worked on in a scratch folder outside the
-repository (settings.SCRATCH_DIR, in the system temp folder). Nothing there is kept:
+repository (settings.SCRATCH_DIR, in the system temp folder).
 - upload(): sends a freshly written file to the bucket, then removes the scratch copy.
 - ensure_local(): downloads a file from the bucket into the scratch folder when it is not there.
-  Call it before reading a path that came from another function.
+- ensure_source_video(): downloads a source video from GCS into SCRATCH_DIR/videos/ when not present.
 - delete(): removes the bucket copy (and any scratch copy).
-- clear_scratch(): empties the scratch folder (done at server start).
-Failures raise; nothing is skipped silently. The raw source videos (video1.mp4 ...) are not media
-here: they stay as local files and are never uploaded or removed.
+- clear_scratch(): empties the scratch folder (done at server start, preserving videos/ by default).
+Failures raise; nothing is skipped silently.
 """
 import fnmatch
 import mimetypes
@@ -76,11 +75,45 @@ def delete(path: Union[str, Path]) -> None:
         blob.delete()
 
 
-def clear_scratch() -> None:
-    """Empty the scratch folder (it only ever holds temporary working copies)."""
+def ensure_source_video(gcs_key: str, local_path: Union[str, Path]) -> Path:
+    """
+    Download a source video from GCS into the scratch folder if not already there.
+    Returns the local path. Call before opening the video with OpenCV or ffmpeg.
+    """
+    local_path = Path(local_path)
+    if local_path.exists() and local_path.stat().st_size > 1024 * 1024:
+        return local_path
+    if not gcs_key:
+        raise FileNotFoundError(f"Source video file not found locally at {local_path} and no gcs_key provided.")
+    blob = gcs_bucket().blob(gcs_key)
+    if not blob.exists():
+        raise FileNotFoundError(
+            f"Source video '{gcs_key}' not found in GCS bucket '{settings.GCS_BUCKET}'."
+        )
+    local_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = local_path.with_name(local_path.name + ".part")
+    print(f"[media_store] Downloading {gcs_key} from GCS to {local_path}...")
+    blob.download_to_filename(str(tmp))
+    tmp.replace(local_path)
+    print(f"[media_store] Downloaded {gcs_key} ({local_path.stat().st_size // 1024 // 1024} MB)")
+    return local_path
+
+
+def clear_scratch(clear_videos: bool = False) -> None:
+    """Empty the scratch folder (it only ever holds temporary working copies).
+    Preserves videos/ by default so large downloaded source videos are retained across restarts.
+    """
     root = Path(settings.SCRATCH_DIR)
     if root.exists():
-        shutil.rmtree(root, ignore_errors=True)
+        if clear_videos:
+            shutil.rmtree(root, ignore_errors=True)
+        else:
+            for sub in root.iterdir():
+                if sub.name != "videos":
+                    if sub.is_dir():
+                        shutil.rmtree(sub, ignore_errors=True)
+                    else:
+                        sub.unlink(missing_ok=True)
     root.mkdir(parents=True, exist_ok=True)
-    for folder in (settings.CLIPS_DIR, settings.FRAMES_DIR, settings.BASELINES_DIR):
+    for folder in (settings.CLIPS_DIR, settings.FRAMES_DIR, settings.BASELINES_DIR, settings.VIDEOS_DIR):
         Path(folder).mkdir(parents=True, exist_ok=True)

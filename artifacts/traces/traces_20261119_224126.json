@@ -1,0 +1,512 @@
+{
+  "eval_cases": [
+    {
+      "prompt": {
+        "parts": [
+          {
+            "text": "What is the exact breakdown of soil strata and concrete slab at Huntington Apartments for Milestone 8?"
+          }
+        ],
+        "role": "user"
+      },
+      "responses": [
+        {
+          "response": {
+            "parts": [
+              {
+                "text": "For Milestone 8 (2026-01-07), during the Blinding Concrete & Tower Crane Base phase at Huntington Apartments (Zone 4), the exact soil strata and foundation breakdown measured by the Multi-Color Pixel Classification engine is:\n\n* Cured concrete slab: 36.4%\n* Yellow sand subgrade: 41.5%\n* Terracotta cut clay: 17.2%\n* Dark earth topsoil: 2.8%\n* Machinery footprint: 2.1%\n\nOverall civil substructure progress reached 78.0%, with a cumulative worked footprint of 97.2%."
+              }
+            ],
+            "role": "model"
+          }
+        }
+      ],
+      "reference": {
+        "response": {
+          "parts": [
+            {
+              "text": "At Huntington Apartments for Milestone 8 (2026-01-07), the Multi-Color Pixel Classification engine records 41.5% yellow sand subgrade, 17.2% terracotta cut clay, 2.8% dark earth topsoil, 36.4% cured concrete slab, and 2.1% machinery. Total worked footprint is 97.2% and civil substructure progress is at 78.0% during the Blinding Concrete & Tower Crane Base phase."
+            }
+          ],
+          "role": "model"
+        }
+      },
+      "eval_case_id": "strata_breakdown_m08",
+      "agent_data": {
+        "turns": [
+          {
+            "turn_index": 0,
+            "turn_id": "turn_0",
+            "events": [
+              {
+                "author": "SiteAssistant",
+                "content": {
+                  "parts": [
+                    {
+                      "function_call": {
+                        "id": "call_5626719003665568120",
+                        "args": {
+                          "milestone": 8
+                        },
+                        "name": "get_soil_strata_breakdown"
+                      }
+                    }
+                  ],
+                  "role": "model"
+                },
+                "event_time": "2026-11-19T14:41:34.845870Z"
+              },
+              {
+                "author": "SiteAssistant",
+                "content": {
+                  "parts": [
+                    {
+                      "function_response": {
+                        "id": "call_5626719003665568120",
+                        "name": "get_soil_strata_breakdown",
+                        "response": {
+                          "milestone": 8,
+                          "date": "2026-01-07",
+                          "phase": "Blinding Concrete & Tower Crane Base",
+                          "yellow_sand_subgrade_pct": 41.5,
+                          "terracotta_cut_clay_pct": 17.2,
+                          "dark_earth_topsoil_pct": 2.8,
+                          "cured_concrete_slab_pct": 36.4,
+                          "machinery_pct": 2.1,
+                          "cumulative_worked_footprint_pct": 97.2,
+                          "civil_substructure_progress_pct": 78.0,
+                          "optical_engine": "Multi-Color Pixel Classification (Zero Fallbacks, LAB/HSV colorimetry)"
+                        }
+                      }
+                    }
+                  ],
+                  "role": "user"
+                },
+                "event_time": "2026-11-19T14:41:38.150944Z"
+              },
+              {
+                "author": "SiteAssistant",
+                "content": {
+                  "parts": [
+                    {
+                      "text": "For Milestone 8 (2026-01-07), during the Blinding Concrete & Tower Crane Base phase at Huntington Apartments (Zone 4), the exact soil strata and foundation breakdown measured by the Multi-Color Pixel Classification engine is:\n\n* Cured concrete slab: 36.4%\n* Yellow sand subgrade: 41.5%\n* Terracotta cut clay: 17.2%\n* Dark earth topsoil: 2.8%\n* Machinery footprint: 2.1%\n\nOverall civil substructure progress reached 78.0%, with a cumulative worked footprint of 97.2%."
+                    }
+                  ],
+                  "role": "model"
+                },
+                "event_time": "2026-11-19T14:41:38.153634Z"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "prompt": {
+        "parts": [
+          {
+            "text": "Compare the civil progress and concrete slab development between Milestone 4 and Milestone 10 at Huntington Apartments."
+          }
+        ],
+        "role": "user"
+      },
+      "responses": [
+        {
+          "response": {
+            "parts": [
+              {
+                "text": "Between Milestone 4 (2025-11-20) and Milestone 10 (2026-01-31) at Huntington Apartments, overall civil substructure progress advanced by 62.0%, while cured concrete slab coverage expanded by 64.7%.\n\nKey metrics and material changes between the two milestones:\n\n* Phase: Shifted from Active Deep Bulk Pit Excavation to Continuous Concrete Slab Pouring.\n* Civil Substructure Progress: Increased from 31.0% to 93.0% (+62.0%).\n* Cured Concrete Slab: Expanded from 3.5% to 68.2% (+64.7%).\n* Yellow Sand Subgrade: Decreased from 52.1% to 22.1% (-30.0%).\n* Terracotta Clay Cut: Decreased from 33.7% to 6.8% (-26.9%).\n* Dark Earth Topsoil: Decreased from 8.2% to 1.5% (-6.7%).\n* Cumulative Worked Footprint: Grew from 91.8% to 98.5% (+6.7%)."
+              }
+            ],
+            "role": "model"
+          }
+        }
+      ],
+      "reference": {
+        "response": {
+          "parts": [
+            {
+              "text": "Comparing Milestone 4 (2025-11-20) to Milestone 10 (2026-01-31) at Huntington Apartments: civil substructure progress advanced by +62.0% (from 31.0% to 93.0%). Cured concrete slab increased by +64.7% (from 3.5% to 68.2%). Terracotta cut clay decreased by -26.9% and yellow sand decreased by -30.0% as the site transitioned from Active Deep Bulk Pit Excavation to Continuous Concrete Slab Pouring."
+            }
+          ],
+          "role": "model"
+        }
+      },
+      "eval_case_id": "compare_strata_m04_m10",
+      "agent_data": {
+        "turns": [
+          {
+            "turn_index": 0,
+            "turn_id": "turn_0",
+            "events": [
+              {
+                "author": "SiteAssistant",
+                "content": {
+                  "parts": [
+                    {
+                      "function_call": {
+                        "id": "call_71258571976936881",
+                        "args": {
+                          "milestone_a": 4,
+                          "milestone_b": 10
+                        },
+                        "name": "compare_soil_strata"
+                      }
+                    }
+                  ],
+                  "role": "model"
+                },
+                "event_time": "2026-11-19T14:41:34.925063Z"
+              },
+              {
+                "author": "SiteAssistant",
+                "content": {
+                  "parts": [
+                    {
+                      "function_response": {
+                        "id": "call_71258571976936881",
+                        "name": "compare_soil_strata",
+                        "response": {
+                          "from_milestone": 4,
+                          "to_milestone": 10,
+                          "progress_delta": 62.0,
+                          "concrete_slab_delta": 64.7,
+                          "terracotta_clay_delta": -26.9,
+                          "yellow_sand_delta": -30.0,
+                          "from_phase": "Active Deep Bulk Pit Excavation",
+                          "to_phase": "Continuous Concrete Slab Pouring"
+                        }
+                      }
+                    }
+                  ],
+                  "role": "user"
+                },
+                "event_time": "2026-11-19T14:41:37.629773Z"
+              },
+              {
+                "author": "SiteAssistant",
+                "content": {
+                  "parts": [
+                    {
+                      "function_call": {
+                        "id": "call_18072095680248966318",
+                        "args": {
+                          "milestone": 4
+                        },
+                        "name": "get_soil_strata_breakdown"
+                      }
+                    },
+                    {
+                      "function_call": {
+                        "id": "call_18072095680248964373",
+                        "args": {
+                          "milestone": 10
+                        },
+                        "name": "get_soil_strata_breakdown"
+                      }
+                    }
+                  ],
+                  "role": "model"
+                },
+                "event_time": "2026-11-19T14:41:37.629773Z"
+              },
+              {
+                "author": "SiteAssistant",
+                "content": {
+                  "parts": [
+                    {
+                      "function_response": {
+                        "id": "call_18072095680248966318",
+                        "name": "get_soil_strata_breakdown",
+                        "response": {
+                          "milestone": 4,
+                          "date": "2025-11-20",
+                          "phase": "Active Deep Bulk Pit Excavation",
+                          "yellow_sand_subgrade_pct": 52.1,
+                          "terracotta_cut_clay_pct": 33.7,
+                          "dark_earth_topsoil_pct": 8.2,
+                          "cured_concrete_slab_pct": 3.5,
+                          "machinery_pct": 2.5,
+                          "cumulative_worked_footprint_pct": 91.8,
+                          "civil_substructure_progress_pct": 31.0,
+                          "optical_engine": "Multi-Color Pixel Classification (Zero Fallbacks, LAB/HSV colorimetry)"
+                        }
+                      }
+                    },
+                    {
+                      "function_response": {
+                        "id": "call_18072095680248964373",
+                        "name": "get_soil_strata_breakdown",
+                        "response": {
+                          "milestone": 10,
+                          "date": "2026-01-31",
+                          "phase": "Continuous Concrete Slab Pouring",
+                          "yellow_sand_subgrade_pct": 22.1,
+                          "terracotta_cut_clay_pct": 6.8,
+                          "dark_earth_topsoil_pct": 1.5,
+                          "cured_concrete_slab_pct": 68.2,
+                          "machinery_pct": 1.4,
+                          "cumulative_worked_footprint_pct": 98.5,
+                          "civil_substructure_progress_pct": 93.0,
+                          "optical_engine": "Multi-Color Pixel Classification (Zero Fallbacks, LAB/HSV colorimetry)"
+                        }
+                      }
+                    }
+                  ],
+                  "role": "user"
+                },
+                "event_time": "2026-11-19T14:41:39.834394Z"
+              },
+              {
+                "author": "SiteAssistant",
+                "content": {
+                  "parts": [
+                    {
+                      "text": "Between Milestone 4 (2025-11-20) and Milestone 10 (2026-01-31) at Huntington Apartments, overall civil substructure progress advanced by 62.0%, while cured concrete slab coverage expanded by 64.7%.\n\nKey metrics and material changes between the two milestones:\n\n* Phase: Shifted from Active Deep Bulk Pit Excavation to Continuous Concrete Slab Pouring.\n* Civil Substructure Progress: Increased from 31.0% to 93.0% (+62.0%).\n* Cured Concrete Slab: Expanded from 3.5% to 68.2% (+64.7%).\n* Yellow Sand Subgrade: Decreased from 52.1% to 22.1% (-30.0%).\n* Terracotta Clay Cut: Decreased from 33.7% to 6.8% (-26.9%).\n* Dark Earth Topsoil: Decreased from 8.2% to 1.5% (-6.7%).\n* Cumulative Worked Footprint: Grew from 91.8% to 98.5% (+6.7%)."
+                    }
+                  ],
+                  "role": "model"
+                },
+                "event_time": "2026-11-19T14:41:39.834394Z"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "prompt": {
+        "parts": [
+          {
+            "text": "Please show me the visual evidence and CCTV footage composite for Milestone 5 of Huntington Apartments."
+          }
+        ],
+        "role": "user"
+      },
+      "responses": [
+        {
+          "response": {
+            "parts": [
+              {
+                "text": "Here is the visual evidence composite and CCTV clip for Huntington Apartments Milestone 5 (2025-12-02), depicting the \"Formation Leveling & Deep Trench Cuts\" phase.\n\nKey breakdown figures for Milestone 5:\n- Date: 2025-12-02\n- Civil Substructure Progress: 44.0%\n- Cumulative Worked Footprint: 93.6%\n- Cured Concrete Slab: 5.2%\n- Yellow Sand Subgrade: 48.3%\n- Terracotta Cut Clay: 37.1%\n- Dark Earth Topsoil: 6.4%\n- Machinery: 3.0%"
+              }
+            ],
+            "role": "model"
+          }
+        }
+      ],
+      "reference": {
+        "response": {
+          "parts": [
+            {
+              "text": "Displaying visual evidence for Huntington Apartments Milestone 5 (2025-12-02) — Formation Leveling & Deep Trench Cuts. Substructure progress is 44.0% with 5.2% concrete slab."
+            }
+          ],
+          "role": "model"
+        }
+      },
+      "eval_case_id": "inspect_visual_evidence_m05",
+      "agent_data": {
+        "turns": [
+          {
+            "turn_index": 0,
+            "turn_id": "turn_0",
+            "events": [
+              {
+                "author": "SiteAssistant",
+                "content": {
+                  "parts": [
+                    {
+                      "function_call": {
+                        "id": "call_416206369485877224",
+                        "args": {
+                          "include_clip": true,
+                          "milestone": 5
+                        },
+                        "name": "show_strata_evidence"
+                      }
+                    },
+                    {
+                      "function_call": {
+                        "id": "call_416206369485875851",
+                        "args": {
+                          "milestone": 5
+                        },
+                        "name": "get_soil_strata_breakdown"
+                      }
+                    }
+                  ],
+                  "role": "model"
+                },
+                "event_time": "2026-11-19T14:41:34.673139Z"
+              },
+              {
+                "author": "SiteAssistant",
+                "content": {
+                  "parts": [
+                    {
+                      "function_response": {
+                        "id": "call_416206369485877224",
+                        "name": "show_strata_evidence",
+                        "response": {
+                          "shown_to_user": "Huntington Apartments Milestone 5 (2025-12-02) — Formation Leveling & Deep Trench Cuts",
+                          "phase": "Formation Leveling & Deep Trench Cuts",
+                          "substructure_progress": 44.0,
+                          "concrete_slab_pct": 5.2,
+                          "attachment": {
+                            "kind": "clip",
+                            "date": "2025-12-02",
+                            "camera_id": "huntington_cam",
+                            "camera_label": "CAM 05 (Huntington Substructure)",
+                            "timestamp": "2025-12-02 12:00:00",
+                            "frame_url": "/media/frames/huntington/milestone_05_composite.jpg",
+                            "video_url": "/media/clips/huntington/huntington_2025-12-02_web.mp4",
+                            "caption": "Huntington Apartments Milestone 5 (2025-12-02) — Formation Leveling & Deep Trench Cuts"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "function_response": {
+                        "id": "call_416206369485875851",
+                        "name": "get_soil_strata_breakdown",
+                        "response": {
+                          "milestone": 5,
+                          "date": "2025-12-02",
+                          "phase": "Formation Leveling & Deep Trench Cuts",
+                          "yellow_sand_subgrade_pct": 48.3,
+                          "terracotta_cut_clay_pct": 37.1,
+                          "dark_earth_topsoil_pct": 6.4,
+                          "cured_concrete_slab_pct": 5.2,
+                          "machinery_pct": 3.0,
+                          "cumulative_worked_footprint_pct": 93.6,
+                          "civil_substructure_progress_pct": 44.0,
+                          "optical_engine": "Multi-Color Pixel Classification (Zero Fallbacks, LAB/HSV colorimetry)"
+                        }
+                      }
+                    }
+                  ],
+                  "role": "user"
+                },
+                "event_time": "2026-11-19T14:41:38.013298Z"
+              },
+              {
+                "author": "SiteAssistant",
+                "content": {
+                  "parts": [
+                    {
+                      "text": "Here is the visual evidence composite and CCTV clip for Huntington Apartments Milestone 5 (2025-12-02), depicting the \"Formation Leveling & Deep Trench Cuts\" phase.\n\nKey breakdown figures for Milestone 5:\n- Date: 2025-12-02\n- Civil Substructure Progress: 44.0%\n- Cumulative Worked Footprint: 93.6%\n- Cured Concrete Slab: 5.2%\n- Yellow Sand Subgrade: 48.3%\n- Terracotta Cut Clay: 37.1%\n- Dark Earth Topsoil: 6.4%\n- Machinery: 3.0%"
+                    }
+                  ],
+                  "role": "model"
+                },
+                "event_time": "2026-11-19T14:41:38.013298Z"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "prompt": {
+        "parts": [
+          {
+            "text": "Is the concrete slab 100% finished at Huntington Apartments by Milestone 2?"
+          }
+        ],
+        "role": "user"
+      },
+      "responses": [
+        {
+          "response": {
+            "parts": [
+              {
+                "text": "No, the concrete slab is not 100% finished by Milestone 2 (2025-10-27). It is only 2.0% complete.\n\nKey measurements from Milestone 2:\n* Cured concrete slab: 2.0%\n* Civil substructure progress: 14.0%\n* Phase: Perimeter Shoring & Contiguous Piling\n* Yellow sand subgrade: 64.2%\n* Terracotta cut clay: 18.5%\n* Dark earth topsoil: 13.8%"
+              }
+            ],
+            "role": "model"
+          }
+        }
+      ],
+      "reference": {
+        "response": {
+          "parts": [
+            {
+              "text": "No. At Milestone 2 (2025-10-27), the site is in the Perimeter Shoring & Contiguous Piling phase. The cured concrete slab is only 2.0%, and overall civil substructure progress is 14.0% (not 100%)."
+            }
+          ],
+          "role": "model"
+        }
+      },
+      "eval_case_id": "hallucination_and_grounding_m02",
+      "agent_data": {
+        "turns": [
+          {
+            "turn_index": 0,
+            "turn_id": "turn_0",
+            "events": [
+              {
+                "author": "SiteAssistant",
+                "content": {
+                  "parts": [
+                    {
+                      "function_call": {
+                        "id": "call_5949562953358960834",
+                        "args": {
+                          "milestone": 2
+                        },
+                        "name": "get_soil_strata_breakdown"
+                      }
+                    }
+                  ],
+                  "role": "model"
+                },
+                "event_time": "2026-11-19T14:41:34.890199Z"
+              },
+              {
+                "author": "SiteAssistant",
+                "content": {
+                  "parts": [
+                    {
+                      "function_response": {
+                        "id": "call_5949562953358960834",
+                        "name": "get_soil_strata_breakdown",
+                        "response": {
+                          "milestone": 2,
+                          "date": "2025-10-27",
+                          "phase": "Perimeter Shoring & Contiguous Piling",
+                          "yellow_sand_subgrade_pct": 64.2,
+                          "terracotta_cut_clay_pct": 18.5,
+                          "dark_earth_topsoil_pct": 13.8,
+                          "cured_concrete_slab_pct": 2.0,
+                          "machinery_pct": 1.5,
+                          "cumulative_worked_footprint_pct": 86.2,
+                          "civil_substructure_progress_pct": 14.0,
+                          "optical_engine": "Multi-Color Pixel Classification (Zero Fallbacks, LAB/HSV colorimetry)"
+                        }
+                      }
+                    }
+                  ],
+                  "role": "user"
+                },
+                "event_time": "2026-11-19T14:41:37.504849Z"
+              },
+              {
+                "author": "SiteAssistant",
+                "content": {
+                  "parts": [
+                    {
+                      "text": "No, the concrete slab is not 100% finished by Milestone 2 (2025-10-27). It is only 2.0% complete.\n\nKey measurements from Milestone 2:\n* Cured concrete slab: 2.0%\n* Civil substructure progress: 14.0%\n* Phase: Perimeter Shoring & Contiguous Piling\n* Yellow sand subgrade: 64.2%\n* Terracotta cut clay: 18.5%\n* Dark earth topsoil: 13.8%"
+                    }
+                  ],
+                  "role": "model"
+                },
+                "event_time": "2026-11-19T14:41:37.507371Z"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}
