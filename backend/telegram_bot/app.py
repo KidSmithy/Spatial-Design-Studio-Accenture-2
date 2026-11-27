@@ -249,9 +249,11 @@ class BotRuntime:
     async def on_error(self, update: object, context: ContextTypes.DEFAULT_TYPE) -> None:
         log.error("Bot handler failed", exc_info=context.error)
         if isinstance(update, Update) and update.effective_chat and update.effective_chat.type == ChatType.PRIVATE:
+            text = "⚠️ Something went wrong handling that. It has been logged; please try again."
+            if "flag_updates" in str(context.error) or "resolved_by_name" in str(context.error):
+                text = ("⚠️ Resolving and notes are not set up yet: the database is missing the flag_updates table. "
+                        "Run supabase/migrations/20261124000001_flag_updates.sql in the Supabase SQL Editor.")
             try:
-                await self.send(update.effective_chat.id,
-                                "⚠️ Something went wrong handling that. It has been logged; please try again.",
-                                None, "error")
+                await self.send(update.effective_chat.id, text, None, "error")
             except Exception:
                 log.exception("Could not report the error to the chat")

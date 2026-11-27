@@ -56,7 +56,7 @@ async def answer(summaries: SummaryService, site_id: str, question: str) -> str:
     context = json.dumps(site_context(summaries, site_id), ensure_ascii=False, default=str)
     client = genai.Client(api_key=settings.GEMINI_API_KEY, http_options=types.HttpOptions(
         timeout=settings.BOT_QA_TIMEOUT_SECONDS * 1000, retry_options=types.HttpRetryOptions(attempts=1)))
-    errors = []
+    errors, billing = [], False
     for model in [settings.GEMINI_MODEL, *settings.BOT_QA_FALLBACK_MODELS]:
         try:
             resp = await client.aio.models.generate_content(
@@ -67,8 +67,11 @@ async def answer(summaries: SummaryService, site_id: str, question: str) -> str:
         except Exception as exc:  # overloaded, timed out, unavailable: try the next model
             log.warning("Gemini %s failed: %s", model, str(exc)[:200])
             errors.append(f"{model}: {type(exc).__name__}")
+            billing = billing or "credits are depleted" in str(exc) or str(exc).startswith("402")
             continue
         text = (resp.text or "").strip()
         return text or "not measured"
     log.error("Every Gemini model failed: %s", "; ".join(errors))
+    if billing:
+        return "Typed questions are off: the Gemini account has run out of credit. /status, /flags and /payment still work."
     return "I could not answer that right now (the AI service is busy). /status and /payment still work."
