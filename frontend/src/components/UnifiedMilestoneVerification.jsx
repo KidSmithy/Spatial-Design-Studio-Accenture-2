@@ -21,6 +21,7 @@ import BeforeAfterSlider from './BeforeAfterSlider';
 import ClipPlayer from './ClipPlayer';
 import CameraOfflinePlaceholder from './CameraOfflinePlaceholder';
 import ErrorBox from './ErrorBox';
+import ModelViewer, { hasSiteModel } from './ModelViewer';
 
 /**
  * UnifiedMilestoneVerification
@@ -344,6 +345,9 @@ export default function UnifiedMilestoneVerification({
       {narrativeState?.error && (
         <ErrorBox title="Synthesis briefing unavailable" error={narrativeState.error} />
       )}
+
+      {/* 2b. 3D model of the building for this week (demolition sites with stored models) */}
+      {hasSiteModel(zone) && milestone?.week && <ModelViewer zone={zone} week={milestone.week} />}
 
       {/* 3. Executive Headline */}
       {narrativeState?.data?.headline && (

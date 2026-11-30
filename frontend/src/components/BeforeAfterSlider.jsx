@@ -24,6 +24,9 @@ import ImageLightboxModal from './ImageLightboxModal';
  * - Zone-aware delta metrics (Demolition teardown vs Civil vegetation)
  * - Native 1280x720 detail inspection lightbox
  */
+// Number of weekly model renders stored per site.
+const MODEL_RENDER_WEEKS = { cambridge: 14 };
+
 export default function BeforeAfterSlider({
   milestone,
   baselineCameras = [],
@@ -49,8 +52,13 @@ export default function BeforeAfterSlider({
 
   // Find baseline image for active camera
   const matchingBaseline = baselineCameras.find((b) => b.camera_id === cameraId);
-  const baselineUrl = activeCamera?.baseline_frame_url || matchingBaseline?.image_url || '';
-  const currentUrl = activeCamera?.frame_url || '';
+  // Sites with a rendered image of the weekly 3D model compare the intact model (week 1) with this week's model
+  // instead of camera photos. The images are in frontend/public/model-renders/<site>/weekNN.jpg.
+  const modelWeeks = MODEL_RENDER_WEEKS[zone] || 0;
+  const modelRender = (week) => `/model-renders/${zone}/week${String(week).padStart(2, '0')}.jpg`;
+  const useModel = milestone?.week >= 1 && milestone?.week <= modelWeeks;
+  const baselineUrl = useModel ? modelRender(1) : activeCamera?.baseline_frame_url || matchingBaseline?.image_url || '';
+  const currentUrl = useModel ? modelRender(milestone.week) : activeCamera?.frame_url || '';
 
   const baselineTime = matchingBaseline?.taken_at || (isDemolition ? 'Pre-Demolition' : 'Baseline Day 1');
   const currentTime = activeCamera?.timestamp || milestone?.date || '';
