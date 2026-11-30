@@ -116,7 +116,7 @@ class Settings(BaseSettings):
             start_date="2026-01-01",
             end_date="2026-03-31",
             active_start_sec=5.5,
-            active_end_sec=78.5,
+            active_end_sec=85.0,
             milestone_interval_days=7,
             placeholder_area_m2=5_000.0,
             placeholder_zone_count=5,

@@ -1,4 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
+import { nearestSpidleStage } from '../constants/spidleStages';
 import {
   Columns,
   Maximize2,
@@ -24,6 +25,20 @@ import ImageLightboxModal from './ImageLightboxModal';
  * - Zone-aware delta metrics (Demolition teardown vs Civil vegetation)
  * - Native 1280x720 detail inspection lightbox
  */
+const pad2 = (n) => String(n).padStart(2, '0');
+
+// Rendered images of each site's 3D model: the intact building and the model for a given milestone.
+const MODEL_RENDERS = {
+  cambridge: ({ week }) =>
+    week >= 1 && week <= 14
+      ? { before: '/model-renders/cambridge/week01.jpg', now: `/model-renders/cambridge/week${pad2(week)}.jpg` }
+      : null,
+  spidle: ({ date }) =>
+    date
+      ? { before: '/model-renders/spidle/stage01.jpg', now: `/model-renders/spidle/stage${pad2(nearestSpidleStage(date))}.jpg` }
+      : null,
+};
+
 export default function BeforeAfterSlider({
   milestone,
   baselineCameras = [],
@@ -51,8 +66,13 @@ export default function BeforeAfterSlider({
 
   // Find baseline image for active camera
   const matchingBaseline = baselineCameras.find((b) => b.camera_id === cameraId);
-  const baselineUrl = activeCamera?.baseline_frame_url || matchingBaseline?.image_url || '';
-  const currentUrl = activeCamera?.frame_url || '';
+  // Sites with rendered images of the 3D model compare the intact model with this week's model instead of camera
+  // photos. Images are in frontend/public/model-renders/<site>/. Cambridge has one per week; Spidle has one per
+  // dated stage, so the stage closest to the week's date is shown.
+  const modelRender = MODEL_RENDERS[zone] ? MODEL_RENDERS[zone](milestone || {}) : null;
+  const useModel = Boolean(modelRender);
+  const baselineUrl = useModel ? modelRender.before : activeCamera?.baseline_frame_url || matchingBaseline?.image_url || '';
+  const currentUrl = useModel ? modelRender.now : activeCamera?.frame_url || '';
 
   const baselineTime = matchingBaseline?.taken_at || (isDemolition ? 'Pre-Demolition' : 'Baseline Day 1');
   const currentTime = activeCamera?.timestamp || milestone?.date || '';
