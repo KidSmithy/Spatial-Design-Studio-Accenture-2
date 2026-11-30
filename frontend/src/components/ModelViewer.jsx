@@ -3,11 +3,24 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Box } from 'lucide-react';
+import { SPIDLE_STAGES, nearestSpidleStage } from '../constants/spidleStages';
 
-// Where each site's weekly model lives in the media bucket (served by the backend under /media).
-const MODEL_URL = {
-  spidle: (week) => `/media/models/spidle/stage${week}.glb`,
-  cambridge: (week) => `/media/models/cambridge/v3/week${week}.glb`,
+// Which model to show for a site and week. Models live in the media bucket, served by the backend under /media.
+// - Cambridge has one model per dashboard week.
+// - Spidle has 8 stage models dated from the video, not one per week, so the stage closest to the week's date
+//   is shown, with a caption saying which date the model is from. Its removed parts are many stacked
+//   see-through faces that hide the standing building at the files' own opacity (0.35), so it is lowered.
+const SITE_MODELS = {
+  cambridge: ({ week }) => ({ url: `/media/models/cambridge/v3/week${week}.glb` }),
+  spidle: ({ date }) => {
+    const stage = SPIDLE_STAGES.find((s) => s.stage === nearestSpidleStage(date)) || SPIDLE_STAGES[0];
+    return {
+      url: stage.url,
+      caption: `Model from approx. ${stage.date}`,
+      chip: `Estimated demolished: ${stage.percent}%`,
+      removedOpacity: 0.12,
+    };
+  },
 };
 
 // Objects inside a model are found by the end of their name.
@@ -17,15 +30,11 @@ const PARTS = [
   { key: 'rubble', label: 'Rubble', swatch: '#9e9485' },
 ];
 
-export function hasSiteModel(zone) {
-  return Boolean(MODEL_URL[zone]);
-}
-
 /**
  * Rotatable 3D model of the building for one week: the part still standing, the part removed
  * (transparent red) and, where modelled, the rubble.
  */
-export default function ModelViewer({ zone, week }) {
+export default function ModelViewer({ zone, week, date }) {
   const mountRef = useRef(null);
   const three = useRef(null);
   const [status, setStatus] = useState('loading');
@@ -78,15 +87,18 @@ export default function ModelViewer({ zone, week }) {
     };
   }, []);
 
+  const model = SITE_MODELS[zone] ? SITE_MODELS[zone]({ week, date }) : null;
+  const modelUrl = model?.url;
+  const removedOpacity = model?.removedOpacity;
+
   // Load the model for the selected site and week.
   useEffect(() => {
     const t = three.current;
-    const urlFor = MODEL_URL[zone];
-    if (!t || !urlFor || !week) return undefined;
+    if (!t || !model || !week) return undefined;
     let cancelled = false;
     setStatus('loading');
     new GLTFLoader().load(
-      urlFor(week),
+      modelUrl,
       (gltf) => {
         if (cancelled || !three.current) return;
         if (t.model) t.scene.remove(t.model);
@@ -96,6 +108,12 @@ export default function ModelViewer({ zone, week }) {
         gltf.scene.traverse((o) => {
           const part = PARTS.find((p) => o.name && o.name.endsWith(`_${p.key}`));
           if (part) found[part.key] = true;
+          // Only the removed parts use a see-through material
+          if (removedOpacity && o.isMesh) {
+            for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
+              if (m.transparent) m.opacity = removedOpacity;
+            }
+          }
         });
         setPresent(found);
         // Frame the camera once per site, so switching weeks does not move the view.
@@ -120,7 +138,7 @@ export default function ModelViewer({ zone, week }) {
     return () => {
       cancelled = true;
     };
-  }, [zone, week]);
+  }, [zone, week, modelUrl, removedOpacity]);
 
   // Show or hide each part.
   useEffect(() => {
@@ -160,6 +178,16 @@ export default function ModelViewer({ zone, week }) {
       </div>
       <div className="relative rounded-lg border border-line bg-canvas/60 overflow-hidden h-[380px]">
         <div ref={mountRef} className="absolute inset-0" />
+        {model?.caption && (
+          <span className="absolute top-2 left-2 bg-ink/80 text-white text-[10px] font-mono px-2 py-0.5 rounded pointer-events-none">
+            {model.caption}
+          </span>
+        )}
+        {model?.chip && (
+          <span className="absolute top-2 right-2 bg-accent/90 text-white text-[10px] font-mono px-2 py-0.5 rounded font-bold pointer-events-none">
+            {model.chip}
+          </span>
+        )}
         {status !== 'ready' && (
           <div className="absolute inset-0 flex items-center justify-center text-xs font-mono text-muted pointer-events-none">
             {status === 'loading' ? 'Loading model…' : 'No 3D model is stored for this week.'}

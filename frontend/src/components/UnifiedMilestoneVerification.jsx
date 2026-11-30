@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, lazy, Suspense } from 'react';
 import {
   Building2,
   Layers,
@@ -21,7 +21,7 @@ import BeforeAfterSlider from './BeforeAfterSlider';
 import ClipPlayer from './ClipPlayer';
 import CameraOfflinePlaceholder from './CameraOfflinePlaceholder';
 import ErrorBox from './ErrorBox';
-import ModelViewer, { hasSiteModel } from './ModelViewer';
+import { SITES_WITH_MODELS } from '../constants/siteModels';
 
 /**
  * UnifiedMilestoneVerification
@@ -34,6 +34,9 @@ import ModelViewer, { hasSiteModel } from './ModelViewer';
  * 5. Before vs Now Visual Slider
  * 6. Action Footer (Ask AI, Forensic Seek)
  */
+// The 3D library is large, so the viewer is loaded only when a site with models is shown
+const ModelViewer = lazy(() => import('./ModelViewer'));
+
 export default function UnifiedMilestoneVerification({
   milestone,
   timelineMilestones = [],
@@ -347,7 +350,11 @@ export default function UnifiedMilestoneVerification({
       )}
 
       {/* 2b. 3D model of the building for this week (demolition sites with stored models) */}
-      {hasSiteModel(zone) && milestone?.week && <ModelViewer zone={zone} week={milestone.week} />}
+      {SITES_WITH_MODELS.includes(zone) && milestone?.week && (
+        <Suspense fallback={null}>
+          <ModelViewer zone={zone} week={milestone.week} date={milestone.date} />
+        </Suspense>
+      )}
 
       {/* 3. Executive Headline */}
       {narrativeState?.data?.headline && (
