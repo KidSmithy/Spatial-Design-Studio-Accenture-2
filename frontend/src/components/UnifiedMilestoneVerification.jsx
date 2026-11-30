@@ -1,4 +1,4 @@
-import React, { useMemo, lazy, Suspense } from 'react';
+import React, { useMemo } from 'react';
 import {
   Building2,
   Layers,
@@ -21,6 +21,7 @@ import BeforeAfterSlider from './BeforeAfterSlider';
 import ClipPlayer from './ClipPlayer';
 import CameraOfflinePlaceholder from './CameraOfflinePlaceholder';
 import ErrorBox from './ErrorBox';
+import { lazy, Suspense } from 'react';
 import { SITES_WITH_MODELS } from '../constants/siteModels';
 
 /**
