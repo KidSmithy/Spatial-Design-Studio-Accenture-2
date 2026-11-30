@@ -14,7 +14,7 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 from backend.config import settings
-from backend.routers import kpi_router, timeline_router, investigate_router, clips_router, insights_router, chat_router, baseline_router
+from backend.routers import kpi_router, timeline_router, investigate_router, clips_router, insights_router, chat_router, baseline_router, sites_router, telegram_router
 from starlette.background import BackgroundTask
 
 from backend.services import media_store
@@ -29,7 +29,16 @@ async def lifespan(app: FastAPI):
     require_settings()
     # The scratch folder only holds temporary working copies; start it empty
     media_store.clear_scratch()
+    # Hosted mode: run the Telegram bot inside this server, fed by POST /telegram/webhook/{secret}.
+    # Locally the bot runs on its own with `python -m backend.telegram_bot.run_polling` instead.
+    app.state.telegram_app = None
+    if settings.TELEGRAM_BOT_TOKEN and settings.TELEGRAM_WEBHOOK_SECRET and settings.PUBLIC_BASE_URL:
+        from backend.telegram_bot.app import BotRuntime
+        app.state.telegram_app = BotRuntime(settings.TELEGRAM_BOT_TOKEN, webhook=True)
+        await app.state.telegram_app.start()
     yield
+    if app.state.telegram_app is not None:
+        await app.state.telegram_app.stop()
 
 
 app = FastAPI(
@@ -78,6 +87,8 @@ app.include_router(clips_router, prefix="/api", tags=["clips"])
 app.include_router(insights_router, prefix="/api", tags=["insights"])
 app.include_router(chat_router, prefix="/api", tags=["chat"])
 app.include_router(baseline_router, prefix="/api", tags=["baseline"])
+app.include_router(sites_router, prefix="/api", tags=["sites"])
+app.include_router(telegram_router, tags=["telegram"])
 
 
 @app.get("/", summary="Root Health Check")
