@@ -377,7 +377,7 @@ export default function UnifiedMilestoneVerification({
       </section>
 
       {/* Spidle only: 3D model of the demolition stage closest to this milestone */}
-      {zone === 'spidle' && <SpidleStageViewer milestoneDate={milestone.date} />}
+      {zone === 'spidle' && <SpidleStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} baselineDate={timelineMilestones[0]?.date} />}
 
       {/* Loading & Error States for Synthesis */}
       {narrativeState?.loading && (

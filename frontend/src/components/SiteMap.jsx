@@ -685,7 +685,7 @@ function SheetFrame() {
       <T x="700" y="624" fontSize="7.5">CIVIL (DUAL-CAM) + SPIDLE + CAMBRIDGE + HUNTINGTON</T>
       <T x="700" y="648" fontSize="7">DWG NO. SDS-AU-004   REV 2</T>
       <T x="700" y="658" fontSize="7">4 SITES • 5 SYNCHRONIZED FEEDS</T>
-      <T x="850" y="648" fontSize="7">OCT 2025 – OCT 2026</T>
+      <T x="850" y="648" fontSize="7">OCT 2025 – MAR 2026</T>
       <T x="850" y="658" fontSize="7" fill={ACCENT}>UNIFIED SYNTHESIS PLATFORM</T>
     </g>
   );

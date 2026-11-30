@@ -85,10 +85,10 @@ class Settings(BaseSettings):
         "civil": ZoneConfig(
             id="civil",
             name="Civil Clearance & Earthworks",
-            description="Civil site clearance and earthworks from dual fixed cameras (October 2025 – October 2026)",
-            video_filename="video1.mp4",
+            description="Civil site clearance and earthworks from dual fixed cameras (October 2025 – November 2025, groundwork only)",
+            video_filename="video1_groundwork.mp4",
             start_date="2025-10-08",
-            end_date="2026-10-21",
+            end_date="2025-11-12",
             active_start_sec=0.0,
             active_end_sec=0.0,
             milestone_interval_days=7,
@@ -161,14 +161,14 @@ class Settings(BaseSettings):
         CameraConfig(
             id="cam1",
             label="Camera 1",
-            path=Path(tempfile.gettempdir()) / "spatial-design-studio-scratch" / "videos" / "video1.mp4",
-            gcs_key="source_videos/video1.mp4",
+            path=Path(tempfile.gettempdir()) / "spatial-design-studio-scratch" / "videos" / "video1_groundwork.mp4",
+            gcs_key="source_videos/video1_groundwork.mp4",
         ),
         CameraConfig(
             id="cam2",
             label="Camera 2",
-            path=Path(tempfile.gettempdir()) / "spatial-design-studio-scratch" / "videos" / "video2.mp4",
-            gcs_key="source_videos/video2.mp4",
+            path=Path(tempfile.gettempdir()) / "spatial-design-studio-scratch" / "videos" / "video2_groundwork.mp4",
+            gcs_key="source_videos/video2_groundwork.mp4",
         ),
     ]
 

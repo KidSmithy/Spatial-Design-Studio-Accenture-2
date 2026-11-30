@@ -21,6 +21,7 @@ npm-debug.log*
 # Source footage (multi-GB, exceeds GitHub's 100 MB file limit)
 /video*.mp4
 *.mp4
+filtered_videos/
 
 # Cloud-backed persistent storage (stored in Supabase & GCS)
 backend/data/
@@ -31,6 +32,11 @@ scratch/
 gemini_analysis_output/
 .playwright-mcp/
 temp_frames/
+
+# Blender backups & large optical reconstruction intermediates
+*.blend1
+*.blend2
+blender_soilworks/huntington_v2_optical/
 
 # Agent working files
 .agents/
