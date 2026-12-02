@@ -91,29 +91,52 @@ def sent():
     yield calls
 
 
-def test_dashboard_resolve_tells_rtos_and_shows_in_thread(client, store, sent):
+def test_dashboard_workflow_tells_lead_rtos_and_keeps_history(client, store, sent):
     store.add_lead_rto(7, "Rita", site_ids=["demo"])
     fid = client.get("/api/sites/demo/flags").json()[0]["id"]
-    r = client.post(f"/api/sites/demo/flags/{fid}/resolve", json={"author": "Emma", "note": "checked on site"})
+    r = client.post(f"/api/sites/demo/flags/{fid}/defer",
+                    json={"author": "Emma", "reason": "excavator booked", "deferred_until": "2099-01-10"})
     assert r.status_code == 200 and r.json()["notified"] == 1 and sent == [7]
+    assert r.json()["flag"]["status"] == "deferred" and r.json()["flag"]["deferred_until"] == "2099-01-10"
+    no_photo = client.post(f"/api/sites/demo/flags/{fid}/resolve", json={"author": "Emma", "reason": "done"})
+    assert no_photo.status_code == 400 and "photo" in no_photo.json()["detail"]
+    up = client.post("/api/sites/demo/uploads", data={"author": "Emma", "flag_id": str(fid), "note": "DWG-9 after"},
+                     files={"file": ("a.jpg", b"jpegdata", "image/jpeg")})
+    assert up.status_code == 200 and up.json()["url"].startswith("https://signed") and up.json()["drawing_ref"] == "DWG-9"
+    r = client.post(f"/api/sites/demo/flags/{fid}/resolve", json={"author": "Emma", "reason": "checked on site"})
     flag = r.json()["flag"]
-    assert flag["resolved"] and flag["resolved_by_name"] == "Emma" and flag["resolution_note"] == "checked on site"
+    assert flag["status"] == "resolved" and flag["resolved"] and flag["status_changed_by"] == "Emma"
+    assert flag["resolution_note"] == "checked on site" and flag["photo_count"] == 1
     assert fid not in [f["id"] for f in client.get("/api/sites/demo/flags").json()]
     assert fid in [f["id"] for f in client.get("/api/sites/demo/flags?include_resolved=true").json()]
     client.post("/api/sites/demo/flags/refresh")                              # stays closed after a recompute
-    assert store.get_flag(fid)["resolved"]
-    [u] = client.get(f"/api/sites/demo/flags/{fid}/updates").json()
-    assert u["source"] == "dashboard" and u["author_name"] == "Emma"
-    assert client.get("/api/sites/demo/flag-updates").json()[0]["id"] == u["id"]
+    assert store.get_flag(fid)["status"] == "resolved"
+    h = client.get(f"/api/sites/demo/flags/{fid}/history").json()
+    assert [e["action"] for e in h["events"]] == ["defer", "resolve"] and h["events"][0]["source"] == "dashboard"
+    assert len(h["uploads"]) == 1 and h["uploads"][0]["note"] == "after"
+    assert client.get("/api/sites/demo/flag-events").json()[0]["action"] == "resolve"
 
 
 def test_dashboard_flag_errors(client, sent):
     fid = client.get("/api/sites/demo/flags").json()[0]["id"]
     assert client.post(f"/api/sites/demo/flags/{fid}/reopen", json={"author": "Emma"}).status_code == 409
-    assert client.post(f"/api/sites/demo/flags/{fid}/comment", json={"author": "Emma"}).status_code == 400
+    assert client.post(f"/api/sites/demo/flags/{fid}/note", json={"author": "Emma"}).status_code == 400
+    assert client.post(f"/api/sites/demo/flags/{fid}/dispute", json={"author": "E", "corrected_value": 150}).status_code == 422
+    assert client.post(f"/api/sites/demo/flags/{fid}/defer",
+                       json={"author": "E", "reason": "x", "deferred_until": "2000-01-01"}).status_code == 400
     assert client.post(f"/api/sites/demo/flags/{fid}/resolve", json={"author": ""}).status_code == 422
     assert client.post("/api/sites/demo/flags/999999/resolve", json={"author": "E"}).status_code == 404
     assert client.post(f"/api/sites/demo/flags/{fid}/delete", json={"author": "E"}).status_code == 422
+    bad = client.post("/api/sites/demo/uploads", data={"author": "E"}, files={"file": ("a.gif", b"x", "image/gif")})
+    assert bad.status_code == 400
+
+
+def test_zones_and_site_uploads(client, store):
+    assert [z["id"] for z in client.get("/api/sites/demo/zones").json()][:2] == ["demo-z1", "demo-z2"]
+    store.add_upload({"site_id": "demo", "zone_id": "demo-z2", "note": "slab poured", "uploaded_by_name": "R",
+                      "source": "telegram"})
+    [u] = client.get("/api/sites/demo/uploads?zone_id=demo-z2&general_only=true").json()
+    assert u["note"] == "slab poured" and u["url"] is None
 
 
 def test_audit_trail(client, store):

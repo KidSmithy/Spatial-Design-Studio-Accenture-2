@@ -5,7 +5,7 @@ The only module that queries those tables. Routers, the summary service and the 
 these methods, so tests can pass a fake store instead (see tests/fakes.py).
 """
 import datetime
-from typing import List, Optional, Sequence
+from typing import Dict, List, Optional, Sequence
 
 from backend.services.cloud import supabase_client
 from backend.services.payment_service import SiteTerms
@@ -25,8 +25,45 @@ def terms_from_site(row: dict) -> SiteTerms:
     )
 
 
-def _closed_by_person(flag: dict) -> bool:
-    return bool(flag.get("resolved")) and (flag.get("resolved_by") is not None or bool(flag.get("resolved_by_name")))
+PHOTO_BUCKET = "site-photos"
+
+
+def touched_by_person(flag: dict) -> bool:
+    """A person (bot or dashboard) changed this flag's status at some point."""
+    return flag.get("status_changed_by") not in (None, "system") or flag.get("resolved_by") is not None
+
+
+def plan_system_sync(existing: Sequence[dict], rows: Sequence[dict]) -> dict:
+    """
+    How freshly detected system flags meet the stored ones (shared with the test fake):
+    - new condition                 -> insert as open
+    - still there, status untouched -> refresh the wording only (an acknowledged/disputed/deferred
+                                       status is never reset)
+    - auto-closed earlier, back now -> reopen; one a person resolved stays resolved
+    - gone, still open, nobody touched it -> close automatically. Demo flags ('demo:' keys) are left alone.
+    """
+    by_key = {r["dedupe_key"]: r for r in existing}
+    keys = {r["dedupe_key"] for r in rows}
+    plan = {"insert": [], "refresh": [], "reopen": [], "close": [], "kept": 0}
+    for r in rows:
+        old = by_key.get(r["dedupe_key"])
+        if old is None:
+            plan["insert"].append(r)
+        elif old["status"] != "resolved":
+            plan["refresh"].append(r)
+        elif touched_by_person(old):
+            plan["kept"] += 1
+        else:
+            plan["reopen"].append(r)
+    plan["close"] = [o["id"] for o in existing
+                     if o["dedupe_key"] not in keys and o["status"] != "resolved" and not touched_by_person(o)
+                     and not str(o["dedupe_key"]).startswith("demo:")]
+    return plan
+
+
+def plan_counts(plan: dict) -> dict:
+    return {"open": len(plan["insert"]) + len(plan["refresh"]) + len(plan["reopen"]),
+            "kept_resolved": plan["kept"], "closed": len(plan["close"])}
 
 
 class SiteStore:
@@ -88,44 +125,82 @@ class SiteStore:
         return self.db.table("flags").insert(row).execute().data[0]
 
     def sync_system_flags(self, site_id: str, rows: Sequence[dict]) -> dict:
-        """
-        Upsert the current system flags and close earlier system flags that no longer apply.
-        A flag a person resolved (resolved_by set) stays resolved; one closed automatically reopens
-        if the condition comes back.
-        """
-        existing = self.db.table("flags").select("id,dedupe_key,resolved,resolved_by,resolved_by_name").eq("site_id", site_id) \
-            .eq("source", "system").execute().data
-        by_key = {r["dedupe_key"]: r for r in existing}
-        keys = {r["dedupe_key"] for r in rows}
-        write = [{**r, "resolved": False, "resolved_at": None} for r in rows
-                 if not _closed_by_person(by_key.get(r["dedupe_key"], {}))]
-        if write:
-            self.db.table("flags").upsert(write, on_conflict="dedupe_key").execute()
-        stale = [r["id"] for r in existing if r["dedupe_key"] not in keys and not r["resolved"]]
-        if stale:
-            self.db.table("flags").update({"resolved": True, "resolved_at": _now()}).in_("id", stale).execute()
-        return {"open": len(write), "kept_resolved": len(rows) - len(write), "closed": len(stale)}
+        """Store the current system flags (see plan_system_sync for what is kept, reopened or closed)."""
+        existing = self.db.table("flags").select("id,dedupe_key,status,status_changed_by,resolved_by") \
+            .eq("site_id", site_id).eq("source", "system").execute().data
+        plan = plan_system_sync(existing, rows)
+        t = self.db.table("flags")
+        if plan["insert"]:
+            t.upsert([{**r, "status": "open"} for r in plan["insert"]], on_conflict="dedupe_key").execute()
+        if plan["refresh"]:                          # wording only: the status someone set is left alone
+            t.upsert(plan["refresh"], on_conflict="dedupe_key").execute()
+        if plan["reopen"]:
+            t.upsert([{**r, "status": "open", "resolved_at": None, "status_changed_by": "system",
+                       "status_changed_at": _now()} for r in plan["reopen"]], on_conflict="dedupe_key").execute()
+        if plan["close"]:
+            t.update({"status": "resolved", "resolved_at": _now(), "status_changed_by": "system",
+                      "status_changed_at": _now()}).in_("id", plan["close"]).execute()
+        return plan_counts(plan)
 
     def get_flag(self, flag_id: int) -> Optional[dict]:
         rows = self.db.table("flags").select("*").eq("id", flag_id).execute().data
         return rows[0] if rows else None
 
-    def set_flag_resolved(self, flag_id: int, resolved: bool, by_id: Optional[int], by_name: Optional[str],
-                          note: Optional[str]) -> dict:
-        fields = {"resolved": resolved, "resolved_by": by_id if resolved else None,
-                  "resolved_by_name": by_name if resolved else None, "resolution_note": note if resolved else None,
-                  "resolved_at": _now() if resolved else None, "updated_at": _now()}
+    def update_flag(self, flag_id: int, fields: dict) -> dict:
         return self.db.table("flags").update(fields).eq("id", flag_id).execute().data[0]
 
-    def add_flag_update(self, row: dict) -> dict:
-        return self.db.table("flag_updates").insert(row).execute().data[0]
+    # ---- flag history (append-only) and site photos ------------------------------------------
+    def add_flag_event(self, row: dict) -> dict:
+        return self.db.table("flag_events").insert(row).execute().data[0]
 
-    def list_flag_updates(self, site_id: str, flag_id: Optional[int] = None, limit: int = 50) -> List[dict]:
+    def list_flag_events(self, site_id: str, flag_id: Optional[int] = None, limit: int = 50) -> List[dict]:
         """Newest first."""
-        q = self.db.table("flag_updates").select("*").eq("site_id", site_id)
+        q = self.db.table("flag_events").select("*").eq("site_id", site_id)
         if flag_id is not None:
             q = q.eq("flag_id", flag_id)
         return q.order("id", desc=True).limit(limit).execute().data
+
+    def add_upload(self, row: dict) -> dict:
+        return self.db.table("site_uploads").insert(row).execute().data[0]
+
+    def list_uploads(self, site_id: str, zone_id: Optional[str] = None, flag_id: Optional[int] = None,
+                     general_only: bool = False, limit: int = 50) -> List[dict]:
+        """Newest first. general_only: site updates not attached to a flag."""
+        q = self.db.table("site_uploads").select("*").eq("site_id", site_id)
+        if zone_id is not None:
+            q = q.eq("zone_id", zone_id)
+        if flag_id is not None:
+            q = q.eq("flag_id", flag_id)
+        if general_only:
+            q = q.is_("flag_id", "null")
+        return q.order("id", desc=True).limit(limit).execute().data
+
+    def count_flag_photos(self, flag_ids: Sequence[int]) -> Dict[int, int]:
+        if not flag_ids:
+            return {}
+        rows = self.db.table("site_uploads").select("flag_id").in_("flag_id", list(flag_ids)) \
+            .not_.is_("storage_path", "null").execute().data
+        out: Dict[int, int] = {}
+        for r in rows:
+            out[r["flag_id"]] = out.get(r["flag_id"], 0) + 1
+        return out
+
+    def put_photo(self, path: str, data: bytes, mime: str = "image/jpeg") -> str:
+        """Store a photo in the private site-photos bucket; returns the path."""
+        self.db.storage.from_(PHOTO_BUCKET).upload(path, data, {"content-type": mime, "upsert": "false"})
+        return path
+
+    def photo_urls(self, paths: Sequence[str], expires_s: int = 3600) -> Dict[str, str]:
+        """Short-lived links for the dashboard (the bucket is private)."""
+        paths = [p for p in paths if p]
+        if not paths:
+            return {}
+        out = {}
+        for r in self.db.storage.from_(PHOTO_BUCKET).create_signed_urls(paths, expires_s):
+            url = r.get("signedURL") or r.get("signedUrl")
+            if url and r.get("path"):
+                out[r["path"]] = url
+        return out
 
     # ---- Lead RTO whitelist (the only people who can use the bot) ---------------------------
     def get_lead_rto(self, user_id: int) -> Optional[dict]:

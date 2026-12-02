@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from backend.config import settings
-from backend.services.flag_service import FlagError, FlagService, Notice
+from backend.services.flag_service import FlagError, FlagService, Notice, actions_for, drawing_ref
 from backend.services.site_store import SiteStore
 from backend.services.summary_service import NotFound, SummaryService
 from backend.telegram_bot import formatting as fmt
@@ -61,13 +61,26 @@ class Outgoing:
 
 
 def notice_message(n: Notice) -> Outgoing:
-    """A flag update for one RTO, with a button that opens the flag."""
-    return Outgoing(n.chat_id, fmt.flag_notice(n.site_name, n.flag, n.update), n.flag["site_id"],
+    """A flag update for one Lead RTO, with a button that opens the flag."""
+    return Outgoing(n.chat_id, fmt.flag_notice(n.site_name, n.flag, n.event), n.flag["site_id"],
                     buttons=[[("Open flag", f"view {n.flag['id']}")]])
 
 
-AWAIT_SECONDS = 15 * 60            # how long "type your note" waits for the next message
-VERB = {"resolve": "resolved", "reopen": "reopened", "note": "comment"}
+AWAIT_SECONDS = 15 * 60            # how long a "type the reason / send a photo" prompt waits
+ACTION_LABEL = {"acknowledge": "👍 Acknowledge", "dispute": "❌ Dispute", "defer": "⏸ Defer", "resolve": "✅ Resolve"}
+# Button taps that continue a prompt instead of cancelling it
+CONTINUES = ("nodval", "deferdate", "upsite", "upzone", "upref")
+
+
+@dataclass
+class Pending:
+    """What the bot asked this user for: the next text, photo or button tap answers it."""
+    kind: str                       # dispute_reason | dispute_value | defer_date | defer_reason | resolve | note
+                                    # | update_site | update_zone | update_ref
+    flag_id: Optional[int]
+    site_id: Optional[str]
+    data: dict
+    deadline: float
 
 
 @dataclass
@@ -88,28 +101,16 @@ def _int(token: str, what: str) -> int:
     return int(token)
 
 
-def default_photo_saver(site_id: str, name: str, data: bytes) -> str:
-    """Store a report photo in the media bucket; returns its /media URL."""
-    from backend.services import media_store
-    path = Path(settings.SCRATCH_DIR) / "reports" / site_id / name
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
-    media_store.upload(path)
-    return f"/media/reports/{site_id}/{name}"
-
-
 class BotLogic:
     def __init__(self, store: SiteStore, summaries: SummaryService,
-                 lead_ids: Optional[Sequence[int]] = None,
-                 photo_saver: Callable[[str, str, bytes], str] = default_photo_saver):
+                 lead_ids: Optional[Sequence[int]] = None, today: Callable[[], datetime.date] = datetime.date.today):
         self.store = store
         self.summaries = summaries
         self.lead_ids = list(lead_ids) if lead_ids is not None else lead_ids_from_env()
-        self.save_photo = photo_saver
+        self.today = today
         self.flag_service = FlagService(store)
         self.last_site: Dict[int, str] = {}   # user -> site last asked about (in memory; resets on restart)
-        # user -> (verb, flag id, deadline): the next plain message is that flag's note
-        self.awaiting: Dict[int, Tuple[str, int, float]] = {}
+        self.awaiting: Dict[int, Pending] = {}  # user -> what the bot asked them for
 
     # ---- who is asking ----------------------------------------------------------------------
 
@@ -314,7 +315,7 @@ class BotLogic:
                              self._home_row(u, sid))
         return Result(fmt.flags_list(site["name"], rows, week), site_id=sid, buttons=buttons)
 
-    # ---- the flag conversation: view, resolve, reopen, note ---------------------------------
+    # ---- the flag workflow: acknowledge, dispute, defer, resolve, notes and photos -----------
 
     def _flag_for(self, s: Sender, u: dict, token: Optional[str]) -> dict:
         flag_id = _int((token or "").lstrip("#"), "Flag number")
@@ -327,90 +328,325 @@ class BotLogic:
         self.last_site[s.user_id] = flag["site_id"]
         return flag
 
-    def view(self, s: Sender, args: List[str], header: str = "") -> Result:
+    def _start(self, s: Sender, args: List[str]) -> Tuple[dict, dict]:
         u = self._require(s)
-        flag = self._flag_for(s, u, args[0] if args else None)
-        return self._card(u, flag, header)
+        return u, self._flag_for(s, u, args[0] if args else None)
+
+    def view(self, s: Sender, args: List[str]) -> Result:
+        u, flag = self._start(s, args)
+        return self._card(u, flag)
 
     def _card(self, u: dict, flag: dict, header: str = "") -> Result:
         sid, fid = flag["site_id"], flag["id"]
         site = self.store.get_site(sid)
         zones = {z["id"]: z["name"] for z in self.store.list_zones(sid)}
-        text = fmt.flag_card(site["name"], flag, zones.get(flag.get("zone_id")),
-                             self.flag_service.creator_name(flag), self.flag_service.thread(flag))
-        act = [("↩️ Reopen", f"reopen {fid}")] if flag["resolved"] else [("✅ Resolve", f"resolve {fid}")]
-        buttons = self._rows(act + [("💬 Note", f"note {fid}")],
-                             [("‹ Flags", f"flags {sid}")] + self._home_row(u, sid))
+        text = fmt.flag_card(site["name"], flag, zones.get(flag.get("zone_id")), self.flag_service.creator_name(flag),
+                             self.flag_service.events(flag), self.flag_service.photo_count(flag))
+        acts = [(ACTION_LABEL[a], f"{a} {fid}") for a in actions_for(flag["status"]) if a in ACTION_LABEL]
+        back = ([(f"‹ {zones[flag['zone_id']]}", f"zone {sid} {flag['zone_id']}")] if flag.get("zone_id") in zones
+                else [("‹ Flags", f"flags {sid}")])
+        buttons = self._rows(acts[:2], acts[2:], [("📷 Add photo / note", f"addto {fid}")],
+                             back + self._home_row(u, sid))
         return Result(header + text, site_id=sid, buttons=buttons)
 
-    def flag_action(self, s: Sender, verb: str, args: List[str]) -> Result:
-        """/resolve 12 [note], /reopen 12 [note], /note 12 text. With no note, ask for one."""
-        u = self._require(s)
-        if not args:
-            raise BotError(f"Usage: /{verb} &lt;flag number&gt; &lt;note&gt;, e.g. /{verb} 12 "
-                           + ("checked the frames, truck parked" if verb != "reopen" else "still blocked"))
-        flag = self._flag_for(s, u, args[0])
-        note = " ".join(args[1:]).strip()
-        if not note:                                    # ask, and take the next message as the note
-            if verb == "resolve" and flag["resolved"] or verb == "reopen" and not flag["resolved"]:
-                return self._card(u, flag, f"ℹ️ #{flag['id']} is already {'resolved' if flag['resolved'] else 'open'}.\n\n")
-            self.awaiting[s.user_id] = (verb, flag["id"], time.time() + AWAIT_SECONDS)
-            skip = {"resolve": "Resolve without a note", "reopen": "Reopen without a note"}.get(verb)
-            buttons = self._rows([(f"✅ {skip}" if verb == "resolve" else f"↩️ {skip}", f"{verb} {flag['id']} -")]
-                                 if skip else [], [("Cancel", f"view {flag['id']}")])
-            return Result(fmt.ask_note(flag, VERB[verb]), site_id=flag["site_id"], buttons=buttons)
-        return self._do(s, u, flag, verb, None if note == "-" else note)
+    def _check(self, flag: dict, action: str) -> None:
+        if action not in actions_for(flag["status"]):
+            raise BotError(f"#{flag['id']} is {flag['status']}, so it cannot be {fmt.DONE[action].split(' ', 1)[1].lower()} now.")
 
-    def _do(self, s: Sender, u: dict, flag: dict, verb: str, note: Optional[str]) -> Result:
+    def _act(self, s: Sender, u: dict, flag: dict, action: str, **kw) -> Result:
         try:
-            out = self.flag_service.act(flag, VERB[verb], u["name"] or s.name, "telegram", note,
-                                        telegram_user_id=s.user_id)
+            out = self.flag_service.act(flag, action, u["name"] or s.name, "telegram", telegram_user_id=s.user_id,
+                                        today=self.today(), **kw)
         except FlagError as exc:
             raise BotError(str(exc))
         told = len(out.notices)
-        done = {"resolve": "✅ Resolved", "reopen": "↩️ Reopened", "note": "💬 Note added"}[verb]
-        header = f"{done}" + (f" · {told} other Lead RTO{'s' if told != 1 else ''} told" if told else "") \
+        header = fmt.DONE[action] + (f" · {told} other Lead RTO{'s' if told != 1 else ''} told" if told else "") \
             + " · on the dashboard now\n\n"
         r = self._card(u, out.flag, header)
         r.notify = [notice_message(n) for n in out.notices]
         return r
 
+    def _ask(self, s: Sender, kind: str, flag: Optional[dict], text: str, rows=(), site_id: Optional[str] = None,
+             **data) -> Result:
+        sid = flag["site_id"] if flag else site_id
+        self.awaiting[s.user_id] = Pending(kind, flag["id"] if flag else None, sid, data, time.time() + AWAIT_SECONDS)
+        cancel = [("Cancel", f"view {flag['id']}" if flag else "cancel")]
+        return Result(text, site_id=sid, buttons=self._rows(*rows, cancel))
+
+    def acknowledge(self, s: Sender, args: List[str]) -> Result:
+        u, flag = self._start(s, args)
+        return self._act(s, u, flag, "acknowledge", reason=" ".join(args[1:]) or None)
+
+    def dispute(self, s: Sender, args: List[str]) -> Result:
+        u, flag = self._start(s, args)
+        self._check(flag, "dispute")
+        reason = " ".join(args[1:]).strip()
+        if reason:                                      # /dispute 12 truck hid the cleared area
+            return self._ask_value(s, flag, reason)
+        return self._ask(s, "dispute_reason", flag, fmt.ask_dispute_reason(flag))
+
+    def _ask_value(self, s: Sender, flag: dict, reason: str) -> Result:
+        return self._ask(s, "dispute_value", flag, fmt.ask_dispute_value(flag),
+                         [[("No corrected value", f"nodval {flag['id']}")]], reason=reason)
+
+    def no_value(self, s: Sender, args: List[str]) -> Result:
+        u, flag = self._start(s, args)
+        p = self._pending(s, flag, "dispute_value")
+        self.awaiting.pop(s.user_id, None)
+        return self._act(s, u, flag, "dispute", reason=p.data["reason"])
+
+    def defer(self, s: Sender, args: List[str]) -> Result:
+        u, flag = self._start(s, args)
+        self._check(flag, "defer")
+        today = self.today()
+        quick = [(f"+{d} days", f"deferdate {flag['id']} {(today + datetime.timedelta(days=d)).isoformat()}")
+                 for d in (3, 7, 10, 14)]
+        return self._ask(s, "defer_date", flag, fmt.ask_defer_date(flag), [quick[:2], quick[2:]])
+
+    def defer_date(self, s: Sender, args: List[str]) -> Result:
+        u, flag = self._start(s, args)
+        self._pending(s, flag, "defer_date")
+        return self._ask_defer_reason(s, flag, self._parse_date(" ".join(args[1:])))
+
+    def _ask_defer_reason(self, s: Sender, flag: dict, until: datetime.date) -> Result:
+        if until < self.today():
+            raise BotError("The expected date cannot be in the past. Pick another date.")
+        return self._ask(s, "defer_reason", flag, fmt.ask_defer_reason(flag, until.isoformat()), until=until.isoformat())
+
+    def resolve(self, s: Sender, args: List[str]) -> Result:
+        u, flag = self._start(s, args)
+        self._check(flag, "resolve")
+        note, photos = " ".join(args[1:]).strip(), self.flag_service.photo_count(flag)
+        if note and photos:                             # /resolve 12 stockpile removed (photo sent earlier)
+            return self._act(s, u, flag, "resolve", reason=note)
+        return self._ask(s, "resolve", flag, fmt.ask_resolve(flag, photos), note=note or None)
+
+    def add_to(self, s: Sender, args: List[str]) -> Result:
+        u, flag = self._start(s, args)
+        note = " ".join(args[1:]).strip()
+        if note:                                        # /note 12 contractor says Friday
+            return self._act(s, u, flag, "note", reason=note)
+        return self._ask(s, "note", flag, fmt.ask_addto(flag))
+
+    # ---- what the user sends after a prompt ----------------------------------------------
+
+    def _pending(self, s: Sender, flag: Optional[dict] = None, kind: Optional[str] = None) -> Pending:
+        p = self.awaiting.get(s.user_id)
+        if p is None or p.deadline < time.time() or (kind and p.kind != kind) \
+                or (flag is not None and p.flag_id != flag["id"]):
+            raise BotError("That button has expired. Open the flag again.")
+        return p
+
+    def _parse_date(self, text: str) -> datetime.date:
+        t, today = text.strip().lower(), self.today()
+        m = re.fullmatch(r"(\d{1,3})\s*(d|day|days|w|wk|week|weeks)", t)
+        if m:
+            n = int(m.group(1)) * (7 if m.group(2).startswith("w") else 1)
+            return today + datetime.timedelta(days=n)
+        for f in ("%Y-%m-%d", "%d %b %Y", "%d %B %Y", "%d/%m/%Y"):
+            try:
+                return datetime.datetime.strptime(text.strip(), f).date()
+            except ValueError:
+                pass
+        for f in ("%d %b", "%d %B", "%d/%m"):
+            try:
+                d = datetime.datetime.strptime(text.strip(), f).date().replace(year=today.year)
+                return d if d >= today else d.replace(year=today.year + 1)
+            except ValueError:
+                pass
+        raise BotError("I couldn't read that date. Try 15 Dec, 2026-12-15 or 10 days.")
+
     def take_text(self, s: Sender, text: str) -> Optional[Result]:
-        """If this user was asked for a note, use their message as it. None otherwise."""
-        pending = self.awaiting.pop(s.user_id, None)
-        if pending is None or pending[2] < time.time():
+        """If the bot asked this user for something, their message answers it. None otherwise."""
+        p = self.awaiting.pop(s.user_id, None)
+        if p is None or p.deadline < time.time():
             return None
-        verb, flag_id, _ = pending
+        text = text.strip()
         try:
             u = self._require(s)
-            return self._do(s, u, self._flag_for(s, u, str(flag_id)), verb, text.strip())
+            flag = self._flag_for(s, u, str(p.flag_id)) if p.flag_id else None
+            if p.kind == "dispute_reason":
+                return self._ask_value(s, flag, text)
+            if p.kind == "dispute_value":
+                m = re.fullmatch(r"(\d{1,3}(?:\.\d+)?)\s*%?", text)
+                if not m:
+                    raise BotError("Type just a number between 0 and 100, e.g. 35, or tap No corrected value.")
+                return self._act(s, u, flag, "dispute", reason=p.data["reason"], corrected_value=float(m.group(1)))
+            if p.kind == "defer_date":
+                return self._ask_defer_reason(s, flag, self._parse_date(text))
+            if p.kind == "defer_reason":
+                return self._act(s, u, flag, "defer", reason=text, deferred_until=p.data["until"])
+            if p.kind == "resolve":
+                if self.flag_service.photo_count(flag) < 1:
+                    raise BotError("Send a photo of the fixed area first 📷 (resolving needs at least one).")
+                return self._act(s, u, flag, "resolve", reason=text)
+            if p.kind == "note":
+                return self._act(s, u, flag, "note", reason=text)
+            if p.kind == "update_ref":
+                return self._finish_update(s, u, p, ref=text)
+            raise BotError("Tap one of the buttons above first.")
+        except BotError as exc:
+            if not isinstance(exc, NotAuthorised):          # let them try again
+                p.deadline = time.time() + AWAIT_SECONDS
+                self.awaiting[s.user_id] = p
+            return Result(f"⚠️ {exc}")
+
+    def take_photo(self, s: Sender, data: bytes, caption: Optional[str] = None,
+                   file_id: Optional[str] = None) -> Result:
+        """A photo without a /flag caption: evidence for the flag being worked on, or a new site update."""
+        try:
+            u = self._require(s)
+        except NotAuthorised as exc:
+            return Result(str(exc))
+        p = self.awaiting.get(s.user_id)
+        if p is not None and p.deadline < time.time():
+            p = None
+        try:
+            if p is not None and p.flag_id and p.kind in ("resolve", "note"):
+                flag = self._flag_for(s, u, str(p.flag_id))
+                self._store_photo(s, u, data, file_id, flag=flag, note=caption if p.kind == "note" else None)
+                n = self.flag_service.photo_count(flag)
+                if p.kind == "resolve":
+                    note = (caption or "").strip() or p.data.get("note")
+                    if note:
+                        self.awaiting.pop(s.user_id, None)
+                        return self._act(s, u, flag, "resolve", reason=note)
+                    return Result(fmt.photo_saved_for_resolve(flag, n), site_id=flag["site_id"],
+                                  buttons=[[("Cancel", f"view {flag['id']}")]])
+                return Result(fmt.photo_saved_for_note(flag, n), site_id=flag["site_id"],
+                              buttons=[[("Done", f"view {flag['id']}")]])
+            if p is not None and p.kind.startswith("update_"):   # more photos of an album: add quietly
+                p.data["photos"].append((data, file_id))
+                if caption and not p.data.get("note"):
+                    p.data["note"] = caption
+                return Result(None)
+            return self._start_update(s, u, [(data, file_id)], caption)
         except BotError as exc:
             return Result(f"⚠️ {exc}")
 
-    # ---- on-site reports (stored for the dashboard; the site's other RTOs are told) ---------
+    def _store_photo(self, s: Sender, u: dict, data: bytes, file_id: Optional[str], **kw) -> dict:
+        try:
+            return self.flag_service.add_photo(kw.pop("site_id", None), data, u["name"] or s.name, "telegram",
+                                               telegram_user_id=s.user_id, telegram_file_id=file_id, **kw)
+        except FlagError as exc:
+            raise BotError(str(exc))
+        except Exception as exc:
+            if "duplicate" in str(exc).lower() or "23505" in str(exc):
+                raise BotError("That photo is already saved.")
+            raise BotError(f"The photo could not be stored ({fmt.e(type(exc).__name__)}). Nothing was saved; "
+                           "send it again.")
 
-    def flag(self, s: Sender, args: List[str], photo: Optional[bytes] = None) -> Result:
+    # ---- site updates: photos and notes not tied to a flag --------------------------------
+
+    def _start_update(self, s: Sender, u: dict, photos: list, note: Optional[str]) -> Result:
+        allowed = self.site_ids_for(u)
+        sid = self.last_site.get(s.user_id) if self.last_site.get(s.user_id) in allowed else \
+            (allowed[0] if len(allowed) == 1 else None)
+        data = {"photos": photos, "note": note}
+        if sid is None:
+            sites = {x["id"]: x["name"] for x in self.store.list_sites()}
+            taps = [(f"🏗 {sites[x]}", f"upsite {x}") for x in allowed]
+            return self._ask(s, "update_site", None, fmt.ask_update_site(), [taps[i:i + 2] for i in range(0, len(taps), 2)],
+                             **data)
+        return self._ask_zone(s, sid, data)
+
+    def _ask_zone(self, s: Sender, site_id: str, data: dict) -> Result:
+        site = self.store.get_site(site_id)
+        taps = [(f"📍 {z['name']}", f"upzone {z['id']}") for z in self.store.list_zones(site_id)]
+        rows = [taps[i:i + 3] for i in range(0, len(taps), 3)] + [[("Whole site", "upzone -")]]
+        return self._ask(s, "update_zone", None, fmt.ask_update_zone(site["name"], len(data["photos"])), rows,
+                         site_id=site_id, **data)
+
+    def update_site(self, s: Sender, args: List[str]) -> Result:
+        u = self._require(s)
+        p = self._pending(s, kind="update_site")
+        if not args or args[0] not in self.site_ids_for(u):
+            raise BotError("Pick one of your sites.")
+        self.last_site[s.user_id] = args[0]
+        return self._ask_zone(s, args[0], p.data)
+
+    def update_zone(self, s: Sender, args: List[str]) -> Result:
+        u = self._require(s)
+        p = self._pending(s, kind="update_zone")
+        zones = {z["id"]: z for z in self.store.list_zones(p.site_id)}
+        zone = zones.get(args[0]) if args and args[0] != "-" else None
+        if args and args[0] != "-" and zone is None:
+            raise BotError("Pick a zone from the buttons.")
+        p.data["zone_id"] = zone["id"] if zone else None
+        ref, note = drawing_ref(p.data.get("note"))
+        if ref:                                            # the caption already names a drawing
+            p.data["note"] = note
+            return self._finish_update(s, u, p, ref=ref)
+        return self._ask(s, "update_ref", None, fmt.ask_update_ref(), [[("Skip", "upref -")]],
+                         site_id=p.site_id, **p.data)
+
+    def update_ref(self, s: Sender, args: List[str]) -> Result:
+        u = self._require(s)
+        p = self._pending(s, kind="update_ref")
+        return self._finish_update(s, u, p, ref=None if not args or args[0] == "-" else " ".join(args))
+
+    def _finish_update(self, s: Sender, u: dict, p: Pending, ref: Optional[str]) -> Result:
+        self.awaiting.pop(s.user_id, None)
+        site = self.store.get_site(p.site_id)
+        zone_id, note = p.data.get("zone_id"), (p.data.get("note") or "").strip() or None
+        ref = ref.strip().upper().replace(" ", "-") if ref else None
+        name = u["name"] or s.name
+        if p.data["photos"]:
+            for data, file_id in p.data["photos"]:
+                self._store_photo(s, u, data, file_id, site_id=p.site_id, zone_id=zone_id, note=note, drawing=ref or "")
+        else:
+            try:
+                self.flag_service.add_site_note(p.site_id, note or "", name, "telegram", zone_id=zone_id,
+                                                drawing=ref or "", telegram_user_id=s.user_id)
+            except FlagError as exc:
+                raise BotError(str(exc))
+        zones = {z["id"]: z["name"] for z in self.store.list_zones(p.site_id)}
+        zname, n = zones.get(zone_id), len(p.data["photos"])
+        others = [x for x in self.store.list_lead_rtos(p.site_id) if x["telegram_user_id"] != s.user_id]
+        notify = [Outgoing(x["telegram_user_id"], fmt.site_update_notice(site["name"], name, zname, n, note), p.site_id)
+                  for x in others]
+        back = [(f"‹ {zname}", f"zone {p.site_id} {zone_id}")] if zone_id else []
+        return Result(fmt.update_saved(site["name"], zname, ref, n, note), site_id=p.site_id, notify=notify,
+                      buttons=self._rows(back + self._home_row(u, p.site_id)))
+
+    def update(self, s: Sender, args: List[str]) -> Result:
+        """/update [site] [zone] note: a text-only site update."""
+        u = self._require(s)
+        site, rest = self.resolve_site(s, u, args)
+        zone = None
+        if rest and re.match(r"(?i)^(z|zone)\d+$", rest[0]):
+            zone = self._zone(site, rest.pop(0))
+        if not rest:
+            return Result("📷 To post a site update, send a photo (a caption is saved with it).\n"
+                          "Or type <code>/update z2 DWG-104 crack along slab edge</code> for a note only.")
+        p = Pending("update_ref", None, site["id"], {"photos": [], "note": " ".join(rest),
+                                                      "zone_id": zone["id"] if zone else None}, time.time())
+        ref, note = drawing_ref(p.data["note"])
+        p.data["note"] = note
+        return self._finish_update(s, u, p, ref=ref)
+
+    # ---- on-site reports: a new flag raised by the Lead RTO --------------------------------
+
+    def flag(self, s: Sender, args: List[str], photo: Optional[bytes] = None, photo_id: Optional[str] = None) -> Result:
         u = self._require(s)
         site, rest = self.resolve_site(s, u, args)
         if len(rest) < 2:
             raise BotError("Usage: /flag &lt;zone&gt; &lt;message&gt; (send a photo with this as its caption to attach it)")
         zone = self._zone(site, rest[0])
-        zone_id = zone["id"]
         message = " ".join(rest[1:])
-        photo_url = None
-        if photo is not None:
-            name = f"{datetime.datetime.now():%Y%m%d_%H%M%S}_{s.user_id}.jpg"
-            try:
-                photo_url = self.save_photo(site["id"], name, photo)
-            except Exception as exc:
-                raise BotError(f"The photo could not be stored ({fmt.e(type(exc).__name__)}: {fmt.e(str(exc)[:120])}). "
-                               "Nothing was saved; send it again, or send the report without a photo.")
-        flag = self.store.add_flag({"site_id": site["id"], "zone_id": zone_id, "type": "site_report",
+        flag = self.store.add_flag({"site_id": site["id"], "zone_id": zone["id"], "type": "site_report",
                                     "severity": "warning", "source": "telegram", "created_by": s.user_id,
-                                    "message": message, "photo_url": photo_url})
+                                    "message": message})
+        stored = ""
+        if photo is not None:
+            try:
+                self._store_photo(s, u, photo, photo_id, flag=flag)
+                stored = " 📷"
+            except BotError as exc:
+                stored = f"\n⚠️ {exc}"
         _, notices = self.flag_service.reported(flag, s.user_id, u["name"] or s.name)
         told = f" and {len(notices)} other Lead RTO{'s' if len(notices) != 1 else ''}" if notices else ""
-        return Result(f"📍 <b>Report #{flag['id']} saved</b>" + (" 📷" if photo_url else "") + "\n"
+        return Result(f"📍 <b>Report #{flag['id']} saved</b>{stored}\n"
                       f"{fmt.e(site['name'])} · {fmt.e(zone['name'])}\n<i>{fmt.e(message)}</i>\n\n"
                       f"Sent to the dashboard{told}.", site_id=site["id"],
                       notify=[notice_message(n) for n in notices],
@@ -424,19 +660,25 @@ class BotLogic:
         site, _ = self.resolve_site(s, u, words)
         return u, site
 
-    def handle(self, s: Sender, command: str, args: List[str], photo: Optional[bytes] = None) -> Result:
+    def handle(self, s: Sender, command: str, args: List[str], photo: Optional[bytes] = None,
+               photo_id: Optional[str] = None) -> Result:
         table = {
             "start": lambda: self.start(s), "help": lambda: Result(fmt.HELP),
             "sites": lambda: self.sites(s), "status": lambda: self.status(s, args),
             "week": lambda: self.week(s, args), "compare": lambda: self.compare(s, args),
             "flags": lambda: self.flags(s, args), "zone": lambda: self.zone(s, args),
-            "flag": lambda: self.flag(s, args, photo), "view": lambda: self.view(s, args),
-            "resolve": lambda: self.flag_action(s, "resolve", args),
-            "reopen": lambda: self.flag_action(s, "reopen", args),
-            "note": lambda: self.flag_action(s, "note", args),
+            "flag": lambda: self.flag(s, args, photo, photo_id), "view": lambda: self.view(s, args),
+            "acknowledge": lambda: self.acknowledge(s, args), "ack": lambda: self.acknowledge(s, args),
+            "dispute": lambda: self.dispute(s, args), "nodval": lambda: self.no_value(s, args),
+            "defer": lambda: self.defer(s, args), "deferdate": lambda: self.defer_date(s, args),
+            "resolve": lambda: self.resolve(s, args),
+            "note": lambda: self.add_to(s, args), "addto": lambda: self.add_to(s, args),
+            "update": lambda: self.update(s, args), "upsite": lambda: self.update_site(s, args),
+            "upzone": lambda: self.update_zone(s, args), "upref": lambda: self.update_ref(s, args),
             "cancel": lambda: Result("OK, cancelled."),
         }
-        self.awaiting.pop(s.user_id, None)        # any command ends a "type your note" prompt
+        if command not in CONTINUES:
+            self.awaiting.pop(s.user_id, None)    # any other command ends a prompt
         fn = table.get(command)
         try:
             if command != "help":

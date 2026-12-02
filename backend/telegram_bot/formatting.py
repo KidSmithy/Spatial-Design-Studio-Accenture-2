@@ -108,7 +108,20 @@ def flag_short(f: dict, with_id: bool = False) -> str:
     """One short line per flag, e.g. '🟠 Wk 4 · Big jump +43 pts' (with_id: '#12 🟠 Wk 4 · ...')."""
     wk = f"Wk {f['week']} · " if f.get("week") else ""
     tag = f"<code>#{f['id']}</code> " if with_id else ""
-    return f"{tag}{flag_icon(f)} {wk}{e(flag_label(f))}" + (" 📷" if f.get("photo_url") else "")
+    return f"{tag}{flag_icon(f)} {wk}{e(flag_label(f))}" + (" 📷" if f.get("photo_url") else "") + status_tag(f)
+
+
+STATUS = {"open": "🔴 Open", "acknowledged": "👍 Acknowledged", "disputed": "❌ Disputed",
+          "deferred": "⏸ Deferred", "resolved": "✅ Resolved"}
+
+
+def status_tag(f: dict) -> str:
+    st = f.get("status", "open")
+    if st == "open":
+        return ""
+    if st == "deferred" and f.get("deferred_until"):
+        return f"  <i>· ⏸ till {day(f['deferred_until'])}</i>"
+    return f"  <i>· {STATUS[st]}</i>"
 
 
 def _flags_block(flags: Sequence[dict], limit: int = 3) -> List[str]:
@@ -207,66 +220,150 @@ def resolved_list(site_name: str, flags: Sequence[dict]) -> str:
         return f"<b>{e(site_name)}</b> · resolved\n\nNothing resolved yet."
     lines = [f"<b>{e(site_name)}</b> · recently resolved", ""]
     for f in list(flags)[:10]:
-        who = f.get("resolved_by_name") or "auto"
+        who = f.get("status_changed_by") or "auto"
+        who = "auto" if who == "system" else who
         when = f" {day(f['resolved_at'])}" if f.get("resolved_at") else ""
         lines.append(f"✅ <code>#{f['id']}</code> {e(flag_label(f))}  <i>· {e(who)}{when}</i>")
     return "\n".join(lines)
 
 
-ACTION_TEXT = {"resolved": "✅ resolved", "reopened": "↩️ reopened", "comment": "💬"}
 SOURCE_TEXT = {"telegram": "Telegram", "dashboard": "dashboard"}
+EVENT_TEXT = {"acknowledge": "👍 acknowledged", "dispute": "❌ disputed", "defer": "⏸ deferred",
+              "resolve": "✅ resolved", "reopen": "↩️ reopened", "note": "💬"}
+DONE = {"acknowledge": "👍 Acknowledged", "dispute": "❌ Disputed", "defer": "⏸ Deferred",
+        "resolve": "✅ Resolved", "reopen": "↩️ Reopened", "note": "💬 Note added"}
 
 
-def _update_line(u: dict) -> str:
-    note = f" “{e(u['note'])}”" if u.get("note") else ""
-    return (f"• {e(u['author_name'])} {ACTION_TEXT[u['action']]}{note}  "
-            f"<i>{day(u['created_at'])}, {SOURCE_TEXT[u['source']]}</i>")
+def _event_line(ev: dict) -> str:
+    extra = ""
+    if ev.get("deferred_until"):
+        extra += f" till {day(str(ev['deferred_until']))}"
+    if ev.get("corrected_value") is not None:
+        extra += f", says {num(float(ev['corrected_value']))}%"
+    note = f" “{e(ev['reason'])}”" if ev.get("reason") else ""
+    return (f"• {day(ev['created_at'])} {e(ev['actor_name'])} {EVENT_TEXT.get(ev['action'], ev['action'])}"
+            f"{extra}{note}  <i>{SOURCE_TEXT.get(ev['source'], ev['source'])}</i>")
+
+
+def _state_lines(f: dict) -> List[str]:
+    st, by = f.get("status", "open"), f.get("status_changed_by")
+    by = "" if not by or by == "system" else f" by {e(by)}"
+    if st == "disputed":
+        out = [f"❌ <b>Disputed</b>{by}", f"     <i>“{e(f.get('dispute_reason') or '')}”</i>"]
+        if f.get("corrected_value") is not None:
+            out.append(f"     RTO's figure: <b>{num(float(f['corrected_value']))}%</b> (the AI reading is kept)")
+        return out
+    if st == "deferred":
+        return [f"⏸ <b>Deferred</b> until <b>{day(str(f['deferred_until']))}</b>{by}",
+                f"     <i>“{e(f.get('defer_reason') or '')}”</i>"]
+    if st == "resolved":
+        auto = " (no longer applies)" if f.get("status_changed_by") == "system" else ""
+        out = [f"✅ <b>Resolved</b>{by}{auto}"]
+        if f.get("resolution_note"):
+            out.append(f"     <i>“{e(f['resolution_note'])}”</i>")
+        return out
+    return [f"{STATUS[st].split(' ')[0]} <b>{STATUS[st].split(' ', 1)[1]}</b>{by}"]
 
 
 def flag_card(site_name: str, f: dict, zone_name: Optional[str], creator: Optional[str],
-              updates: Sequence[dict]) -> str:
+              events: Sequence[dict], photos: int) -> str:
     wk = f" · Week {f['week']}" if f.get("week") else ""
     where = e(site_name) + (f" · {e(zone_name)}" if zone_name else "")
     by = (f"Reported by {e(creator)}" if creator
           else "On-site report" if f["type"] == "site_report" else "Raised by the system")
-    if f["resolved"]:
-        state = "✅ <b>Resolved</b>" + (f" by {e(f['resolved_by_name'])}" if f.get("resolved_by_name")
-                                       else " (no longer applies)")
-        if f.get("resolution_note") and not updates:      # otherwise it is in the updates below
-            state += f"\n     <i>“{e(f['resolution_note'])}”</i>"
-    else:
-        state = "🔴 <b>Open</b>"
     lines = [f"{flag_icon(f)} <b>#{f['id']} {e(flag_label(f))}</b>{wk}", f"<i>{where}</i>", "",
-             e(f["message"]) + (" 📷" if f.get("photo_url") else ""), f"<i>{by}, {day(f['created_at'])}</i>",
-             "", state]
-    if updates:
-        lines += ["", "<b>Updates</b>"] + [_update_line(u) for u in list(updates)[-5:]]
-        if len(updates) > 5:
-            lines.append(f"<i>+{len(updates) - 5} earlier on the dashboard</i>")
+             e(f["message"]), f"<i>{by}, {day(f['created_at'])}</i>", "", *_state_lines(f)]
+    if photos:
+        lines.append(f"📷 {photos} photo{'s' if photos != 1 else ''} on the dashboard")
+    if events:
+        lines += ["", "<b>History</b>"] + [_event_line(ev) for ev in list(events)[-5:]]
+        if len(events) > 5:
+            lines.append(f"<i>+{len(events) - 5} earlier on the dashboard</i>")
     return "\n".join(lines)
 
 
-def ask_note(f: dict, action: str) -> str:
-    what = f"<b>#{f['id']} {e(flag_label(f))}</b>"
-    if action == "resolved":
-        return f"✅ Resolving {what}\n\nWhat was done? Type a short note 👇\n<i>or tap Resolve without a note</i>"
-    if action == "reopened":
-        return f"↩️ Reopening {what}\n\nWhy? Type a short note 👇"
-    return f"💬 Note on {what}\n\nType it now 👇"
+def _what(f: dict) -> str:
+    return f"<b>#{f['id']} {e(flag_label(f))}</b>"
 
 
-def flag_notice(site_name: str, f: dict, u: dict) -> str:
-    """Telegram message to the site's other RTOs when someone acts on a flag."""
-    if u.get("new_report"):
-        head = f"📍 <b>New report</b> from {e(u['author_name'])}"
+def ask_dispute_reason(f: dict) -> str:
+    return f"❌ Disputing {_what(f)}\n\nWhy is the AI reading wrong? Type the reason 👇"
+
+
+def ask_dispute_value(f: dict) -> str:
+    return (f"❌ Disputing {_what(f)}\n\nWhat is the correct figure? Type a % (e.g. <code>35</code>) 👇\n"
+            "<i>or tap No corrected value</i>")
+
+
+def ask_defer_date(f: dict) -> str:
+    return (f"⏸ Deferring {_what(f)}\n\nWhen can it be fixed? Tap, or type a date "
+            "(<code>15 Dec</code>, <code>2026-12-15</code> or <code>10 days</code>) 👇")
+
+
+def ask_defer_reason(f: dict, until: str) -> str:
+    return f"⏸ Deferring {_what(f)} until <b>{day(until)}</b>\n\nWhy can't it be fixed yet? Type the reason 👇"
+
+
+def ask_resolve(f: dict, photos: int) -> str:
+    if photos:
+        return (f"✅ Resolving {_what(f)}\n\n📷 {photos} photo{'s' if photos != 1 else ''} already on it.\n"
+                "Type what was done 👇 <i>(or send another photo first)</i>")
+    return (f"✅ Resolving {_what(f)}\n\nSend a photo of the fixed area 📷\n"
+            "<i>Put what was done in the caption to finish in one go.</i>")
+
+
+def photo_saved_for_resolve(f: dict, photos: int) -> str:
+    return f"📷 Photo saved ({photos} on #{f['id']}). Now type what was done 👇"
+
+
+def ask_addto(f: dict) -> str:
+    return (f"📷 Adding to {_what(f)}\n\nSend photos (a caption is saved with each), or type a note 👇\n"
+            "<i>Tip: put a drawing or item number in it, e.g. DWG-104.</i>")
+
+
+def photo_saved_for_note(f: dict, photos: int) -> str:
+    return f"📷 Saved to #{f['id']} ({photos} photo{'s' if photos != 1 else ''}). Send more, or tap Done."
+
+
+def ask_update_site() -> str:
+    return "📷 Site update: which site? 👇"
+
+
+def ask_update_zone(site_name: str, photos: int) -> str:
+    what = f"{photos} photo{'s' if photos != 1 else ''}" if photos else "Note"
+    return f"📷 Site update · {e(site_name)}\n{what} ready. Which zone? 👇"
+
+
+def ask_update_ref() -> str:
+    return "Drawing or item number? Type it (e.g. <code>DWG-104</code>) 👇\n<i>or tap Skip</i>"
+
+
+def update_saved(site_name: str, zone_name: Optional[str], drawing: Optional[str], photos: int,
+                 note: Optional[str]) -> str:
+    parts = [e(site_name), e(zone_name) if zone_name else "whole site"] + ([e(drawing)] if drawing else [])
+    what = f"{photos} photo{'s' if photos != 1 else ''}" if photos else "note"
+    return (f"📍 <b>Site update saved</b> ({what})\n<i>{' · '.join(parts)}</i>"
+            + (f"\n“{e(note)}”" if note else "") + "\n\nOn the dashboard now.")
+
+
+def flag_notice(site_name: str, f: dict, ev: dict) -> str:
+    """Telegram message to the site's other Lead RTOs when someone acts on a flag."""
+    if ev["action"] == "report":
+        head = f"📍 <b>New report</b> from {e(ev['actor_name'])}"
     else:
-        head = {"resolved": "✅ <b>Resolved</b>", "reopened": "↩️ <b>Reopened</b>",
-                "comment": "💬 <b>New note</b>"}[u["action"]] \
-            + f" by {e(u['author_name'])} ({SOURCE_TEXT[u['source']]})"
+        icon, words = DONE[ev["action"]].split(" ", 1)
+        head = f"{icon} <b>{words}</b> by {e(ev['actor_name'])} ({SOURCE_TEXT[ev['source']]})"
     lines = [head, f"<i>{e(site_name)}</i>", "", flag_short(f, with_id=True)]
-    if u.get("note") and not u.get("new_report"):
-        lines.append(f"<i>“{e(u['note'])}”</i>")
+    if ev.get("reason") and ev["action"] != "report":
+        lines.append(f"<i>“{e(ev['reason'])}”</i>")
     return "\n".join(lines)
+
+
+def site_update_notice(site_name: str, author: str, zone_name: Optional[str], photos: int,
+                       note: Optional[str]) -> str:
+    what = f"{photos} photo{'s' if photos != 1 else ''}" if photos else "a note"
+    return (f"📷 <b>Site update</b> from {e(author)}: {what}\n<i>{e(site_name)} · "
+            f"{e(zone_name) if zone_name else 'whole site'}</i>" + (f"\n“{e(note)}”" if note else ""))
 
 
 def compare(site_name: str, a: dict, b: dict, flags_between: Sequence[dict]) -> str:
@@ -298,4 +395,7 @@ Tap the buttons, or just type a question:
 /week 4 · one week
 /compare 2 6 · what changed, week 2 → 6
 /flags · open issues, tap one to act on it
-/flag z3 note · report from site 📷"""
+/flag z3 note · report a new issue 📷
+📷 send a photo · post a site update
+
+On a flag: 👍 acknowledge · ❌ dispute · ⏸ defer · ✅ resolve (note + photo)"""

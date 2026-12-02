@@ -39,12 +39,10 @@ COMMANDS = [
     ("week", "One week's summary, e.g. /week 4"),
     ("compare", "What changed between two weeks (blank = whole project)"),
     ("zone", "One zone's progress and flags, e.g. /zone 2"),
-    ("flags", "Open flags; tap one to resolve or comment"),
-    ("resolve", "Close a flag with a note, e.g. /resolve 12 cleared"),
-    ("note", "Comment on a flag, e.g. /note 12 contractor says Friday"),
-    ("reopen", "Reopen a resolved flag, e.g. /reopen 12 still blocked"),
+    ("flags", "Open flags; tap one to acknowledge, dispute, defer or resolve"),
     ("sites", "Your sites"),
-    ("flag", "File an on-site report, e.g. /flag z3 message"),
+    ("flag", "Report a new issue, e.g. /flag z3 debris at gate"),
+    ("update", "Site note, e.g. /update z2 DWG-104 slab poured (or just send a photo)"),
     ("help", "How to use this bot"),
 ]
 
@@ -78,6 +76,7 @@ class BotRuntime:
         private = filters.ChatType.PRIVATE
         a.add_handler(TypeHandler(Update, self.log_inbound), group=-1)
         a.add_handler(MessageHandler(private & filters.PHOTO & filters.CaptionRegex(r"^/flag"), self.on_photo_flag))
+        a.add_handler(MessageHandler(private & filters.PHOTO, self.on_photo))
         a.add_handler(MessageHandler(private & filters.COMMAND, self.on_command))
         a.add_handler(MessageHandler(private & filters.TEXT & ~filters.COMMAND, self.on_text))
         a.add_handler(CallbackQueryHandler(self.on_button))
@@ -193,8 +192,18 @@ class BotRuntime:
         msg = update.effective_message
         photo = await (await msg.photo[-1].get_file()).download_as_bytearray()
         result = await asyncio.to_thread(self.logic.handle, self._sender(update), "flag",
-                                         msg.caption.split()[1:], bytes(photo))
+                                         msg.caption.split()[1:], bytes(photo), msg.photo[-1].file_unique_id)
         await self._deliver(update, result, "flag")
+
+    async def on_photo(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+        """Any other photo: evidence for the flag being worked on, or a new site update."""
+        msg = update.effective_message
+        if update.effective_user is None:
+            return
+        photo = await (await msg.photo[-1].get_file()).download_as_bytearray()
+        result = await asyncio.to_thread(self.logic.take_photo, self._sender(update), bytes(photo), msg.caption,
+                                         msg.photo[-1].file_unique_id)
+        await self._deliver(update, result, "photo")
 
     async def on_text(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
         msg = update.effective_message

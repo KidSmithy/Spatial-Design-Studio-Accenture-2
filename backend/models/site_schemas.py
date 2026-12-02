@@ -22,41 +22,78 @@ class FlagOut(BaseModel):
     site_id: str
     zone_id: Optional[str] = None
     week: Optional[int] = None
-    type: str = Field(description="velocity | payment_mismatch | obstruction | site_report | dispute")
+    type: str = Field(description="velocity | payment_mismatch | obstruction | site_report | dispute | low_confidence | debris")
     severity: str = Field(description="info | warning | critical")
     message: str
     photo_url: Optional[str] = None
     source: str = Field(description="system | telegram")
     created_by: Optional[int] = None
-    created_by_name: Optional[str] = Field(None, description="Telegram name of whoever filed an on-site report")
+    created_by_name: Optional[str] = Field(None, description="Name of the Lead RTO who filed an on-site report")
+    status: str = Field("open", description="open | acknowledged | disputed | deferred | resolved")
     resolved: bool
-    resolved_by_name: Optional[str] = Field(None, description="Who resolved it; null if closed automatically")
-    resolved_at: Optional[str] = None
+    status_changed_by: Optional[str] = Field(None, description="Who last changed the status ('system' = automatic)")
+    status_changed_at: Optional[str] = None
+    dispute_reason: Optional[str] = None
+    corrected_value: Optional[float] = Field(None, description="The RTO's figure (%); the AI reading is unchanged")
+    deferred_until: Optional[str] = None
+    defer_reason: Optional[str] = None
     resolution_note: Optional[str] = None
+    resolved_at: Optional[str] = None
+    photo_count: int = 0
     created_at: str
 
 
-class FlagUpdateOut(BaseModel):
+class FlagEventOut(BaseModel):
     id: int
     flag_id: int
     site_id: str
-    action: str = Field(description="comment | resolved | reopened")
-    note: Optional[str] = None
-    author_name: str
-    telegram_user_id: Optional[int] = None
+    action: str = Field(description="acknowledge | dispute | defer | resolve | reopen | note")
+    from_status: Optional[str] = None
+    to_status: Optional[str] = None
+    reason: Optional[str] = None
+    corrected_value: Optional[float] = None
+    deferred_until: Optional[str] = None
+    actor_name: str
+    actor_telegram_id: Optional[int] = None
     source: str = Field(description="telegram | dashboard")
     created_at: str
 
 
+class UploadOut(BaseModel):
+    id: int
+    site_id: str
+    zone_id: Optional[str] = None
+    flag_id: Optional[int] = None
+    drawing_ref: Optional[str] = None
+    note: Optional[str] = None
+    url: Optional[str] = Field(None, description="Short-lived link to the photo; null for a note-only update")
+    uploaded_by_name: str
+    source: str
+    created_at: str
+
+
+class FlagHistoryOut(BaseModel):
+    events: List[FlagEventOut] = Field(description="Status changes and notes, oldest first")
+    uploads: List[UploadOut] = Field(description="Photos on this flag, oldest first")
+
+
 class FlagActionIn(BaseModel):
-    author: str = Field(min_length=1, max_length=80, description="Name shown to the other RTOs")
-    note: Optional[str] = Field(None, max_length=500)
+    author: str = Field(min_length=1, max_length=80, description="Name shown to the Lead RTOs")
+    reason: Optional[str] = Field(None, max_length=500, description="Reason / note / what was done")
+    corrected_value: Optional[float] = Field(None, ge=0, le=100, description="dispute only")
+    deferred_until: Optional[str] = Field(None, description="defer only, YYYY-MM-DD")
 
 
 class FlagActionOut(BaseModel):
     flag: FlagOut
-    update: FlagUpdateOut
-    notified: int = Field(description="RTOs messaged on Telegram")
+    event: FlagEventOut
+    notified: int = Field(description="Lead RTOs messaged on Telegram")
+
+
+class ZoneOut(BaseModel):
+    id: str
+    name: str
+    camera_id: Optional[str] = None
 
 
 class LatestWeek(BaseModel):

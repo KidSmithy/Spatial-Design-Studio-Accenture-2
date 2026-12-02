@@ -1,6 +1,8 @@
 """In-memory stand-in for backend.services.site_store.SiteStore: same methods, no Supabase."""
 import itertools
-from typing import List, Optional, Sequence
+from typing import Dict, List, Optional, Sequence
+
+from backend.services.site_store import plan_counts, plan_system_sync
 
 
 class FakeStore:
@@ -10,7 +12,7 @@ class FakeStore:
         self.payments = [dict(p) for p in payments]
         self.flags = [dict(f) for f in flags]
         self.audit = [dict(a) for a in audit]
-        self.flag_updates = []
+        self.flag_events, self.uploads, self.photos = [], [], {}
         self._ids = itertools.count(1000)
 
     def list_sites(self) -> List[dict]:
@@ -46,49 +48,70 @@ class FakeStore:
                 and (week is None or f.get("week") == week)]
 
     def add_flag(self, row: dict) -> dict:
-        row = {"id": next(self._ids), "resolved": False, "created_at": "2026-01-01T00:00:00+00:00",
-               "zone_id": None, "photo_url": None, "created_by": None, **row}
+        row = {"id": next(self._ids), "status": "open", "created_at": "2026-01-01T00:00:00+00:00",
+               "zone_id": None, "photo_url": None, "created_by": None, "status_changed_by": None,
+               "resolved_by": None, **row}
+        row["resolved"] = row["status"] == "resolved"          # the database trigger does this
         self.flags.append(row)
         return row
 
     def sync_system_flags(self, site_id: str, rows: Sequence[dict]) -> dict:
-        keys = {r["dedupe_key"] for r in rows}
-        existing = {f["dedupe_key"]: f for f in self.flags if f["site_id"] == site_id and f.get("source") == "system"}
-        written = 0
-        for r in rows:
-            old = existing.get(r["dedupe_key"])
-            if old is None:
-                self.add_flag({**r, "resolved_by": None})
-                written += 1
-            elif not (old["resolved"] and (old.get("resolved_by") is not None or old.get("resolved_by_name"))):
-                old.update(r, resolved=False)
-                written += 1
-        closed = 0
-        for k, f in existing.items():
-            if k not in keys and not f["resolved"]:
-                f["resolved"] = True
-                closed += 1
-        return {"open": written, "kept_resolved": len(rows) - written, "closed": closed}
+        existing = [f for f in self.flags if f["site_id"] == site_id and f.get("source") == "system"]
+        by_key = {f["dedupe_key"]: f for f in existing}
+        plan = plan_system_sync(existing, rows)
+        for r in plan["insert"]:
+            self.add_flag({**r, "status": "open"})
+        for r in plan["refresh"]:
+            by_key[r["dedupe_key"]].update(r)
+        for r in plan["reopen"]:
+            self.update_flag(by_key[r["dedupe_key"]]["id"], {**r, "status": "open", "status_changed_by": "system"})
+        for fid in plan["close"]:
+            self.update_flag(fid, {"status": "resolved", "status_changed_by": "system"})
+        return plan_counts(plan)
 
     def get_flag(self, flag_id: int) -> Optional[dict]:
         return next((f for f in self.flags if f["id"] == flag_id), None)
 
-    def set_flag_resolved(self, flag_id, resolved, by_id, by_name, note) -> dict:
+    def update_flag(self, flag_id: int, fields: dict) -> dict:
         f = self.get_flag(flag_id)
-        f.update(resolved=resolved, resolved_by=by_id if resolved else None,
-                 resolved_by_name=by_name if resolved else None, resolution_note=note if resolved else None,
-                 resolved_at="2026-01-02T00:00:00+00:00" if resolved else None)
+        f.update(fields)
+        f["resolved"] = f["status"] == "resolved"
         return f
 
-    def add_flag_update(self, row: dict) -> dict:
-        row = {"id": next(self._ids), "created_at": "2026-01-02T00:00:00+00:00", "note": None,
-               "telegram_user_id": None, **row}
-        self.flag_updates.append(row)
+    def add_flag_event(self, row: dict) -> dict:
+        row = {"id": next(self._ids), "created_at": "2026-01-02T00:00:00+00:00", "reason": None,
+               "corrected_value": None, "deferred_until": None, "actor_telegram_id": None, **row}
+        self.flag_events.append(row)
         return row
 
-    def list_flag_updates(self, site_id: str, flag_id: Optional[int] = None, limit: int = 50) -> List[dict]:
-        rows = [u for u in self.flag_updates if u["site_id"] == site_id and (flag_id is None or u["flag_id"] == flag_id)]
+    def list_flag_events(self, site_id: str, flag_id: Optional[int] = None, limit: int = 50) -> List[dict]:
+        rows = [u for u in self.flag_events if u["site_id"] == site_id and (flag_id is None or u["flag_id"] == flag_id)]
         return sorted(rows, key=lambda u: -u["id"])[:limit]
+
+    def add_upload(self, row: dict) -> dict:
+        row = {"id": next(self._ids), "created_at": "2026-01-02T00:00:00+00:00", "zone_id": None, "flag_id": None,
+               "flag_event_id": None, "drawing_ref": None, "note": None, "storage_path": None, **row}
+        self.uploads.append(row)
+        return row
+
+    def list_uploads(self, site_id: str, zone_id=None, flag_id=None, general_only=False, limit: int = 50) -> List[dict]:
+        rows = [u for u in self.uploads if u["site_id"] == site_id and (zone_id is None or u["zone_id"] == zone_id)
+                and (flag_id is None or u["flag_id"] == flag_id) and (not general_only or u["flag_id"] is None)]
+        return sorted(rows, key=lambda u: -u["id"])[:limit]
+
+    def count_flag_photos(self, flag_ids) -> Dict[int, int]:
+        out: Dict[int, int] = {}
+        for u in self.uploads:
+            if u["flag_id"] in flag_ids and u["storage_path"]:
+                out[u["flag_id"]] = out.get(u["flag_id"], 0) + 1
+        return out
+
+    def put_photo(self, path: str, data: bytes, mime: str = "image/jpeg") -> str:
+        self.photos[path] = data
+        return path
+
+    def photo_urls(self, paths, expires_s: int = 3600) -> Dict[str, str]:
+        return {p: f"https://signed.example/{p}" for p in paths if p}
 
     # Lead RTO whitelist -----------------------------------------------------------------------
     def get_lead_rto(self, user_id: int) -> Optional[dict]:
