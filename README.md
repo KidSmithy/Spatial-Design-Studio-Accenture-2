@@ -146,36 +146,75 @@ OpenCV, ffmpeg and Gemini need real files, so frames and clips are worked on in 
 temp directory (outside the repository). A file is removed from it right after it is uploaded, and the folder is
 emptied when the backend starts. The bucket is the only lasting copy.
 
-## Telegram bot (site query and flag bot for RTOs)
+## Telegram bot (Lead RTO on site)
 
-A private-chat bot that RTOs use to query site data from their phone: progress, confidence with reasons,
-quantity × rate = amount, and flags. It also carries the flag conversation: an RTO can resolve, reopen or
-comment on a flag in Telegram or on the dashboard's **Flags** tab, and the site's other RTOs get a private
-message about it (with an "Open flag" button). Both sides show the same thread, stored in `flag_updates`;
-the dashboard refreshes every 15 s. It does not work in groups or channels; if it is added to one, it
-says so and leaves. Answers come only from the stored measurements, and anything the data does not
-cover is "not measured". Every question and answer is written to the append-only `audit_log` table as a
-query log. Settings in `.env`: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `LEAD_RTO_TELEGRAM_IDS`
-(and `GEMINI_API_KEY` for plain-text questions).
+A private-chat bot for the **Lead RTO only**. On site, they check progress and AI confidence per site
+and zone, and respond to flagged issues: **acknowledge**, **dispute** (the AI reading is wrong, with a
+reason and a corrected %), **defer** (can't be fixed yet, with a date and reason) or **resolve** (a note and
+at least one photo). They can also send photos and notes as general site updates. Everything is written
+to Supabase and shows on the dashboard's **Flags** tab (status, history, photos, per zone); actions taken
+on the dashboard are messaged back to the Lead RTOs on Telegram. There are no payment features in the bot.
 
-```powershell
-python -m backend.telegram_bot.run_polling          # local: long polling, no public URL needed
-python -m backend.telegram_bot.set_webhook          # hosted: point Telegram at PUBLIC_BASE_URL
-python -m backend.telegram_bot.set_webhook --info   # what Telegram has; --delete removes it
-```
+### Setup
 
-Access: everyone sends `/start` to the bot. Ids in `LEAD_RTO_TELEGRAM_IDS` become lead RTO at once;
-others wait until the lead RTO runs `/approve <user_id> <rto|lead_rto> <site,site|all>`. RTOs only see
-the sites they were approved for.
+1. **Database**: run every file in `supabase/migrations/` in name order in the Supabase SQL Editor. The
+   latest, `20261202000001_lead_rto_flag_workflow.sql`, adds the Lead RTO whitelist, flag statuses and
+   history, the photo table, the private `site-photos` Storage bucket and the Gemini usage log.
+2. **Settings in `.env`** (never commit it):
 
-Commands (also shown in Telegram's command menu): `/sites`, `/status [site]`, `/week [n] [site]`,
-`/compare <a> <b> [site]`, `/payment [week] [site]`, `/flags [week] [site]`, and `/flag <zone> <message>`
-to file an on-site report (attach a photo with the command as its caption; it shows in the dashboard's
-Flags tab; the site's other RTOs are told). In `/flags`, tap a flag to open it, then ✅ Resolve, ↩️ Reopen
-or 💬 Note: the bot asks for a short note and takes your next message as it. Typed forms:
-`/resolve <n> [note]`, `/reopen <n> [note]`, `/note <n> <text>`. `/flags done` lists recently resolved
-flags. A flag a person resolved stays resolved when system flags are recomputed. Lead RTO: `/pending`, `/approve`. The site can be left out: the bot uses the site you last
-asked about, or your only site. Or just ask in plain words, e.g. "how much did spidle progress in week 4?"
+   | Variable | What it is | Where to get it |
+   |---|---|---|
+   | `TELEGRAM_BOT_TOKEN` | The bot's token | Telegram: message @BotFather, `/newbot` (or `/token` for an existing bot) |
+   | `TELEGRAM_WEBHOOK_SECRET` | Any long random string | Make one up; only needed when hosted |
+   | `LEAD_RTO_TELEGRAM_IDS` | Comma-separated Telegram user ids added to the whitelist on first use | The bot replies with your id when you message it |
+   | `GEMINI_API_KEY` | Key for typed questions | https://aistudio.google.com/apikey (the project needs billing credit) |
+   | `BOT_QA_MODEL` | Optional; default `gemini-3.5-flash-lite` (the cheap model) | |
+   | `BOT_QA_FALLBACK_MODELS` | Optional, comma-separated; default none | |
+   | `PUBLIC_BASE_URL` | Only when hosted: the backend's public https address | Your host, e.g. Render |
+
+3. **Whitelist**: ids in `LEAD_RTO_TELEGRAM_IDS` are added automatically. To add someone else, insert a
+   row in `lead_rtos` (Supabase Table Editor): `telegram_user_id`, `name`, and `site_ids` (empty = every
+   site). Set `active` to false to remove access; their history stays.
+4. **Run it**:
+
+   ```powershell
+   python -m backend.telegram_bot.run_polling          # local: long polling, no public URL needed
+   python -m backend.telegram_bot.set_webhook          # hosted: point Telegram at PUBLIC_BASE_URL
+   python -m backend.telegram_bot.set_webhook --info   # what Telegram has; --delete removes it
+   ```
+
+   Only one copy can run at a time (a hosted webhook or one PC polling).
+5. **Demo data**: `python -m backend.scripts.seed_demo_flags` adds six open flags on Spidle and Civil, in
+   zones, one for each reason (too fast, too slow, low AI confidence, camera blocked, debris). Their
+   messages end in "(demo)". Run it again to put them back to open; `--remove` closes them. History and
+   photos are append-only, so they stay.
+
+### How to test each flow
+
+| Flow | In Telegram | Then check |
+|---|---|---|
+| Access | Message the bot from an account that isn't whitelisted | Reply: "⛔ Not authorised" with that account's id |
+| Site → zone → flag | `/sites` → tap Spidle → tap **📍 Zone 1** → tap the flag | Zone 1 shows the camera's progress and its open flags |
+| Acknowledge | On a flag, tap **👍 Acknowledge** | Dashboard → Flags: status *Acknowledged*, a history line marked Telegram |
+| Dispute | Tap **❌ Dispute**, type the reason, then type a % (or tap *No corrected value*) | Dashboard shows *Disputed*, the reason and the RTO's figure; the AI reading is unchanged |
+| Defer | Tap **⏸ Defer**, tap **+10 days** (or type `15 Dec`), type the reason | Dashboard shows *Deferred till …* |
+| Resolve | Tap **✅ Resolve**, send a photo, type what was done (or put it in the photo's caption) | Dashboard: *Resolved*, the note, the photo in the flag's gallery. Without a photo the bot refuses |
+| Photo or note on a flag | Tap **📷 Add photo / note**, send photos (caption = note; `DWG-104` in it is saved as the drawing number) | Photos appear under the flag on the dashboard |
+| Site update | Send a photo with no command → pick the zone → type a drawing number or tap Skip. Or `/update z2 DWG-104 slab poured` | Dashboard → Flags → *Site updates*, filterable by zone |
+| New issue | `/flag z3 debris at gate`, or a photo with that as its caption | A new open flag in zone 3 |
+| Dashboard → Telegram | On the dashboard, enter your name, open a flag and acknowledge or add a note | Every whitelisted Lead RTO for that site gets a Telegram message with an **Open flag** button |
+| Question | Type `what changed in zone 2 between week 54 and week 56?` (after opening Civil) | A short answer from Civil's data only; one row in `ai_queries` with the token counts |
+
+Status rules: open → acknowledged → disputed / deferred → resolved. Disputed and deferred flags can go back
+to acknowledged; only the dashboard can reopen a resolved flag. Recomputing the system flags never
+resets a status a person set. Every change is a row in `flag_events` (append-only), and every message in
+or out of the bot is in `audit_log`.
+
+**Typed questions** use only the selected site's data (the site named in the question, else the one last
+opened in the bot), the cheap model, the last 12 weeks plus any week the question names, and a 300-token
+answer cap. Anything not in the data is answered "not measured". Each call is logged in `ai_queries`
+(model, tokens in/out, time, errors), so cost can be checked with
+`select date(created_at), sum(total_tokens) from ai_queries group by 1;`.
 
 ## API
 
@@ -196,9 +235,12 @@ asked about, or your only site. Or just ask in plain words, e.g. "how much did s
 | GET | `/api/sites/{id}/payments` | Week-by-week payment table (quantity × rate = amount), status, confidence, anomaly flags, totals |
 | GET | `/api/sites/{id}/flags` | Open flags (`?include_resolved=true` for all): velocity, payment mismatch, obstruction, site reports, disputes |
 | POST | `/api/sites/{id}/flags/refresh` | Recompute the site's system flags from stored data |
-| POST | `/api/sites/{id}/flags/{flag}/{resolve\|reopen\|comment}` | Act on a flag from the dashboard: `{ "author": "name", "note": "..." }`; the site's RTOs are messaged on Telegram |
-| GET | `/api/sites/{id}/flags/{flag}/updates` | One flag's conversation (Telegram and dashboard), oldest first |
-| GET | `/api/sites/{id}/flag-updates` | Recent flag activity on the site, newest first |
+| GET | `/api/sites/{id}/zones` | The site's zones (with the camera that measures each, if any) |
+| POST | `/api/sites/{id}/flags/{flag}/{action}` | `acknowledge`, `dispute`, `defer`, `resolve`, `reopen` or `note`: `{ "author", "reason", "corrected_value", "deferred_until" }`; the Lead RTOs are messaged on Telegram |
+| GET | `/api/sites/{id}/flags/{flag}/history` | A flag's status changes, notes and photos (with short-lived links), oldest first |
+| GET | `/api/sites/{id}/flag-events` | Recent flag activity on the site, newest first |
+| GET | `/api/sites/{id}/uploads` | Photos and notes from site (`zone_id`, `general_only=true` for site updates) |
+| POST | `/api/sites/{id}/uploads` | Add a photo from the dashboard (form: `file`, `author`, optional `flag_id`, `zone_id`, `drawing_ref`, `note`) |
 | GET | `/api/sites/{id}/weeks/{week}/summary` | One week: period, progress (Δ), confidence + reasons, payment, flags, per-camera evidence |
 | GET | `/api/sites/{id}/audit` | The site's Telegram audit trail, newest first |
 | POST | `/telegram/webhook/{secret}` | Telegram updates (secret in path and `X-Telegram-Bot-Api-Secret-Token` header) |
