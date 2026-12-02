@@ -17,7 +17,7 @@ Tracks civil construction site-clearance and structural demolition progress acro
 ## Features
 
 - **Interactive Site Map**: CAD-style drafting blueprint with clickable demolition footprints, CCTV camera mast cones, and route navigation.
-- **Dedicated Site Consoles**: Direct deep-linking via React Router (`/site/:siteId`, `/site/:siteId/insights`, `/site/:siteId/daily-inspection`, `/site/:siteId/baseline`). The older `/site/:siteId/cameras` link redirects to Daily Inspection.
+- **Dedicated Site Consoles**: Direct deep-linking via React Router (`/site/:siteId`, `/site/:siteId/insights`, `/site/:siteId/daily-inspection`, `/site/:siteId/baseline`, `/site/:siteId/flags`). The older `/site/:siteId/cameras` link redirects to Daily Inspection.
 - **Clearance page**: `/clearance` lists every site's zones on one page, reached from the Site Map | Clearance toggle on the site map.
 - **3D model viewer** (Spidle Hall and Cambridge Hall): on the Insights page, a rotatable model of the building for the selected week, showing the part still standing, the part removed and, where modelled, the rubble. Cambridge has one model per week. Spidle has 8 dated stage models, so the stage closest to the week's date is shown with a caption giving the model's date; its "estimated demolished" figure is a visual estimate, not a measurement.
 - **Model-render slider**: for the same two sites, the before/after slider compares renders of the models (first week or stage against the selected one).
@@ -64,7 +64,7 @@ cd frontend
 npm install
 ```
 
-Copy `.env.example` to `.env` in the project root and fill in all five values:
+Copy `.env.example` to `.env` in the project root and fill it in. These five are the minimum to start the backend:
 
 ```
 GEMINI_API_KEY=your-key-here
@@ -75,6 +75,7 @@ GCP_PROJECT_ID=your-gcp-project-id
 ```
 
 The backend refuses to start if any of the four storage values is missing (see "Cloud storage" below).
+The Telegram bot and payment settings in `.env.example` are optional and are described in their own sections.
 Do not commit `.env`.
 
 ## Running
@@ -227,9 +228,8 @@ asked about, or your only site. Or just ask in plain words, e.g. "how much did s
 | GET | `/api/sites/{id}/audit` | The site's Telegram audit trail, newest first |
 | POST | `/telegram/webhook/{secret}` | Telegram updates (secret in path and `X-Telegram-Bot-Api-Secret-Token` header) |
 | GET | `/api/clip?date={YYYY-MM-DD}&camera_id={id}` | Cut a playable clip of one camera at that date's reference time (no model call) |
-| POST | `/api/chat` | Ask the site assistant: `{ "session_id": "...", "message": "..." }` |
 | GET | `/media/...` | Keyframes, video clips, baseline images and 3D models, fetched from the bucket |
-| GET | `/health` | Source videos present, Gemini key set, and any missing storage settings |
+| GET | `/health` | Where each source video is (local, in the bucket, or missing), Gemini key set, and any missing storage settings |
 
 ## Configuration
 
@@ -253,13 +253,14 @@ Spatial-Design-Studio-Accenture-2/
 ├── .env                        # Gemini key and storage settings (gitignored; copy from .env.example)
 ├── backend/
 │   main.py  config.py  build_timeline.py
-│   migrate_to_supabase.py      One-time copy of old local data to Supabase and the bucket
 │   agents/                     ADK agents and tools (ForensicVisionAnalyst, Arbiter, etc.)
 │   models/                     Pydantic schemas
-│   routers/                    kpi, timeline, investigate, insights, clips, chat, baseline
+│   routers/                    kpi, timeline, investigate, insights, clips, chat, baseline, sites, telegram
 │   services/                   zone_service, video_service, footage_service, timeline_service, etc.
 │                               cloud (Supabase and bucket clients), media_store (bucket files), week_store (records)
-│   data/                       Old local caches, no longer read by the app (input to migrate_to_supabase only)
+│   telegram_bot/               Telegram bot (polling runner, webhook setup)
+│   scripts/                    One-off data scripts (seeding and ingesting into Supabase)
+├── supabase/migrations/        # Table SQL, run in name order
 └── frontend/
     ├── public/model-renders/   # Model render images for the before/after slider
     ├── src/

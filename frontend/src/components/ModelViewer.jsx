@@ -30,6 +30,10 @@ const SITE_MODELS = {
   },
 };
 
+// The last view angle per site. The viewer is rebuilt each time the page loads another week,
+// so the angle is kept here and put back, instead of jumping to the default view.
+const savedViews = {};
+
 // Objects inside a model are found by the end of their name.
 const DEMOLITION_PARTS = [
   { key: 'remaining', label: 'Standing', swatch: '#9a4a3a', test: (n) => n.endsWith('_remaining') },
@@ -48,6 +52,60 @@ const HUNTINGTON_PARTS = [
 
 const PARTS_BY_SITE = { huntington: HUNTINGTON_PARTS };
 const partOf = (parts, o) => (o.name ? parts.find((p) => p.test(o.name)) : undefined);
+// Point the camera at the model from the front-right, at the distance where the whole model fits the
+// viewer with a small margin, and centred in the frame. A fixed distance cut off models whose corner
+// points at the camera (Spidle). The fit uses a sample of the model's own points, not its bounding box,
+// because the buildings are L-shaped and the box has empty corners.
+function frameModel(camera, controls, object) {
+  object.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(object);
+  const points = [];
+  object.traverse((o) => {
+    const position = o.isMesh && o.geometry?.attributes?.position;
+    if (!position) return;
+    const step = Math.max(1, Math.floor(position.count / 3000));
+    for (let i = 0; i < position.count; i += step) {
+      points.push(new THREE.Vector3().fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld));
+    }
+  });
+  if (!points.length) return;
+  const toCamera = new THREE.Vector3(1.3, 0.9, 1.3).normalize();
+  const forward = toCamera.clone().negate();
+  const right = new THREE.Vector3().crossVectors(forward, new THREE.Vector3(0, 1, 0)).normalize();
+  const up = new THREE.Vector3().crossVectors(right, forward);
+  const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const tanH = tanV * camera.aspect;
+  const target = box.getCenter(new THREE.Vector3());
+  let distance = 0;
+  // First pass finds the distance, then the target is moved to the middle of what is seen; second pass refits.
+  for (let pass = 0; pass < 2; pass += 1) {
+    const seen = points.map((c) => {
+      const v = c.clone().sub(target);
+      return { x: v.dot(right), y: v.dot(up), z: v.dot(forward) };
+    });
+    distance = seen.reduce((d, p) => Math.max(d, Math.max(Math.abs(p.x) / tanH, Math.abs(p.y) / tanV) - p.z), 0);
+    if (pass === 0) {
+      let [minX, maxX, minY, maxY] = [Infinity, -Infinity, Infinity, -Infinity];
+      for (const p of seen) {
+        const x = p.x / (distance + p.z);
+        const y = p.y / (distance + p.z);
+        minX = Math.min(minX, x);
+        maxX = Math.max(maxX, x);
+        minY = Math.min(minY, y);
+        maxY = Math.max(maxY, y);
+      }
+      target.addScaledVector(right, ((minX + maxX) / 2) * distance);
+      target.addScaledVector(up, ((minY + maxY) / 2) * distance);
+    }
+  }
+  distance *= 1.15;
+  const radius = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 10);
+  controls.target.copy(target);
+  camera.position.copy(target).addScaledVector(toCamera, distance);
+  camera.near = radius / 100;
+  camera.far = (distance + radius) * 20;
+  camera.updateProjectionMatrix();
+}
 
 /**
  * Rotatable 3D model of the building for one week: the part still standing, the part removed
@@ -76,6 +134,11 @@ export default function ModelViewer({ zone, week, date }) {
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.maxPolarAngle = Math.PI / 2 - 0.02;
+    controls.addEventListener('change', () => {
+      const zoneShown = three.current?.framedZone;
+      if (!zoneShown) return;
+      savedViews[zoneShown] = { position: camera.position.clone(), target: controls.target.clone() };
+    });
     mount.appendChild(renderer.domElement);
 
     const resize = () => {
@@ -153,16 +216,14 @@ export default function ModelViewer({ zone, week, date }) {
           }
         });
         setPresent(found);
-        // Frame the camera once per site, so switching weeks does not move the view.
+        // Frame the camera once per site, or put back the angle last used for it, so switching weeks does not move the view.
         if (t.framedZone !== zone) {
-          const box = new THREE.Box3().setFromObject(gltf.scene);
-          const centre = box.getCenter(new THREE.Vector3());
-          const radius = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 10);
-          t.controls.target.copy(centre);
-          t.camera.position.set(centre.x + radius * 1.3, centre.y + radius * 0.9, centre.z + radius * 1.3);
-          t.camera.near = radius / 100;
-          t.camera.far = radius * 50;
-          t.camera.updateProjectionMatrix();
+          const saved = savedViews[zone];
+          frameModel(t.camera, t.controls, gltf.scene);
+          if (saved) {
+            t.camera.position.copy(saved.position);
+            t.controls.target.copy(saved.target);
+          }
           t.framedZone = zone;
         }
         setStatus('ready');
