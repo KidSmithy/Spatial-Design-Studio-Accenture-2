@@ -1,5 +1,10 @@
-from typing import Dict, List, Optional
+from typing import Dict, List, Literal, Optional
 from pydantic import BaseModel, Field, model_validator
+
+SITE_WORK_DEMOLITION = "site_demolition"
+SITE_WORK_GROUND_WORKS = "ground_works"
+SITE_WORK_UNCLEAR = "unclear"
+SiteWorkType = Literal["site_demolition", "ground_works", "unclear"]
 
 # Why a camera did not contribute to a milestone
 EXCLUDED_NO_FOOTAGE = "NO_FOOTAGE"
@@ -21,19 +26,12 @@ class FrameTimestamp(BaseModel):
     strptime_format: str = Field(description="Python strptime format that parses raw_text, e.g. '%m/%d/%Y %H:%M:%S'. Empty if not visible.")
 
 
-class MachineryAnalysis(BaseModel):
-    """ADK VisionAnalyst output for a 5.5-second video clip."""
-    active_machinery: List[str] = Field(description="Machinery visibly operating in the video clip. Empty list if none.")
-    idle_equipment: List[str] = Field(description="Machinery visibly stationary in the video clip. Empty list if none.")
-    motion_state: str = Field(description="Short description of the motion/activity visible in the video clip")
-    worker_count: int = Field(ge=0, description="Number of people visible on the ground. 0 if none are visible.")
-    worker_operations: List[str] = Field(default_factory=list, description="Specific operations or activities workers are actively performing during the clip (e.g. tree boxing, surveying, hand clearing, guiding machinery, walking). Empty list if none.")
-    tree_boxing_status: str = Field(description="State of any tree protection or root containment visible in the clip. 'None visible' if there is none.")
-    ground_scraping_percent: float = Field(ge=0, le=100, description="Percent of the ground surface in view that is visibly stripped of its original surface in this clip")
-    gemini_summary: str = Field(description="Two to three sentence forensic summary of what is visible in the clip")
-    soil_hauling_detected: bool = Field(description="True only if soil is visibly being hauled or loaded onto trucks")
-    hauling_movements: List[str] = Field(default_factory=list, description="Specific hauling or transport movements observed (e.g. dump truck departing site, loader filling dump truck, vehicle transit). Empty list if none.")
-    safety_silt_fence_intact: bool = Field(description="True only if a perimeter silt fence is visible and intact")
+class SiteTypeClassification(BaseModel):
+    """ADK SiteTypeClassifier output: whether the footage shows site demolition or ground works."""
+    work_type: SiteWorkType = Field(description="'site_demolition' if the main work is tearing down existing buildings or structures; 'ground_works' if it is land/vegetation clearing, surface scraping, earthworks, excavation, piling or foundation/slab work; 'unclear' only if the work area is not visible in any sample frame.")
+    confidence: Literal["high", "medium", "low"] = Field(description="Confidence based on visual clarity across the sample frames")
+    primary_subject: str = Field(description="Short phrase naming the main physical subject changing across the frames")
+    evidence: str = Field(description="Two to three sentences citing visual changes across the START, MIDPOINT and END frames")
 
 
 class ProgressRead(BaseModel):
@@ -123,6 +121,7 @@ class TimelineManifest(BaseModel):
     interval_days: int
     total_weeks: int
     cameras: List[ManifestCamera]
+    site_classification: Optional[SiteTypeClassification] = None
 
 
 # --- API responses ---
@@ -171,6 +170,8 @@ class TimelineResponse(BaseModel):
     start_date: str
     end_date: str
     milestones: List[MilestoneItem]
+    site_work_type: Optional[SiteWorkType] = None
+    site_classification: Optional[SiteTypeClassification] = None
 
 
 class CameraCoverage(BaseModel):
@@ -196,41 +197,7 @@ class KpiResponse(BaseModel):
     timeline_end: str
     total_project_days: int
     cameras: List[CameraCoverage]
-
-
-class InvestigateRequest(BaseModel):
-    date: str = Field(..., description="Target investigation date (YYYY-MM-DD)")
-    query: str = Field("Inspect excavator activity and tree root trenching", description="Forensic inspection query")
-    zone: Optional[str] = Field("spidle", description="Zone ID: spidle | cambridge")
-
-
-class InvestigateCamera(BaseModel):
-    camera_id: str
-    camera_label: str
-    status: str = Field(description="ACTIVE | NO_FOOTAGE")
-    included: bool
-    is_baseline: bool = Field(False, description="True for baseline reference image cameras")
-    exclusion_code: Optional[str] = None
-    exclusion_detail: Optional[str] = None
-    timestamp: Optional[str] = None
-    frame_url: Optional[str] = None
-    video_url: Optional[str] = None
-    duration_seconds: Optional[float] = None
-    resolution: Optional[str] = None
-    measurement: Optional[FrameMeasurement] = None
-    machinery_analysis: Optional[MachineryAnalysis] = None
-    baseline_frame_url: Optional[str] = None
-
-
-class InvestigateResponse(BaseModel):
-    date: str
-    verdict: str
-    arbiter_reasoning: str
-    clearance_percent: float
-    clearance_min_pct: float
-    clearance_max_pct: float
-    spread_pct: float
-    cameras: List[InvestigateCamera]
+    site_work_type: Optional[SiteWorkType] = None
 
 
 # --- Clips (no model call: just cut footage around a stored milestone) ---
@@ -318,6 +285,7 @@ class InsightsResponse(BaseModel):
     series: List[InsightSeriesPoint]
     events: List[InsightEvent]
     milestones: List[InsightMilestone]
+    site_work_type: Optional[SiteWorkType] = None
 
 
 class CategorizedChange(BaseModel):
@@ -341,29 +309,6 @@ class InsightsNarrative(BaseModel):
     recommendations: List[str] = Field(description="Zero to three practical next checks for the site team, grounded in the facts")
     caveats: List[str] = Field(description="Limits of the data that affect how far the findings can be trusted. May be empty.")
     executive: Optional[ExecutiveBriefing] = Field(default=None, description="Condensed executive briefing derived from the narrative")
-
-
-# --- Chat ---
-
-class ChatRequest(BaseModel):
-    session_id: str = Field(..., min_length=8, max_length=80, description="Client-generated id that keeps the conversation together")
-    message: str = Field(..., min_length=1, max_length=2000)
-
-
-class ChatAttachment(BaseModel):
-    kind: str = Field(description="frame | clip")
-    date: str
-    camera_id: str
-    camera_label: str
-    timestamp: str
-    frame_url: str
-    video_url: Optional[str] = None
-    caption: str
-
-
-class ChatResponse(BaseModel):
-    reply: str
-    attachments: List[ChatAttachment]
 
 
 # --- Baselines and rebuild (managed from the Baseline page) ---

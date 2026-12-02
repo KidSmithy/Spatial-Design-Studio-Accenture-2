@@ -4,6 +4,7 @@ from backend.agents.adk_arbiter import site_agents
 from backend.config import settings
 from backend.models.schemas import (
     EXCLUDED_NO_FOOTAGE, EXCLUDED_NOT_IN_VIEW, EXCLUDED_OCCLUDED, VERDICT_AGREEMENT, VERDICT_DISPUTE, VERDICT_SINGLE_SOURCE,
+    SITE_WORK_GROUND_WORKS, SiteWorkType,
     Arbitration, CameraReading, ExcludedCamera,
 )
 
@@ -21,6 +22,7 @@ class AgentService:
         readings: List[CameraReading],
         missing: List[ExcludedCamera],
         revised_after_discussion: bool = False,
+        site_work_type: SiteWorkType = SITE_WORK_GROUND_WORKS,
     ) -> Arbitration:
         """
         Combine the cameras' readings. All cameras carry equal weight; nothing depends on which camera it is.
@@ -82,7 +84,7 @@ class AgentService:
             if revised_after_discussion else ""
         )
         report = await site_agents.explain_verdict(
-            f"Date: {date_iso}\nReadings:\n" + "\n".join(lines) + "\n"
+            f"Date: {date_iso}\nSite work type: {site_work_type}\nReadings:\n" + "\n".join(lines) + "\n"
             f"Cameras counted (equal weight): {', '.join(r.camera_label for r in included)}\n"
             f"Mean progress {mean}%, range {low}% to {high}%, spread {spread}% "
             f"(dispute threshold {settings.DISPARITY_THRESHOLD}%).\n"

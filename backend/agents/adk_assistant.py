@@ -1,19 +1,16 @@
 """
-ADK agents for the insights narrative and the chat assistant. Same rules as adk_arbiter.py: every
+ADK agents for the insights narrative and executive briefing. Same rules as adk_arbiter.py: every
 call goes through an ADK agent and Runner, failures raise AdkRunError (or the google.genai error),
 and nothing is swallowed.
 
-This is a separate module because the chat tools read the timeline, insights and clip services, and
-those services import adk_arbiter. Keeping the tools here avoids a circular import.
-
-Both agents may only use facts they are given or fetch through tools. They do not look at video.
+Both agents may only use facts they are given. They do not look at video.
 """
 import hashlib
 import inspect
 import json
 import logging
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Type, TypeVar
+from typing import Type, TypeVar
 
 from google.adk.agents import LlmAgent
 from google.adk.runners import Runner
@@ -23,13 +20,9 @@ from pydantic import BaseModel, ValidationError
 
 from backend.agents.adk_arbiter import APP_NAME, USER_ID, AdkRunError
 from backend.config import settings
-from backend.models.schemas import ChatAttachment, CategorizedChange, ExecutiveBriefing, InsightsNarrative, InsightsResponse
-from backend.services.calendar_service import calendar_service
-from backend.services.clip_service import make_clip
+from backend.models.schemas import CategorizedChange, ExecutiveBriefing, InsightsNarrative, InsightsResponse
 from backend.services.cloud import supabase_client
-from backend.services.insights_service import EVENT_TYPES, insights_service
-from backend.services.timeline_service import timeline_service
-from backend.services.video_clock import NoFootageError
+from backend.services.volumetric_service import VolumetricsNotBuilt, get_volumetrics
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +54,6 @@ def _cache_write(path: Path, record: BaseModel) -> None:
         {"cache_key": path.stem, "narrative": json.loads(record.model_dump_json())}
     ).execute()
 
-MAX_EVENTS_IN_TOOL = 30
 
 DATA_LIMITS = (
     "Each camera is sampled once per week, at the frame nearest 12:00. A week's value is one noon "
@@ -79,6 +71,7 @@ def facts_for_narrative(data: InsightsResponse) -> str:
     s = data.stats
     lines = [
         f"Period: {data.label} ({data.start} to {data.end})",
+        f"Site work type: {data.site_work_type or 'not classified'}",
         f"Weekly milestones in the period: {s.milestones}",
         f"Progress since each camera's baseline: {s.start_clearance_percent}% before the period, "
         f"{s.end_clearance_percent}% at its end (change {s.clearance_change:+}). Surface scraped at the end: "
@@ -111,10 +104,28 @@ def facts_for_narrative(data: InsightsResponse) -> str:
         for m in data.milestones
     )
     if is_huntington:
-        lines.append("\nHuntington Apartments (Zone 4) Multi-Color Optical Strata & Foundation Telemetry:")
+        vol_by_week = {}
+        vol_disclosure = ""
+        try:
+            vol_data = get_volumetrics("huntington")
+            vol_by_week = {int(vm["milestone_index"]): vm for vm in vol_data.get("milestones", [])}
+            vol_disclosure = vol_data.get("calibration_disclosure", "Optical DEM Estimate (No LiDAR).")
+        except VolumetricsNotBuilt:
+            pass
+
+        lines.append("\nHuntington Apartments (Zone 4) Multi-Color Optical Strata & DEM Volumetric Telemetry:")
         for m in data.milestones:
             if m.week in HUNTINGTON_METRICS:
                 hm = HUNTINGTON_METRICS[m.week]
+                vm = vol_by_week.get(m.week)
+                vol_txt = ""
+                if vm:
+                    vol_txt = (
+                        f" | DEM Cut: {vm['weekly_cut_m3']:,.1f} m3, Fill: {vm['weekly_fill_m3']:,.1f} m3, "
+                        f"Cum. Net Excavated: {vm['cum_net_excavated_m3']:,.1f} m3 "
+                        f"(CI ±{vm['ci_pct']:.1f}%: {vm['ci_low_m3']:,.0f}..{vm['ci_high_m3']:,.0f} m3), "
+                        f"Wall-Toe Proxy: N {vm['wall_toe_north_z_m']:+.2f}m / W {vm['wall_toe_west_south_z_m']:+.2f}m"
+                    )
                 lines.append(
                     f"- Milestone {m.week} ({m.date}): Phase '{hm['phase']}', "
                     f"Substructure Progress: {hm['civil_substructure_progress_pct']}%, "
@@ -122,8 +133,10 @@ def facts_for_narrative(data: InsightsResponse) -> str:
                     f"Yellow Sand Subgrade: {hm['yellow_sand_subgrade_pct']}%, "
                     f"Terracotta Cut Clay: {hm['terracotta_cut_clay_pct']}%, "
                     f"Dark Earth Topsoil: {hm['dark_earth_topsoil_pct']}%, "
-                    f"Worked Footprint: {hm['worked_footprint_pct']}%."
+                    f"Worked Footprint: {hm['worked_footprint_pct']}%{vol_txt}."
                 )
+        if vol_disclosure:
+            lines.append(f"  Volumetric Calibration Caveat: {vol_disclosure}")
 
     lines.append("")
     if data.events:
@@ -136,131 +149,7 @@ def facts_for_narrative(data: InsightsResponse) -> str:
     return "\n".join(lines)
 
 
-# ---- chat tools -----------------------------------------------------------------------------
-# Plain async functions. ADK reads their signatures and docstrings. They return dicts and report
-# expected problems as {"error": ...} so the model can explain them instead of the request failing.
-# Parameters have no default values: the Gemini API does not accept them in function declarations.
-
-def _brief_event(e) -> Dict[str, Any]:
-    return {"date": e.date, "week": e.week, "type": e.type, "severity": e.severity, "title": e.title, "camera_id": e.camera_id}
-
-
-async def get_project_overview() -> dict:
-    """Overall project figures: latest clearance, surface scraped, boxed trees, how often the cameras agreed, camera coverage and the date range of the footage."""
-    return {
-        **timeline_service.get_kpis().model_dump(),
-        "field_notes": {
-            "perspective_agreement_percent": (
-                "Share of milestones with two or more counted cameras whose verdict is CONCURRENT_AGREEMENT. "
-                "It does not cover weeks with a single counted camera."
-            ),
-            "overall_clearance_percent": "Equal-weight mean of the counted cameras at the latest milestone.",
-            "total_trees_boxed": "Highest boxed-tree count seen in any counted frame so far, not a site survey.",
-        },
-    }
-
-
-async def get_period_summary(start_date: str, end_date: str) -> dict:
-    """Summary of a period: clearance at the start and end, change, disputes, obstructed views, the weekly milestones with the stored reasoning, and the events detected.
-
-    Args:
-        start_date: First day of the period, YYYY-MM-DD.
-        end_date: Last day of the period, YYYY-MM-DD.
-    """
-    try:
-        start, end = calendar_service.parse_date(start_date), calendar_service.parse_date(end_date)
-        data = insights_service.build(start, end)
-    except ValueError as exc:
-        return {"error": str(exc)}
-    few = len(data.milestones) <= 8
-    return {
-        "label": data.label,
-        "stats": data.stats.model_dump(),
-        "milestones": [
-            {"week": m.week, "date": m.date, "clearance_percent": m.clearance_percent,
-             "change_from_previous": m.change_from_previous, "verdict": m.verdict,
-             **({"reasoning": m.reasoning} if few else {})}
-            for m in data.milestones
-        ],
-        "events": [_brief_event(e) for e in data.events[:MAX_EVENTS_IN_TOOL]],
-        "events_truncated": len(data.events) > MAX_EVENTS_IN_TOOL,
-    }
-
-
-async def get_milestone_details(date_or_week: str) -> dict:
-    """Full detail of one weekly milestone: clearance, verdict, arbiter reasoning and each camera's reading with its evidence.
-
-    Args:
-        date_or_week: A date YYYY-MM-DD (the nearest milestone on or before it is used) or a week number such as "26".
-    """
-    m = insights_service.find_milestone(date_or_week)
-    if m is None:
-        return {"error": f"No milestone matches {date_or_week!r}. Use a date inside the footage range or a week number."}
-    return m.model_dump()
-
-
-async def list_events(event_type: str, start_date: str, end_date: str) -> dict:
-    """List events detected over the timeline, optionally filtered. Use it to answer questions like "which weeks had disputes" or "when did clearance drop".
-
-    Args:
-        event_type: One of PROGRESS, REGRESSION, DISPUTE, OCCLUSION, TREES_BOXED, CAMERA_ONLINE, CAMERA_OFFLINE, or ALL.
-        start_date: Only events on or after this date (YYYY-MM-DD), or an empty string for no limit.
-        end_date: Only events on or before this date (YYYY-MM-DD), or an empty string for no limit.
-    """
-    kind = event_type.strip().upper()
-    if kind != "ALL" and kind not in EVENT_TYPES:
-        return {"error": f"Unknown event type {event_type!r}. Use one of {list(EVENT_TYPES)} or ALL."}
-    try:
-        start = calendar_service.parse_date(start_date) if start_date.strip() else None
-        end = calendar_service.parse_date(end_date) if end_date.strip() else None
-    except ValueError as exc:
-        return {"error": str(exc)}
-    found = insights_service.events(None if kind == "ALL" else kind, start, end)
-    return {
-        "count": len(found),
-        "events": [_brief_event(e) for e in found[:MAX_EVENTS_IN_TOOL]],
-        "truncated": len(found) > MAX_EVENTS_IN_TOOL,
-    }
-
-
-async def show_evidence(date: str, camera_id: str, include_clip: bool) -> dict:
-    """Show the user a camera image, or a short playable video clip, from a weekly milestone. Call it whenever the user asks to see, watch or check footage.
-
-    Args:
-        date: Milestone date YYYY-MM-DD (use a date from the timeline).
-        camera_id: The camera id, for example cam1 or cam2.
-        include_clip: True to also cut a short video clip, false for the still image only.
-    """
-    milestone = insights_service.find_milestone(date)
-    if milestone is None:
-        return {"error": f"No milestone on or before {date}."}
-    camera = next((c for c in milestone.cameras if c.camera_id == camera_id), None)
-    if camera is None or camera.status != "ACTIVE":
-        return {"error": f"{camera_id} has no footage at the {milestone.date} milestone."}
-
-    video_url = None
-    if include_clip:
-        try:
-            clip = await make_clip(milestone.date, camera_id)
-            video_url = clip.video_url
-        except (NoFootageError, ValueError) as exc:
-            return {"error": f"Could not cut a clip: {exc}"}
-
-    caption = f"{camera.camera_label}, week {milestone.week} ({milestone.date})"
-    attachment = ChatAttachment(
-        kind="clip" if video_url else "frame", date=milestone.date, camera_id=camera_id,
-        camera_label=camera.camera_label, timestamp=camera.timestamp, frame_url=camera.frame_url,
-        video_url=video_url, caption=caption,
-    )
-    return {
-        "shown_to_user": caption,
-        "evidence_text": camera.evidence,
-        "counted_in_average": camera.included,
-        "attachment": attachment.model_dump(),
-    }
-
-
-# ---- Huntington Apartments (Zone 4) Multi-Color Engine Tools ----
+# ---- Huntington Apartments (Zone 4) Multi-Color Telemetry ----
 
 HUNTINGTON_METRICS = {
     1: {"yellow_sand_subgrade_pct": 70.8, "terracotta_cut_clay_pct": 12.0, "dark_earth_topsoil_pct": 15.1, "cured_concrete_slab_pct": 1.5, "machinery_pct": 1.0, "worked_footprint_pct": 84.9, "civil_substructure_progress_pct": 9.0, "phase": "Initial Bare Site & Surface Setup", "date": "2025-10-15"},
@@ -277,99 +166,6 @@ HUNTINGTON_METRICS = {
 }
 
 
-def get_soil_strata_breakdown(milestone: int) -> dict:
-    """Retrieve exact mathematical soil strata and concrete foundation measurements for Huntington Apartments (Zone 4).
-    Call this whenever answering questions about soil composition, sand subgrade, terracotta clay cut, dark earth topsoil, or cured concrete slab.
-
-    Args:
-        milestone: Milestone number (1 to 11).
-    """
-    try:
-        m_int = int(milestone)
-    except (ValueError, TypeError):
-        return {"error": f"Invalid milestone {milestone}. Must be an integer 1 to 11."}
-    if m_int not in HUNTINGTON_METRICS:
-        return {"error": f"Invalid milestone {milestone}. Valid milestones for Huntington Apartments are 1 to 11."}
-    m = HUNTINGTON_METRICS[m_int]
-    return {
-        "milestone": m_int,
-        "date": m["date"],
-        "phase": m["phase"],
-        "yellow_sand_subgrade_pct": m["yellow_sand_subgrade_pct"],
-        "terracotta_cut_clay_pct": m["terracotta_cut_clay_pct"],
-        "dark_earth_topsoil_pct": m["dark_earth_topsoil_pct"],
-        "cured_concrete_slab_pct": m["cured_concrete_slab_pct"],
-        "machinery_pct": m["machinery_pct"],
-        "cumulative_worked_footprint_pct": m["worked_footprint_pct"],
-        "civil_substructure_progress_pct": m["civil_substructure_progress_pct"],
-        "optical_engine": "Multi-Color Pixel Classification (Zero Fallbacks, LAB/HSV colorimetry)",
-    }
-
-
-def compare_soil_strata(milestone_a: int, milestone_b: int) -> dict:
-    """Compare progression and material delta between two milestones for Huntington Apartments (Zone 4).
-
-    Args:
-        milestone_a: Starting milestone number (1 to 11).
-        milestone_b: Ending milestone number (1 to 11).
-    """
-    try:
-        a_int, b_int = int(milestone_a), int(milestone_b)
-    except (ValueError, TypeError):
-        return {"error": "Milestones must be integers between 1 and 11."}
-    if a_int not in HUNTINGTON_METRICS or b_int not in HUNTINGTON_METRICS:
-        return {"error": f"Invalid milestones {milestone_a}, {milestone_b}. Must be between 1 and 11."}
-    ma, mb = HUNTINGTON_METRICS[a_int], HUNTINGTON_METRICS[b_int]
-    return {
-        "from_milestone": a_int,
-        "to_milestone": b_int,
-        "progress_delta": round(mb["civil_substructure_progress_pct"] - ma["civil_substructure_progress_pct"], 1),
-        "concrete_slab_delta": round(mb["cured_concrete_slab_pct"] - ma["cured_concrete_slab_pct"], 1),
-        "terracotta_clay_delta": round(mb["terracotta_cut_clay_pct"] - ma["terracotta_cut_clay_pct"], 1),
-        "yellow_sand_delta": round(mb["yellow_sand_subgrade_pct"] - ma["yellow_sand_subgrade_pct"], 1),
-        "from_phase": ma["phase"],
-        "to_phase": mb["phase"],
-    }
-
-
-def show_strata_evidence(milestone: int, include_clip: bool = True) -> dict:
-    """Show the 3-panel widescreen forensic composite image and 2.5s CCTV shift clip for a Huntington Apartments milestone.
-    Call it whenever the user asks to see, check, or inspect visual evidence or composites for Zone 4.
-
-    Args:
-        milestone: Milestone number (1 to 11).
-        include_clip: True to also include the 2.5s MP4 CCTV clip.
-    """
-    try:
-        m_int = int(milestone)
-    except (ValueError, TypeError):
-        return {"error": f"Invalid milestone {milestone}. Must be an integer 1 to 11."}
-    if m_int not in HUNTINGTON_METRICS:
-        return {"error": f"Invalid milestone {milestone}. Must be between 1 and 11."}
-    m = HUNTINGTON_METRICS[m_int]
-    pad = f"{m_int:02d}"
-    composite_url = f"/media/frames/huntington/milestone_{pad}_composite.jpg"
-    video_url = f"/media/clips/huntington/huntington_{m['date']}_web.mp4" if include_clip else None
-    caption = f"Huntington Apartments Milestone {m_int} ({m['date']}) — {m['phase']}"
-    attachment = ChatAttachment(
-        kind="clip" if video_url else "frame",
-        date=m["date"],
-        camera_id="huntington_cam",
-        camera_label="CAM 05 (Huntington Substructure)",
-        timestamp=f"{m['date']} 12:00:00",
-        frame_url=composite_url,
-        video_url=video_url,
-        caption=caption,
-    )
-    return {
-        "shown_to_user": caption,
-        "phase": m["phase"],
-        "substructure_progress": m["civil_substructure_progress_pct"],
-        "concrete_slab_pct": m["cured_concrete_slab_pct"],
-        "attachment": attachment.model_dump(),
-    }
-
-
 # ---- agents ---------------------------------------------------------------------------------
 
 class Assistants:
@@ -380,8 +176,12 @@ class Assistants:
             name="InsightsAnalyst",
             model=settings.GEMINI_MODEL,
             instruction=(
-                "You write a briefing for a construction site manager about one period of a civil site "
-                "clearance project. The figures are progress since each camera's own baseline image. "
+                "You write a briefing for a construction site manager about one period of a site project. "
+                "The facts state the site work type: site_demolition means building teardown and rubble "
+                "clearance; ground_works means site clearance, vegetation removal, surface scraping, "
+                "earthworks, excavation or substructure. Use wording that matches it, and do not claim a "
+                "type the facts do not state. "
+                "The figures are progress since each camera's own baseline image. "
                 "Use only the facts you are given. Quote dates and numbers exactly as "
                 "supplied and never invent a figure, cause or event. When the facts show only routine "
                 "weeks, say so plainly. Where a camera's change text or drop explanation is supplied, "
@@ -401,58 +201,17 @@ class Assistants:
                 "and synthesize it into a punchy, direct executive briefing for a project director.\n"
                 "Requirements:\n"
                 "- headline: Crisp, one-line summary stating progress and key status (e.g. 'Site progress rose to 5.0% (+2.0 pts) on 2025-10-29 (Single camera source: Cam 1)').\n"
-                "- key_changes: 2 to 4 categorized direct bullet points. Category MUST be a short uppercase word such as EXCAVATION, CLEARING, OPERATIONS, or MONITORING. "
-                "The text must state what physically changed without boilerplate repetition.\n"
+                "- key_changes: 2 to 4 categorized direct bullet points. Category MUST be a short uppercase word such as DEMOLITION, EXCAVATION, CLEARING, OPERATIONS, or MONITORING. "
+                "The text must state what physically changed without boilerplate repetition. Use DEMOLITION for teardown of structures.\n"
                 "- action_items: 0 to 3 actionable inspection or site checks (e.g. 'Inspect Camera 2 mounting angle to clear foreground tree canopy obstruction'). Empty list if routine.\n"
                 "- disclaimers: Short technical caveats/limitations of this period's data (e.g. single camera counted, 1 noon snapshot/week). Keep each disclaimer to one concise line.\n"
                 "- Strictly adhere to the facts given; never invent new equipment, events or numbers."
             ),
             output_schema=ExecutiveBriefing,
         )
-        self.assistant = LlmAgent(
-            name="SiteAssistant",
-            model=settings.GEMINI_MODEL,
-            instruction=(
-                "You are the assistant inside a civil site clearance dashboard. Answer questions about "
-                "the project's progress, camera agreement, obstructions and specific weeks.\n"
-                "Rules:\n"
-                "- Get every figure, date and claim from the tools. Call a tool before answering any "
-                "question about the site; do not answer from memory.\n"
-                "- The data is one noon snapshot per camera per week with a stored reasoning for each "
-                "week. You cannot watch video yourself. Say so if asked what happened between weeks or "
-                "at another time of day, and offer the nearest milestone instead.\n"
-                "- When the user asks to see, watch or check footage, call show_evidence. Use "
-                "include_clip=true for a video and false for a still image. The user sees it under your reply.\n"
-                "- Months and weeks: convert them to dates yourself (a month runs from its first to its "
-                "last day) and call get_period_summary. Week numbers go to get_milestone_details.\n"
-                "- Mention dates in YYYY-MM-DD form so the user can find them. Keep answers short: a "
-                "direct answer first, then the few facts that support it. Use plain sentences and "
-                "bullets; do not use markdown headings.\n"
-                "- When you explain why two cameras differ or why a number changed, say what the stored "
-                "evidence text states and mark any further reason as a possibility (\"may reflect\"). "
-                "Do not present a cause as fact unless the data says so.\n"
-                "- Huntington Apartments (Zone 4) Substructure & Soil Strata Analysis:\n"
-                "  * For questions regarding Huntington Apartments (Zone 4), soil layers, sand subgrade, terracotta clay cut, dark earth topsoil, or cured concrete slab, call get_soil_strata_breakdown(milestone).\n"
-                "  * When comparing materials, progress delta, or slab growth between two milestones for Huntington Apartments, call compare_soil_strata(milestone_a, milestone_b).\n"
-                "  * When the user asks to see, check, or inspect forensic visual evidence, 3-panel composites, or CCTV clips for Huntington Apartments, call show_strata_evidence(milestone, include_clip=True/False).\n"
-                "  * Quote exact figures returned by the Multi-Color Pixel Classification engine. Do not invent or extrapolate.\n"
-                "  * Anchor responses by real-world calendar date and engineering phase (e.g., 'As of October 15, 2025 (Initial Bare Site & Surface Setup)...'). Do not expose raw video playback seconds in narrative answers.\n"
-                "- If a tool returns an error, tell the user what went wrong and what they can ask instead."
-            ),
-            tools=[
-                get_project_overview,
-                get_period_summary,
-                get_milestone_details,
-                list_events,
-                show_evidence,
-                get_soil_strata_breakdown,
-                compare_soil_strata,
-                show_strata_evidence,
-            ],
-        )
         self._runners = {
             a.name: Runner(app_name=APP_NAME, agent=a, session_service=self._sessions)
-            for a in (self.analyst, self.assistant, self.executive_agent)
+            for a in (self.analyst, self.executive_agent)
         }
 
     # ---- narrative ----
@@ -585,34 +344,137 @@ class Assistants:
             raise AdkRunError(f"{self.executive_agent.name} returned no final response")
         return ExecutiveBriefing.model_validate_json(final_text)
 
-    # ---- chat ----
+    # ---- Flow 3: Live Read-Only VolumetricAssistant (3 ADK Tools) ----
 
-    async def chat(self, session_id: str, message: str) -> Tuple[str, List[ChatAttachment]]:
-        """One conversational turn. The session keeps earlier turns, so follow-up questions work."""
-        runner = self._runners[self.assistant.name]
-        session = await _resolve_session(self._sessions.get_session(app_name=APP_NAME, user_id=USER_ID, session_id=session_id))
-        if session is None:
-            session = await _resolve_session(self._sessions.create_session(app_name=APP_NAME, user_id=USER_ID, session_id=session_id))
+    async def ask_volumetrics(self, question: str, zone_id: str = "huntington") -> dict:
+        """
+        Answers user/RTO questions about earthworks m3 volumes, cut/fill progress,
+        confidence bands, and 2D DEM heatmaps using 3 read-only Supabase/GCS ADK tools.
+        """
+        # Verify cloud data exists upfront so missing state raises VolumetricsNotBuilt (HTTP 503)
+        run_data = get_volumetrics(zone_id)
+        attachments: list[dict] = []
+        tools_used: list[str] = []
 
-        content = types.Content(role="user", parts=[types.Part.from_text(text=message)])
-        reply_parts: List[str] = []
-        attachments: List[ChatAttachment] = []
-        async for event in runner.run_async(user_id=USER_ID, session_id=session.id, new_message=content):
+        def get_volumetric_breakdown(target_zone: str, milestone: int) -> dict:
+            """
+            Returns stored optical DEM Cut/Fill m3 volumes, cumulative net excavated m3,
+            [Low..High] confidence band, wall-toe depth proxy, and No-LiDAR disclosure for
+            `target_zone` (e.g. 'huntington') and `milestone` (1..11).
+            """
+            data = get_volumetrics(target_zone)
+            row = next((m for m in data["milestones"] if int(m["milestone_index"]) == milestone), None)
+            if row is None:
+                return {"error": f"Milestone {milestone} not found for zone '{target_zone}'."}
+            return {
+                "zone_id": data["zone_id"],
+                "milestone": row["milestone_index"],
+                "code": row["code"],
+                "date": row["date"],
+                "phase": row["phase"],
+                "weekly_cut_m3": row["weekly_cut_m3"],
+                "weekly_fill_m3": row["weekly_fill_m3"],
+                "weekly_net_excavated_m3": row["weekly_net_excavated_m3"],
+                "cum_net_excavated_m3": row["cum_net_excavated_m3"],
+                "ci_low_m3": row["ci_low_m3"],
+                "ci_high_m3": row["ci_high_m3"],
+                "ci_pct": row["ci_pct"],
+                "wall_toe_north_z_m": row["wall_toe_north_z_m"],
+                "wall_toe_west_south_z_m": row["wall_toe_west_south_z_m"],
+                "concrete_deck_visible": row["concrete_deck_visible"],
+                "calibration_mode": data["calibration_mode"],
+                "calibration_disclosure": data["calibration_disclosure"],
+            }
+
+        def compare_volumetric_progress(target_zone: str, milestone_a: int, milestone_b: int) -> dict:
+            """
+            Compares optical DEM earthworks progress between `milestone_a` and `milestone_b`
+            (1..11) for `target_zone`, returning delta net excavated m3, cut/fill sums, and depth shift.
+            """
+            data = get_volumetrics(target_zone)
+            ms = {int(m["milestone_index"]): m for m in data["milestones"]}
+            if milestone_a not in ms or milestone_b not in ms:
+                return {"error": f"Milestones {milestone_a} or {milestone_b} not found."}
+            ma, mb = ms[milestone_a], ms[milestone_b]
+            lo, hi = min(milestone_a, milestone_b), max(milestone_a, milestone_b)
+            span_rows = [ms[i] for i in range(lo + 1, hi + 1) if i in ms]
+            return {
+                "zone_id": data["zone_id"],
+                "from_code": ma["code"],
+                "from_date": ma["date"],
+                "to_code": mb["code"],
+                "to_date": mb["date"],
+                "delta_cum_net_m3": round(mb["cum_net_excavated_m3"] - ma["cum_net_excavated_m3"], 2),
+                "period_total_cut_m3": round(sum(r["weekly_cut_m3"] for r in span_rows), 2),
+                "period_total_fill_m3": round(sum(r["weekly_fill_m3"] for r in span_rows), 2),
+                "to_ci_band_m3": [mb["ci_low_m3"], mb["ci_high_m3"]],
+                "calibration_disclosure": data["calibration_disclosure"],
+            }
+
+        def show_volumetric_evidence(target_zone: str, milestone: int) -> dict:
+            """
+            Attaches the GCS-backed 3-panel 2D DEM Cut/Fill Heatmap PNG URL for
+            `target_zone` and `milestone` (1..11) so the user can inspect it visually.
+            """
+            data = get_volumetrics(target_zone)
+            row = next((m for m in data["milestones"] if int(m["milestone_index"]) == milestone), None)
+            if row is None:
+                return {"error": f"Milestone {milestone} not found for zone '{target_zone}'."}
+            att = {
+                "type": "image",
+                "url": row["heatmap_media_url"],
+                "label": f"{row['code']} ({row['date']}) 2D DEM Cut/Fill Heatmap",
+                "caption": (
+                    f"Cut: {row['weekly_cut_m3']:,.1f} m3 | Fill: {row['weekly_fill_m3']:,.1f} m3 | "
+                    f"Cum. Net: {row['cum_net_excavated_m3']:,.1f} m3 [{row['ci_low_m3']:,.0f}..{row['ci_high_m3']:,.0f}]"
+                ),
+            }
+            attachments.append(att)
+            return att
+
+        vol_agent = LlmAgent(
+            name="VolumetricAssistant",
+            model=settings.GEMINI_MODEL,
+            instruction=(
+                "You are VolumetricAssistant, a civil earthworks telemetry assistant. "
+                "Always call the volumetric tools before answering any question about excavation m3, "
+                "cut/fill volumes, depth, or DEM heatmaps. Cite exact numbers, include the [Low..High] "
+                "confidence band (±%), and explicitly state that figures are MoGe-2 optical DEM estimates "
+                "(No LiDAR). Call `show_volumetric_evidence` whenever the user asks to see a heatmap or visual proof."
+            ),
+            tools=[get_volumetric_breakdown, compare_volumetric_progress, show_volumetric_evidence],
+        )
+        runner = Runner(app_name=APP_NAME, agent=vol_agent, session_service=self._sessions)
+        session = await _resolve_session(self._sessions.create_session(app_name=APP_NAME, user_id=USER_ID))
+        msg_text = f"Zone: {zone_id}\nQuestion: {question}"
+        message = types.Content(role="user", parts=[types.Part.from_text(text=msg_text)])
+
+        final_text = None
+        async for event in runner.run_async(user_id=USER_ID, session_id=session.id, new_message=message):
             if event.error_code or event.error_message:
                 raise AdkRunError(
-                    f"{self.assistant.name} failed: {event.error_code}: {event.error_message}", error_code=event.error_code
+                    f"{vol_agent.name} failed: {event.error_code}: {event.error_message}",
+                    error_code=event.error_code,
                 )
-            for response in event.get_function_responses():
-                payload = response.response
-                if isinstance(payload, dict) and isinstance(payload.get("attachment"), dict):
-                    attachments.append(ChatAttachment.model_validate(payload["attachment"]))
+            if event.content and event.content.parts:
+                for part in event.content.parts:
+                    if getattr(part, "function_call", None):
+                        tools_used.append(part.function_call.name)
             if event.is_final_response() and event.content and event.content.parts:
-                reply_parts = [p.text for p in event.content.parts if p.text]
+                txt = event.content.parts[0].text
+                if txt:
+                    final_text = txt
 
-        reply = "".join(reply_parts).strip()
-        if not reply:
-            raise AdkRunError(f"{self.assistant.name} returned no reply")
-        return reply, attachments
+        if not final_text:
+            raise AdkRunError(f"{vol_agent.name} returned no final response")
+
+        return {
+            "zone_id": zone_id,
+            "answer": final_text,
+            "tools_used": tools_used,
+            "attachments": attachments,
+            "calibration_mode": run_data["calibration_mode"],
+        }
 
 
 assistants = Assistants()

@@ -11,8 +11,7 @@ const EXCLUSION_TEXT = {
   SITE_NOT_IN_VIEW: 'EXCLUDED: SITE NOT IN VIEW',
 };
 
-// Both the stored milestone and a live investigation describe each camera the same way; this maps
-// either into one shape so the panels do not care which one they are showing.
+// Maps a stored weekly milestone into the display shape expected by CameraPanel.
 function fromMilestone(m) {
   const sortedCameras = [...m.cameras].sort((a, b) => {
     const aBase = Boolean(a.is_baseline || a.camera_id?.endsWith('_baseline'));
@@ -48,46 +47,6 @@ function fromMilestone(m) {
       dropped: !!c.progress_dropped,
       dropExplanation: c.drop_explanation,
       originalClearance: c.original_clearance_pct,
-      isBaseline: Boolean(c.is_baseline || c.camera_id?.endsWith('_baseline')),
-    })),
-  };
-}
-
-function fromInvestigation(r) {
-  const sortedCameras = [...r.cameras].sort((a, b) => {
-    const aBase = Boolean(a.is_baseline || a.camera_id?.endsWith('_baseline'));
-    const bBase = Boolean(b.is_baseline || b.camera_id?.endsWith('_baseline'));
-    if (aBase !== bBase) return aBase ? -1 : 1;
-    return 0;
-  });
-  return {
-    heading: 'Investigation',
-    date: r.date,
-    verdict: r.verdict,
-    reasoning: r.arbiter_reasoning,
-    mean: r.clearance_percent,
-    min: r.clearance_min_pct,
-    max: r.clearance_max_pct,
-    spread: r.spread_pct,
-    cameras: sortedCameras.map((c) => ({
-      id: c.camera_id,
-      label: c.camera_label,
-      status: c.status,
-      included: c.included,
-      exclusionCode: c.exclusion_code,
-      exclusionDetail: c.exclusion_detail,
-      timestamp: c.timestamp,
-      frameUrl: c.frame_url,
-      clearance: c.measurement ? c.measurement.clearance_percent : null,
-      scraped: c.measurement ? c.measurement.surface_scraped_percent : null,
-      obstructed: c.measurement ? c.measurement.canopy_occlusion_observed : null,
-      evidence: c.measurement ? c.measurement.evidence : null,
-      baselineUrl: c.baseline_frame_url,
-      weekNote: c.measurement ? c.measurement.change_since_previous_week : null,
-      monthNote: c.measurement ? c.measurement.change_since_previous_month : null,
-      dropped: c.measurement ? c.measurement.progress_dropped : false,
-      dropExplanation: c.measurement ? c.measurement.drop_explanation : null,
-      originalClearance: null,
       isBaseline: Boolean(c.is_baseline || c.camera_id?.endsWith('_baseline')),
     })),
   };
@@ -249,17 +208,11 @@ export default function DualViewport({
   onDateChange,
   bounds,
   milestone,
-  investigation,
   timelineState,
 }) {
   const [lightboxImage, setLightboxImage] = useState(null);
 
-  const view =
-    investigation && investigation.date === selectedDate
-      ? fromInvestigation(investigation)
-      : milestone
-        ? fromMilestone(milestone)
-        : null;
+  const view = milestone ? fromMilestone(milestone) : null;
 
   return (
     <section aria-label="Site Change Analysis" className="space-y-4">
@@ -270,8 +223,7 @@ export default function DualViewport({
             Site Change Analysis
           </h2>
           <p className="text-xs text-muted">
-            Each camera's footage at about 12:00 on the selected date, with the timestamp burned into the frame. Weekly
-            milestones load automatically; for any other day, ask a question in the Inspection query below. All cameras carry equal weight.
+            Each camera's footage at about 12:00 on the selected milestone date, with the timestamp burned into the frame. All cameras carry equal weight.
           </p>
         </div>
         {view && (
@@ -304,7 +256,7 @@ export default function DualViewport({
           {timelineState.loading
             ? 'Waiting for the timeline…'
             : selectedDate
-              ? `${selectedDate} is not a weekly milestone. Ask a question in the Inspection query below to analyse it.`
+              ? `${selectedDate} is not a weekly milestone. Pick a milestone date from the Overview curve or Insights tab.`
               : 'Pick a date above, or select a milestone on the Overview curve.'}
         </div>
       )}

@@ -132,6 +132,8 @@ class TimelineService:
             start_date=manifest.start_date,
             end_date=manifest.end_date,
             milestones=milestones,
+            site_work_type=manifest.site_classification.work_type if manifest.site_classification else None,
+            site_classification=manifest.site_classification,
         )
 
     def get_kpis(self) -> KpiResponse:
@@ -167,6 +169,7 @@ class TimelineService:
             timeline_end=manifest.end_date,
             total_project_days=(end - start).days + 1,
             cameras=coverage,
+            site_work_type=manifest.site_classification.work_type if manifest.site_classification else None,
         )
 
 

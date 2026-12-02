@@ -216,7 +216,20 @@ asked about, or your only site. Or just ask in plain words, e.g. "how much did s
 | GET | `/api/rebuild` | Progress of background timeline rebuilds |
 | POST | `/api/rebuild` | Trigger a timeline rebuild |
 | POST | `/api/rebuild/cancel` | Cancel an in-flight timeline rebuild |
-| GET | `/media/...` | Keyframes, video clips, and baseline images |
+| GET | `/api/sites` | All sites: latest week, confidence, open flags, total payable |
+| GET | `/api/sites/{id}/payments` | Week-by-week payment table (quantity × rate = amount), status, confidence, anomaly flags, totals |
+| GET | `/api/sites/{id}/flags` | Open flags (`?include_resolved=true` for all): velocity, payment mismatch, obstruction, site reports, disputes |
+| POST | `/api/sites/{id}/flags/refresh` | Recompute the site's system flags from stored data |
+| POST | `/api/sites/{id}/flags/{flag}/{resolve\|reopen\|comment}` | Act on a flag from the dashboard: `{ "author": "name", "note": "..." }`; the site's RTOs are messaged on Telegram |
+| GET | `/api/sites/{id}/flags/{flag}/updates` | One flag's conversation (Telegram and dashboard), oldest first |
+| GET | `/api/sites/{id}/flag-updates` | Recent flag activity on the site, newest first |
+| GET | `/api/sites/{id}/weeks/{week}/summary` | One week: period, progress (Δ), confidence + reasons, payment, flags, per-camera evidence |
+| GET | `/api/sites/{id}/audit` | The site's Telegram audit trail, newest first |
+| POST | `/telegram/webhook/{secret}` | Telegram updates (secret in path and `X-Telegram-Bot-Api-Secret-Token` header) |
+| GET | `/api/clip?date={YYYY-MM-DD}&camera_id={id}` | Cut a playable clip of one camera at that date's reference time (no model call) |
+| POST | `/api/chat` | Ask the site assistant: `{ "session_id": "...", "message": "..." }` |
+| GET | `/media/...` | Keyframes, video clips, baseline images and 3D models, fetched from the bucket |
+| GET | `/health` | Source videos present, Gemini key set, and any missing storage settings |
 
 ## Configuration
 

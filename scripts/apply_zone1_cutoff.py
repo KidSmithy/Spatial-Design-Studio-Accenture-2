@@ -125,12 +125,11 @@ def find_exact_cutoff_frame(
         # Bracket using existing probes: lo has date <= cutoff_date, hi has date > cutoff_date
         lo_candidates = [p for p in probes if p[1].date() <= cutoff_date and p[0] < total_frames]
         hi_candidates = [p for p in probes if p[1].date() > cutoff_date and p[0] < total_frames]
-        if not lo_candidates or not hi_candidates:
-            raise RuntimeError(f"Cannot bracket {cutoff_date} from existing probes")
-
-        lo = lo_candidates[-1][0]
-        hi = hi_candidates[0][0]
-        print(f"  Initial bracket from probes: lo={lo} ({lo_candidates[-1][1].isoformat()}) .. hi={hi} ({hi_candidates[0][1].isoformat()})")
+        lo = lo_candidates[-1][0] if lo_candidates else 0
+        hi = hi_candidates[0][0] if hi_candidates else (total_frames - 1)
+        lo_desc = lo_candidates[-1][1].isoformat() if lo_candidates else "frame 0"
+        hi_desc = hi_candidates[0][1].isoformat() if hi_candidates else f"EOF frame {hi}"
+        print(f"  Initial bracket from probes: lo={lo} ({lo_desc}) .. hi={hi} ({hi_desc})")
 
         cache: Dict[int, Tuple[dt.datetime, str]] = {}
 
@@ -178,9 +177,9 @@ def trim_video_frame_accurate(src: Path, dst: Path, end_frame_exclusive: int) ->
     cmd = [
         get_ffmpeg(), "-y", "-loglevel", "error",
         "-i", str(src),
-        "-vf", f"trim=start_frame=0:end_frame={end_frame_exclusive},setpts=PTS-STARTPTS",
+        "-frames:v", str(end_frame_exclusive),
         "-an",
-        "-c:v", "libx264", "-preset", "fast", "-crf", "18",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "19",
         "-pix_fmt", "yuv420p", "-movflags", "+faststart",
         str(tmp),
     ]
@@ -336,11 +335,14 @@ def main() -> None:
         )
 
     new_end_date = max(res["cutoff_dt"].date() for res in cam_results.values()).isoformat()
+    start_d = dt.date.fromisoformat(old_manifest.start_date)
+    end_d = dt.date.fromisoformat(new_end_date)
+    expected_total_weeks = ((end_d - start_d).days // old_manifest.interval_days) + 1
     new_manifest = TimelineManifest(
         start_date=old_manifest.start_date,
         end_date=new_end_date,
         interval_days=old_manifest.interval_days,
-        total_weeks=len(kept_weeks),
+        total_weeks=expected_total_weeks,
         cameras=new_cameras,
     )
     store.save_manifest(new_manifest)

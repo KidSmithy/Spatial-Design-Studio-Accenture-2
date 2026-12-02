@@ -11,7 +11,7 @@ everything about the site must come from the image itself.
 Credentials: google-genai reads GEMINI_API_KEY (loaded from .env by backend.config) on its own.
 """
 from pathlib import Path
-from typing import TYPE_CHECKING, List, Optional, Type, TypeVar
+from typing import TYPE_CHECKING, List, Optional, Sequence, Type, TypeVar
 
 from pydantic import BaseModel, ValidationError
 from google.adk.agents import LlmAgent
@@ -21,7 +21,8 @@ from google.genai import types
 
 from backend.config import settings
 from backend.models.schemas import (
-    ArbiterReport, FrameMeasurement, FrameTimestamp, MachineryAnalysis, ProgressRead,
+    ArbiterReport, FrameMeasurement, FrameTimestamp, ProgressRead,
+    SITE_WORK_DEMOLITION, SITE_WORK_GROUND_WORKS, SITE_WORK_UNCLEAR, SiteTypeClassification, SiteWorkType,
 )
 
 if TYPE_CHECKING:  # type only: backend.services imports this module, so a real import would be circular
@@ -62,24 +63,8 @@ class SiteAgents:
             ),
             output_schema=FrameTimestamp,
         )
-        self.vision_analyst = LlmAgent(
-            name="ForensicVisionAnalyst",
-            model=settings.GEMINI_MODEL,
-            instruction=(
-                "You are an expert forensic engineer inspecting a 5.5-second video clip from a fixed "
-                "camera at a civil construction site. Analyze temporal motion and dynamic site activity "
-                "across the clip. Distinguish active_machinery (equipment with visible motion, rotating "
-                "cabs, moving booms, driving, or active exhaust) from idle_equipment (parked, stationary, "
-                "engine off). Count workers and identify specific worker_operations observed in motion "
-                "(e.g. tree containment boxing, hand clearing, digging, surveying, guiding machinery, walking). "
-                "Observe hauling_movements (such as dump trucks arriving, loading, hauling, dumping, or departing). "
-                "Report only what is visibly seen in the video clip. When something is not visible or not observed, "
-                "use an empty list, 0 or false."
-            ),
-            output_schema=MachineryAnalysis,
-        )
         self.frame_measurer = LlmAgent(
-            name="FrameMeasurer",
+            name="GroundWorksMeasurer",
             model=settings.GEMINI_MODEL,
             instruction=(
                 "You measure construction progress from fixed-camera images of a civil construction "
@@ -125,6 +110,58 @@ class SiteAgents:
             ),
             output_schema=ProgressRead,
         )
+        self.ground_works_measurer = self.frame_measurer
+        self.site_type_classifier = LlmAgent(
+            name="SiteTypeClassifier",
+            model=settings.GEMINI_MODEL,
+            instruction=(
+                "You decide what kind of work a fixed construction camera is recording. You are given "
+                "labelled frames from ONE site in time order: START / BASELINE, MIDPOINT and END. Compare "
+                "them and identify what physically changes in the active work area; ignore static "
+                "background buildings, roads and scenery.\n"
+                "- site_demolition: an existing building or major structure visible early is progressively "
+                "dismantled, torn down, collapsed to rubble and/or removed.\n"
+                "- ground_works: the work is on the ground itself: clearing vegetation or trees, stripping "
+                "surfacing or topsoil, earthmoving, bulk excavation, trenching, shoring or piling, grading, "
+                "or foundation / slab construction.\n"
+                "- unclear: only if no sample frame shows an identifiable work area.\n"
+                "Name the main subject and cite concrete visual changes across the three frames in the "
+                "evidence field. Never rely on assumptions about the site name."
+            ),
+            output_schema=SiteTypeClassification,
+        )
+        self.demolition_measurer = LlmAgent(
+            name="DemolitionMeasurer",
+            model=settings.GEMINI_MODEL,
+            instruction=(
+                "You measure building demolition progress from fixed-camera images of ONE demolition site. "
+                "You are given labelled images: a BASELINE image (the first usable view, building intact), "
+                "sometimes a PREVIOUS MONTH image and a PREVIOUS WEEK image, and the CURRENT frame. Judge "
+                "only what is visible and name the visual evidence you used.\n"
+                "share_of_remaining_cleared_percent is the percent of the structure standing in the BASELINE "
+                "that has been demolished in the CURRENT frame: 0 means intact as in the baseline, about 50 "
+                "means roof and upper floors are down, 100 means fully levelled. It is cumulative since the "
+                "baseline, not since last week. Structure already gone in the baseline does not count.\n"
+                "surface_scraped_percent is the percent of the site footprint in view that is cleared of rubble "
+                "down to bare or graded ground. boxed_trees_visible counts trees with a protective box in this "
+                "frame (0 if none).\n"
+                "Compare by what is on the ground, not exact pixels; if the camera was re-aimed or zoomed, "
+                "estimate only from what you can match and say so in the evidence.\n"
+                "Describe what changed since the PREVIOUS WEEK and PREVIOUS MONTH images in "
+                "change_since_previous_week and change_since_previous_month; if an image was not supplied, "
+                "say so. Your number and description must agree.\n"
+                "Set progress_dropped to true only when visibly LESS is demolished than in the PREVIOUS WEEK "
+                "image (for example the view shifted, debris or equipment hides cleared ground), and give the "
+                "visible reason in drop_explanation; do not guess a reason you cannot see.\n"
+                "First decide site_in_view: false when the CURRENT frame shows none of the demolition site; "
+                "then set every number to 0 and explain in evidence. Set canopy_occlusion_observed to true only "
+                "when foreground objects hide roughly a quarter or more of the site, making numbers unreliable.\n"
+                "If the message says the CURRENT frame is the camera's baseline, decide site_in_view and "
+                "occlusion and follow the message's instructions for the other fields.\n"
+                "If the message includes another camera's reading, treat it only as a cross-check."
+            ),
+            output_schema=ProgressRead,
+        )
         self.dispute_arbiter = LlmAgent(
             name="DisputeArbiter",
             model=settings.GEMINI_MODEL,
@@ -139,7 +176,9 @@ class SiteAgents:
                 "each other, the message says so and gives the readings before and after; mention "
                 "whether the readings moved. If a camera reports that progress dropped, mention its "
                 "stated reason. Explain in two to three sentences why that verdict follows. Do "
-                "not change the verdict and do not introduce numbers that were not supplied."
+                "not change the verdict and do not introduce numbers that were not supplied. If the message "
+                "gives a site work type, use matching wording: demolition or teardown for site_demolition, "
+                "clearing, excavation or earthworks for ground_works."
             ),
             output_schema=ArbiterReport,
         )
@@ -147,7 +186,8 @@ class SiteAgents:
         self._runners = {
             agent.name: Runner(app_name=APP_NAME, agent=agent, session_service=self._sessions)
             for agent in (
-                self.timestamp_reader, self.vision_analyst, self.frame_measurer, self.dispute_arbiter,
+                self.timestamp_reader, self.frame_measurer, self.demolition_measurer,
+                self.site_type_classifier, self.dispute_arbiter,
             )
         }
 
@@ -203,22 +243,6 @@ class SiteAgents:
             FrameTimestamp,
         )
 
-    async def analyze_machinery(
-        self, video_path: Path, camera_label: str, timestamp_iso: str, query: str
-    ) -> MachineryAnalysis:
-        prompt = (
-            f"Camera: {camera_label}\nClip time: {timestamp_iso}\n"
-            f"Inspection query: {query}\nAnalyse the dynamic motion, equipment activity, worker operations, and site events in this video clip."
-        )
-        media_path = Path(video_path)
-        mime = _MIME.get(media_path.suffix.lower(), "video/mp4" if media_path.suffix.lower() == ".mp4" else "image/jpeg")
-        part = types.Part.from_bytes(data=media_path.read_bytes(), mime_type=mime)
-        return await self._run(
-            self.vision_analyst,
-            [part, types.Part.from_text(text=prompt)],
-            MachineryAnalysis,
-        )
-
     async def measure_frame(
         self,
         image_path: Path,
@@ -228,6 +252,7 @@ class SiteAgents:
         anchor_percent: float = 0.0,
         peer_note: Optional[str] = None,
         drop_note: Optional[str] = None,
+        site_work_type: SiteWorkType = SITE_WORK_GROUND_WORKS,
     ) -> FrameMeasurement:
         """
         Measure one frame as progress since the camera's baseline.
@@ -271,10 +296,16 @@ class SiteAgents:
         parts += [types.Part.from_text(text="CURRENT frame:"), self._image_part(image_path),
                   types.Part.from_text(text="\n".join(notes))]
 
+        if site_work_type == SITE_WORK_DEMOLITION:
+            measurer = self.demolition_measurer
+        elif site_work_type == SITE_WORK_GROUND_WORKS:
+            measurer = self.ground_works_measurer
+        else:
+            raise ValueError(f"Cannot measure a site with work type {site_work_type!r}")
         read = None
         for attempt in (1, 2):
             try:
-                read = await self._run(self.frame_measurer, parts, ProgressRead)
+                read = await self._run(measurer, parts, ProgressRead)
                 break
             except AdkRunError as exc:
                 # A schema mismatch (for example a drop reported without a reason) is worth one more try.
@@ -305,6 +336,24 @@ class SiteAgents:
         else:
             progress = round(anchor + (100.0 - anchor) * data["share_of_remaining_cleared_percent"] / 100.0, 1)
         return FrameMeasurement(**data, clearance_percent=progress)
+
+    async def classify_site(self, sample_frames: Sequence[tuple], site_label: str) -> SiteTypeClassification:
+        """Classify a site as site_demolition or ground_works from labelled (label, image_path) frames. 'unclear' raises."""
+        parts: list = [types.Part.from_text(text=f"Site: {site_label}")]
+        for label, path in sample_frames:
+            parts += [types.Part.from_text(text=f"{label} frame:"), self._image_part(path)]
+        parts.append(types.Part.from_text(text="Classify the work being recorded."))
+        result = None
+        for attempt in (1, 2):
+            try:
+                result = await self._run(self.site_type_classifier, parts, SiteTypeClassification)
+                break
+            except AdkRunError as exc:
+                if attempt == 2 or exc.error_code is not None or "does not match" not in str(exc):
+                    raise
+        if result.work_type == SITE_WORK_UNCLEAR:
+            raise AdkRunError(f"SiteTypeClassifier could not tell the work type of {site_label}: {result.evidence}")
+        return result
 
     async def explain_verdict(self, prompt: str) -> ArbiterReport:
         return await self._run(

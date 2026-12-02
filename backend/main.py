@@ -14,12 +14,13 @@ if str(BACKEND_DIR) not in sys.path:
     sys.path.insert(0, str(BACKEND_DIR))
 
 from backend.config import settings
-from backend.routers import kpi_router, timeline_router, investigate_router, clips_router, insights_router, chat_router, baseline_router, sites_router, telegram_router
+from backend.routers import kpi_router, timeline_router, clips_router, insights_router, baseline_router, sites_router, telegram_router, volumetrics_router
 from starlette.background import BackgroundTask
 
 from backend.services import media_store
 from backend.services.cloud import missing_settings, require_settings
 from backend.services.timeline_service import TimelineNotBuilt
+from backend.services.volumetric_service import VolumetricsNotBuilt
 from backend.services.week_store import TimelineCacheError
 
 
@@ -58,6 +59,11 @@ async def timeline_cache_error_handler(request, exc: TimelineCacheError):
     return JSONResponse(status_code=500, content={"detail": str(exc)})
 
 
+@app.exception_handler(VolumetricsNotBuilt)
+async def volumetrics_not_built_handler(request, exc: VolumetricsNotBuilt):
+    return JSONResponse(status_code=503, content={"detail": str(exc)})
+
+
 # Enable CORS for frontend SPA (port 5173 / all origins in development)
 app.add_middleware(
     CORSMiddleware,
@@ -82,12 +88,11 @@ def serve_media(file_path: str):
 # Register REST API routers
 app.include_router(kpi_router, prefix="/api", tags=["kpi"])
 app.include_router(timeline_router, prefix="/api", tags=["timeline"])
-app.include_router(investigate_router, prefix="/api", tags=["investigate"])
 app.include_router(clips_router, prefix="/api", tags=["clips"])
 app.include_router(insights_router, prefix="/api", tags=["insights"])
-app.include_router(chat_router, prefix="/api", tags=["chat"])
 app.include_router(baseline_router, prefix="/api", tags=["baseline"])
 app.include_router(sites_router, prefix="/api", tags=["sites"])
+app.include_router(volumetrics_router, prefix="/api", tags=["volumetrics"])
 app.include_router(telegram_router, tags=["telegram"])
 
 
@@ -100,7 +105,6 @@ def read_root():
         "endpoints": {
             "kpi": "/api/kpi",
             "timeline": "/api/timeline",
-            "investigate": "/api/investigate",
             "media": "/media"
         }
     }

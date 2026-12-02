@@ -1,6 +1,6 @@
 """
 Canonical ADK entry point for agents-cli and ADK runtime.
-Exports root_agent pointing to SiteAssistant.
+Exports root_agent pointing to InsightsAnalyst.
 """
 import sys
 from pathlib import Path
@@ -15,8 +15,8 @@ except ImportError:
     from agents.adk_assistant import assistants
 
 # Root agent referenced by agents-cli-manifest.yaml
-root_agent = assistants.assistant
-SiteAssistant = assistants.assistant
+root_agent = assistants.analyst
+InsightsAnalyst = assistants.analyst
 
-__all__ = ["root_agent", "SiteAssistant"]
+__all__ = ["root_agent", "InsightsAnalyst"]
 

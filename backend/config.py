@@ -85,10 +85,10 @@ class Settings(BaseSettings):
         "civil": ZoneConfig(
             id="civil",
             name="Civil Clearance & Earthworks",
-            description="Civil site clearance and earthworks from dual fixed cameras (October 2025 – November 2025, groundwork only)",
+            description="Civil site clearance, earthworks & piling from dual fixed cameras (October 8 – December 4, 2025)",
             video_filename="video1_groundwork.mp4",
             start_date="2025-10-08",
-            end_date="2025-11-12",
+            end_date="2025-12-04",
             active_start_sec=0.0,
             active_end_sec=0.0,
             milestone_interval_days=7,

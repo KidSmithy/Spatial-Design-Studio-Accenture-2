@@ -46,3 +46,15 @@ blender_soilworks/huntington_v2_optical/
 Thumbs.db
 .vscode/
 .idea/
+
+# Agent CLI local state
+.google-agents-cli/
+
+# Large untracked Blender/optical intermediates (183 MB + 39 MB)
+blender_soilworks/civil_dual_optical/
+blender_soilworks/huntington/wall_toe_verification/
+
+# Python build / coverage
+*.egg-info/
+.coverage
+htmlcov/

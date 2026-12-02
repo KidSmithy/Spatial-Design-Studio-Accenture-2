@@ -13,7 +13,6 @@ import {
   Activity,
   Award,
   RefreshCw,
-  MessageSquare,
   FileText,
   AlertCircle,
   HelpCircle,
@@ -43,15 +42,30 @@ export default function SoilStrataViewer({
   timeline,
   selectedDate,
   onSelectDate,
-  onAsk,
   embedded = false,
   mode = 'week',
 }) {
   const milestones = useMemo(() => timeline?.data?.milestones || [], [timeline]);
   const [activeWeek, setActiveWeek] = useState(1);
-  const [viewMode, setViewMode] = useState('colored_video'); // 'colored_video' | 'composite' | 'raw' | 'video'
+  const [viewMode, setViewMode] = useState('colored_video'); // 'colored_video' | 'composite' | 'dem_diff' | 'raw' | 'video'
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [narrativeState, setNarrativeState] = useState({ data: null, error: null, loading: false });
+  const [volumetricState, setVolumetricState] = useState({ data: null, error: null, loading: false });
+
+  useEffect(() => {
+    let cancelled = false;
+    setVolumetricState((prev) => ({ ...prev, loading: true, error: null }));
+    api('/api/volumetrics?zone=huntington')
+      .then((data) => {
+        if (!cancelled) setVolumetricState({ data, error: null, loading: false });
+      })
+      .catch((err) => {
+        if (!cancelled) setVolumetricState({ data: null, error: err, loading: false });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const loadNarrative = useCallback(async (refresh = false) => {
     if (embedded) return;
@@ -87,7 +101,14 @@ export default function SoilStrataViewer({
   }, [milestones, activeWeek]);
 
   const metrics = STRATA_METRICS[activeWeek] || STRATA_METRICS[1];
-  const prevWeek = mode === 'month' ? Math.max(1, activeWeek - 2) : Math.max(1, activeWeek - 1);
+  // Month view compares with the previous month's last milestone; week view with the one before.
+  const prevMonthEnd = (() => {
+    const key = currentMilestone?.date?.slice(0, 7);
+    const earlier = milestones.filter((m) => m.date.slice(0, 7) < key);
+    return earlier.length ? earlier[earlier.length - 1] : milestones[0];
+  })();
+  const prevWeek =
+    mode === 'month' ? Math.min(prevMonthEnd?.week ?? 1, Math.max(1, activeWeek - 1)) : Math.max(1, activeWeek - 1);
   const prevMetrics = activeWeek > 1 ? STRATA_METRICS[prevWeek] : null;
   const formatDelta = (cur, prev) => {
     if (prev == null) return null;
@@ -99,6 +120,19 @@ export default function SoilStrataViewer({
     const padWeek = String(activeWeek).padStart(2, '0');
     return `/media/frames/huntington/milestone_${padWeek}_composite.jpg`;
   }, [activeWeek]);
+
+  const currentVolumetric = useMemo(() => {
+    const rows = volumetricState.data?.milestones || [];
+    return rows.find((m) => Number(m.milestone_index) === Number(activeWeek)) || null;
+  }, [volumetricState.data, activeWeek]);
+
+  const demDiffUrl = useMemo(() => {
+    if (currentVolumetric?.heatmap_media_url) {
+      return currentVolumetric.heatmap_media_url;
+    }
+    const padWeek = String(activeWeek).padStart(2, '0');
+    return `/media/frames/huntington/milestone_${padWeek}_dem_diff.png`;
+  }, [currentVolumetric, activeWeek]);
 
   const rawUrl = useMemo(() => {
     if (currentMilestone) {
@@ -180,21 +214,6 @@ export default function SoilStrataViewer({
           </div>
 
           <div className="flex items-center gap-2">
-            {onAsk && (
-              <button
-                onClick={() =>
-                  onAsk(
-                    `What is the exact soil strata breakdown and civil progress for Huntington Apartments Milestone ${activeWeek} (${metrics.phase})?`
-                  )
-                }
-                className="px-2.5 py-1 rounded-lg border border-accent/40 bg-accent/10 hover:bg-accent/20 text-accent text-xs font-mono transition-colors flex items-center gap-1.5"
-                title="Ask SiteAssistant AI"
-              >
-                <MessageSquare className="w-3.5 h-3.5" />
-                Ask SiteAssistant AI
-              </button>
-            )}
-
             <button
               onClick={() => loadNarrative(true)}
               disabled={narrativeState.loading}
@@ -347,6 +366,17 @@ export default function SoilStrataViewer({
                 3-Panel Composite
               </button>
               <button
+                onClick={() => setViewMode('dem_diff')}
+                className={`px-3 py-1 rounded-md transition-colors flex items-center gap-1.5 ${
+                  viewMode === 'dem_diff'
+                    ? 'bg-panel text-accent font-bold shadow-sm'
+                    : 'text-muted hover:text-ink'
+                }`}
+              >
+                <Activity className="w-3.5 h-3.5" />
+                DEM Cut/Fill Map
+              </button>
+              <button
                 onClick={() => setViewMode('raw')}
                 className={`px-3 py-1 rounded-md transition-colors flex items-center gap-1.5 ${
                   viewMode === 'raw'
@@ -424,6 +454,34 @@ export default function SoilStrataViewer({
                 <span className="flex items-center gap-1.5">
                   <span className="w-3 h-3 rounded-sm bg-[#2ECC71] border border-white/20"></span>
                   Temporal Exposure Delta
+                </span>
+              </div>
+            </div>
+          )}
+
+          {viewMode === 'dem_diff' && (
+            <div className="w-full flex flex-col items-center">
+              <img
+                src={demDiffUrl}
+                alt={`Milestone ${activeWeek} 2D DEM Cut/Fill Heatmap`}
+                className="w-full h-auto max-h-[640px] object-contain cursor-pointer"
+                onClick={() => setLightboxOpen(true)}
+              />
+              <div className="w-full bg-black/80 px-4 py-2 border-t border-white/10 flex flex-wrap items-center justify-around gap-2 text-[11px] font-mono text-white/90">
+                <span className="flex items-center gap-1.5">
+                  <span className="w-3 h-3 rounded-sm bg-[#E74C3C] border border-white/20"></span>
+                  Weekly Cut / Excavated (Red)
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="w-3 h-3 rounded-sm bg-[#2ECC71] border border-white/20"></span>
+                  Weekly Fill / Stockpile (Green)
+                </span>
+                <span className="flex items-center gap-1.5">
+                  <span className="w-3 h-3 rounded-sm bg-[#3498DB] border border-white/20"></span>
+                  MoGe-2 Elevation DEM (0m to -6.5m)
+                </span>
+                <span className="text-sky-300">
+                  Optical DEM Estimate • No LiDAR
                 </span>
               </div>
             </div>
@@ -556,6 +614,71 @@ export default function SoilStrataViewer({
         </div>
       </div>
 
+      {/* 4.5 Pure-Python Optical DEM Volumetrics Strip (Supabase + GCS) */}
+      {currentVolumetric && (
+        <div className="bg-panel border border-line rounded-xl p-4 shadow-sm space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
+            <div className="flex items-center gap-2 text-xs font-mono font-bold text-ink">
+              <Activity className="w-4 h-4 text-accent" />
+              <span>OPTICAL DEM EARTHWORKS VOLUMETRICS (PURE-NUMPY QUAD-PRISM)</span>
+            </div>
+            <span className="px-2 py-0.5 rounded-full text-[11px] font-mono bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+              MoGe-2 Optical DEM Estimate (No LiDAR)
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <div className="p-3 rounded-lg bg-canvas border border-line space-y-1">
+              <div className="flex items-center justify-between text-[11px] font-mono text-muted">
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#E74C3C]"></span>
+                  Weekly Cut
+                </span>
+                <span>M{String(activeWeek).padStart(2, '0')}</span>
+              </div>
+              <div className="text-lg font-bold font-mono text-ink">
+                {Number(currentVolumetric.weekly_cut_m3).toLocaleString(undefined, { maximumFractionDigits: 1 })} m³
+              </div>
+            </div>
+            <div className="p-3 rounded-lg bg-canvas border border-line space-y-1">
+              <div className="flex items-center justify-between text-[11px] font-mono text-muted">
+                <span className="flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#2ECC71]"></span>
+                  Weekly Fill
+                </span>
+                <span>Stockpile / Deck</span>
+              </div>
+              <div className="text-lg font-bold font-mono text-ink">
+                {Number(currentVolumetric.weekly_fill_m3).toLocaleString(undefined, { maximumFractionDigits: 1 })} m³
+              </div>
+            </div>
+            <div className="p-3 rounded-lg bg-canvas border border-line space-y-1">
+              <div className="flex items-center justify-between text-[11px] font-mono text-muted">
+                <span>Cum. Net Excavated</span>
+                <span className="text-accent font-semibold">±{Number(currentVolumetric.ci_pct).toFixed(1)}% CI</span>
+              </div>
+              <div className="text-lg font-bold font-mono text-accent">
+                {Number(currentVolumetric.cum_net_excavated_m3).toLocaleString(undefined, { maximumFractionDigits: 1 })} m³
+              </div>
+              <div className="text-[10px] font-mono text-muted">
+                Range: {Number(currentVolumetric.ci_low_m3).toLocaleString()}..{Number(currentVolumetric.ci_high_m3).toLocaleString()} m³
+              </div>
+            </div>
+            <div className="p-3 rounded-lg bg-canvas border border-line space-y-1">
+              <div className="flex items-center justify-between text-[11px] font-mono text-muted">
+                <span>Wall-Toe Depth Proxy</span>
+                <span>0.016 px solvePnP</span>
+              </div>
+              <div className="text-lg font-bold font-mono text-ink">
+                N {Number(currentVolumetric.wall_toe_north_z_m).toFixed(1)}m / W {Number(currentVolumetric.wall_toe_west_south_z_m).toFixed(1)}m
+              </div>
+              <div className="text-[10px] font-mono text-muted">
+                Max Pit Depth: {Number(currentVolumetric.max_depth_below_datum_m).toFixed(2)} m
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* 5. Lead RTO Forensic Certificate Card */}
       <div className="bg-panel border border-line rounded-xl p-5 shadow-sm space-y-2.5 font-mono text-xs">
         <div className="flex items-center justify-between border-b border-line pb-2">
@@ -581,7 +704,7 @@ export default function SoilStrataViewer({
       {lightboxOpen && (
         <ImageLightboxModal
           isOpen={lightboxOpen}
-          imageUrl={viewMode === 'composite' ? compositeUrl : rawUrl}
+          imageUrl={viewMode === 'composite' ? compositeUrl : viewMode === 'dem_diff' ? demDiffUrl : rawUrl}
           title={`Milestone ${activeWeek} Forensic View — ${metrics.phase}`}
           metadata={{
             date: currentMilestone?.date || '',

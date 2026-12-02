@@ -13,6 +13,7 @@ from google.genai import types
 
 from backend.config import settings
 from backend.services.summary_service import SummaryService
+from backend.services.volumetric_service import VolumetricsNotBuilt, get_volumetrics
 
 log = logging.getLogger(__name__)
 
@@ -40,7 +41,7 @@ def site_context(summaries: SummaryService, site_id: str) -> dict:
         "confidence": r["confidence"]["score"], "confidence_reasons": [x["message"] for x in r["confidence"]["reasons"]],
         "flags": [f"{f['severity']}: {f['message']}" for f in r["flags"]],
     } for r in pays["rows"]]
-    return {
+    ctx = {
         "site": {k: site[k] for k in ("id", "name", "description", "payment_unit", "rate_per_unit", "currency",
                                       "area_m2", "area_is_placeholder", "start_date", "end_date")},
         "totals": pays["totals"],
@@ -48,6 +49,28 @@ def site_context(summaries: SummaryService, site_id: str) -> dict:
         "open_flags": [f"{f['severity']} (week {f.get('week')}): {f['message']}"
                        for f in summaries.store.list_flags(site_id)],
     }
+    if site_id == "huntington":
+        try:
+            vdata = get_volumetrics("huntington")
+            ctx["optical_dem_volumetrics"] = {
+                "calibration_mode": vdata["calibration_mode"],
+                "calibration_disclosure": vdata["calibration_disclosure"],
+                "milestones": [{
+                    "week": m["milestone_index"],
+                    "code": m["code"],
+                    "date": m["date"],
+                    "weekly_cut_m3": m["weekly_cut_m3"],
+                    "weekly_fill_m3": m["weekly_fill_m3"],
+                    "cum_net_excavated_m3": m["cum_net_excavated_m3"],
+                    "ci_band_m3": [m["ci_low_m3"], m["ci_high_m3"]],
+                    "ci_pct": m["ci_pct"],
+                    "wall_toe_north_z_m": m["wall_toe_north_z_m"],
+                    "wall_toe_west_south_z_m": m["wall_toe_west_south_z_m"],
+                } for m in vdata["milestones"]],
+            }
+        except VolumetricsNotBuilt:
+            pass
+    return ctx
 
 
 async def answer(summaries: SummaryService, site_id: str, question: str) -> str:

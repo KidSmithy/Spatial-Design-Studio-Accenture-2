@@ -5,8 +5,6 @@ import KpiRibbon from '../components/KpiRibbon';
 import VelocityCurve from '../components/VelocityCurve';
 import DualViewport from '../components/DualViewport';
 import InsightsPage from '../components/InsightsPage';
-import ChatWidget from '../components/ChatWidget';
-import InspectionChat from '../components/InspectionChat';
 import BaselinePage from '../components/BaselinePage';
 import FlagsPage from '../components/FlagsPage';
 import { HUNTINGTON_STRATA_METRICS } from '../components/SoilStrataViewer';
@@ -26,11 +24,8 @@ export default function SiteConsole({ tab = 'overview' }) {
     [siteId]
   );
 
-  const [chatOpen, setChatOpen] = useState(false);
-  const [chatPending, setChatPending] = useState(null);
   const [kpi, setKpi] = useState(loadingState);
   const [timeline, setTimeline] = useState(loadingState);
-  const [investigation, setInvestigation] = useState({ data: null, error: null, loading: false });
   const [backendReachable, setBackendReachable] = useState(null);
 
   const request = useCallback(async (path, options, setState) => {
@@ -92,39 +87,11 @@ export default function SiteConsole({ tab = 'overview' }) {
     [setSearchParams]
   );
 
-  const investigate = async (date, query) => {
-    setInvestigation({ data: null, error: null, loading: true });
-    try {
-      const data = await api('/api/investigate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          date,
-          query,
-          zone: siteId || 'spidle',
-        }),
-      });
-      setBackendReachable(true);
-      setInvestigation({ data, error: null, loading: false });
-      return data;
-    } catch (error) {
-      setBackendReachable(error.backendResponded);
-      setInvestigation({ data: null, error, loading: false });
-      throw error;
-    }
-  };
-
   const activeMilestone = timeline.data
     ? timeline.data.milestones.find((m) => m.date === selectedDate)
     : undefined;
 
   const projectRange = timeline.data ? `${timeline.data.start_date} – ${timeline.data.end_date}` : null;
-
-  const handleChatPendingDone = useCallback(() => setChatPending(null), []);
-  const askAI = (text) => {
-    setChatOpen(true);
-    setChatPending({ id: Date.now(), text });
-  };
 
   if (!currentZone) {
     return null;
@@ -222,7 +189,6 @@ export default function SiteConsole({ tab = 'overview' }) {
             timeline={timeline}
             selectedDate={selectedDate}
             onSelectDate={handleSelectDate}
-            onAsk={askAI}
             onOpenCameras={(date) => {
               handleSelectDate(date);
               navigate(`/site/${siteId}/daily-inspection?date=${encodeURIComponent(date)}`);
@@ -237,27 +203,15 @@ export default function SiteConsole({ tab = 'overview' }) {
         )}
 
         {(tab === 'daily-inspection' || tab === 'cameras') && (
-          <>
-            <DualViewport
-              selectedDate={selectedDate}
-              onDateChange={handleSelectDate}
-              bounds={timeline.data ? { min: timeline.data.start_date, max: timeline.data.end_date } : null}
-              milestone={activeMilestone}
-              investigation={investigation.data}
-              timelineState={timeline}
-            />
-
-            <InspectionChat selectedDate={selectedDate} onInvestigate={investigate} />
-          </>
+          <DualViewport
+            selectedDate={selectedDate}
+            onDateChange={handleSelectDate}
+            bounds={timeline.data ? { min: timeline.data.start_date, max: timeline.data.end_date } : null}
+            milestone={activeMilestone}
+            timelineState={timeline}
+          />
         )}
       </main>
-
-      <ChatWidget
-        open={chatOpen}
-        onOpenChange={setChatOpen}
-        pending={chatPending}
-        onPendingHandled={handleChatPendingDone}
-      />
 
       <footer className="border-t border-line bg-canvas px-6 py-4 text-xs text-muted font-mono flex flex-wrap justify-between items-center gap-2">
         <div className="flex items-center gap-2">

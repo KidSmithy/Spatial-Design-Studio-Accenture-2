@@ -203,7 +203,8 @@ class InsightsService:
 
     def build(self, start: datetime.date, end: datetime.date, compare: str = "week", zone: str = "spidle") -> InsightsResponse:
         check_compare(compare)
-        all_milestones = zone_service.get_timeline(zone).milestones
+        timeline = zone_service.get_timeline(zone)
+        all_milestones = timeline.milestones
         indices = [i for i, m in enumerate(all_milestones) if start <= datetime.date.fromisoformat(m.date) <= end]
         if not indices:
             first, last = all_milestones[0].date, all_milestones[-1].date
@@ -258,7 +259,7 @@ class InsightsService:
         return InsightsResponse(
             start=start.isoformat(), end=end.isoformat(), label=self._label(start, end, in_period),
             stats=stats, series=series, events=self.events(start=start, end=end, compare=compare, zone=zone),
-            milestones=milestone_cards,
+            milestones=milestone_cards, site_work_type=timeline.site_work_type,
         )
 
 

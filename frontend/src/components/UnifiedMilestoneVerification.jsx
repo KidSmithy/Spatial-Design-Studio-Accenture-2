@@ -5,7 +5,6 @@ import {
   TrendingUp,
   ShieldCheck,
   RefreshCw,
-  MessageCircle,
   Camera,
   Video,
   Shovel,
@@ -22,6 +21,7 @@ import ClipPlayer from './ClipPlayer';
 import CameraOfflinePlaceholder from './CameraOfflinePlaceholder';
 import ErrorBox from './ErrorBox';
 import SpidleStageViewer from './SpidleStageViewer';
+import HuntingtonStageViewer from './HuntingtonStageViewer';
 import { lazy, Suspense } from 'react';
 import { SITES_WITH_MODELS } from '../constants/siteModels';
 
@@ -34,7 +34,7 @@ import { SITES_WITH_MODELS } from '../constants/siteModels';
  * 3. Executive Headline Banner
  * 4. Side-by-Side Progress Comparison (Previous Week/Month vs Current Week/Month)
  * 5. Before vs Now Visual Slider
- * 6. Action Footer (Ask AI, Forensic Seek)
+ * 6. Action Footer (Forensic Seek)
  */
 // The 3D library is large, so the viewer is loaded only when a site with models is shown
 const ModelViewer = lazy(() => import('./ModelViewer'));
@@ -48,7 +48,6 @@ export default function UnifiedMilestoneVerification({
   insightsData,
   narrativeState,
   onRegenerate,
-  onAsk,
   onOpenCameras,
 }) {
   const isDemolition = zone === 'spidle' || zone === 'cambridge';
@@ -203,7 +202,7 @@ export default function UnifiedMilestoneVerification({
                 {isDemolition ? 'Demolition Teardown & Site Verification' : 'Site Clearance Progress Verification'}
               </h2>
               <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded border border-line bg-canvas text-muted uppercase">
-                Week {milestone.week} · {milestone.date}
+                {mode === 'month' ? `Month-end · Week ${milestone.week} · ${milestone.date}` : `Week ${milestone.week} · ${milestone.date}`}
               </span>
             </div>
             <p className="text-xs text-muted mt-0.5">
@@ -384,6 +383,9 @@ export default function UnifiedMilestoneVerification({
       {/* Spidle only: 3D model of the demolition stage closest to this milestone */}
       {zone === 'spidle' && <SpidleStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} baselineDate={timelineMilestones[0]?.date} />}
 
+      {/* Huntington only: week 1 bare site next to the earthworks model for this milestone */}
+      {zone === 'huntington' && <HuntingtonStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} baselineDate={timelineMilestones[0]?.date} />}
+
       {/* Loading & Error States for Synthesis */}
       {narrativeState?.loading && (
         <div role="status" className="space-y-2 py-1 animate-pulse">
@@ -547,15 +549,9 @@ export default function UnifiedMilestoneVerification({
         />
       </section>
 
-      {/* 7. Action Footer: Ask AI & Daily Forensic Seek */}
+      {/* 7. Action Footer: Daily Forensic Seek */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line">
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => onAsk(`Analyze milestone week ${milestone.week} (${milestone.date}): progress reached ${currentClearance.toFixed(1)}% with verdict ${milestone.verdict}. What are the key verification observations?`)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent text-white text-xs font-medium hover:opacity-90 transition shadow-xs"
-          >
-            <MessageCircle className="w-3.5 h-3.5" /> Ask AI about this milestone
-          </button>
           <button
             onClick={() => onOpenCameras(milestone.date)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-canvas border border-line text-xs font-medium hover:bg-line transition"

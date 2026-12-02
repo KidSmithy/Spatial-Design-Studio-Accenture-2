@@ -19,7 +19,7 @@ from typing import Awaitable, Callable, Dict, List, Sequence, Tuple, TypeVar
 
 from backend.agents.adk_arbiter import site_agents
 from backend.config import CameraConfig, settings
-from backend.models.schemas import CameraReading, FrameMeasurement, WeekRecord
+from backend.models.schemas import CameraReading, FrameMeasurement, SITE_WORK_GROUND_WORKS, SiteWorkType, WeekRecord
 from backend.services.reference_frames import References, select_references
 
 log = logging.getLogger(__name__)
@@ -90,6 +90,7 @@ async def measure_cameras(
     frames: Dict[str, CameraFrame],
     weeks: Sequence[WeekRecord],
     run: Run,
+    site_work_type: SiteWorkType = SITE_WORK_GROUND_WORKS,
 ) -> Tuple[List[CameraReading], bool]:
     """
     Measure each camera's frame for `day`. `weeks` are the stored weeks (only those dated before `day`
@@ -109,7 +110,7 @@ async def measure_cameras(
         measurement = await run(
             f"{iso} {cam.id} measure",
             lambda f=frame, r=refs, a=anchor: site_agents.measure_frame(
-                f.path, f.camera.label, f.timestamp, r if r.baseline else None, a),
+                f.path, f.camera.label, f.timestamp, r if r.baseline else None, a, site_work_type=site_work_type),
         )
         if refs.baseline is not None and _fell_without_reason(measurement, refs):
             # Cleared ground rarely comes back, so a lower figure with no stated reason is asked about once.
@@ -118,7 +119,7 @@ async def measure_cameras(
             measurement = await run(
                 f"{iso} {cam.id} drop check",
                 lambda f=frame, r=refs, a=anchor, m=measurement: site_agents.measure_frame(
-                    f.path, f.camera.label, f.timestamp, r, a, None, _drop_question(r, m)),
+                    f.path, f.camera.label, f.timestamp, r, a, None, _drop_question(r, m), site_work_type),
             )
             if _fell_without_reason(measurement, refs):
                 measurement = measurement.model_copy(update={
@@ -154,7 +155,7 @@ async def measure_cameras(
                 new = await run(
                     f"{iso} {reading.camera_id} discussion",
                     lambda f=frame, r=refs, a=anchors[reading.camera_id], p=peers: site_agents.measure_frame(
-                        f.path, f.camera.label, f.timestamp, r, a, p),
+                        f.path, f.camera.label, f.timestamp, r, a, p, None, site_work_type),
                 )
                 index = readings.index(reading)
                 readings[index] = reading.model_copy(update={"measurement": new, "original_measurement": reading.measurement})

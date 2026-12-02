@@ -55,7 +55,8 @@ class References:
 
 
 def _frame_path(url: str) -> Path:
-    path = settings.FRAMES_DIR / Path(url).name
+    rel = url.removeprefix("/media/frames/").lstrip("/")
+    path = settings.FRAMES_DIR / rel
     media_store.ensure_local(path)
     if not path.exists():
         raise FileNotFoundError(
@@ -80,8 +81,10 @@ def usable_readings(weeks: Sequence[WeekRecord], camera_id: str) -> List[Tuple[W
     return found
 
 
-def select_references(weeks: Sequence[WeekRecord], camera_id: str, day: datetime.date) -> References:
+def select_references(weeks: Sequence[WeekRecord], camera_id: str, day: datetime.date,
+                      interval_days: Optional[int] = None) -> References:
     """References for the frame of `camera_id` on `day`, using only weeks dated before `day`."""
+    interval_days = interval_days or settings.MILESTONE_INTERVAL_DAYS
     earlier = [(rec, r) for rec, r in usable_readings(weeks, camera_id) if datetime.date.fromisoformat(rec.date) < day]
 
     uploaded = baseline_store.get(camera_id)
@@ -105,7 +108,7 @@ def select_references(weeks: Sequence[WeekRecord], camera_id: str, day: datetime
 
     return References(
         baseline=baseline,
-        week=latest_before(settings.MILESTONE_INTERVAL_DAYS),
+        week=latest_before(interval_days),
         month=latest_before(settings.MONTH_COMPARISON_DAYS),
         anchor_percent=anchor,
         baseline_is_uploaded=is_uploaded,

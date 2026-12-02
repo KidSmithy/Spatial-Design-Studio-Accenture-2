@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   FileText, ChevronLeft, ChevronRight, RefreshCw, TrendingUp, TrendingDown, AlertTriangle, EyeOff, TreePine,
-  Video, VideoOff, MessageCircle, Camera, Info, Building2,
+  Video, VideoOff, Camera, Info, Building2,
 } from 'lucide-react';
 import { api, showTimestamp } from '../api';
 import ErrorBox from './ErrorBox';
@@ -249,7 +249,7 @@ function TrendChart({ series, events }) {
   );
 }
 
-function EventCard({ event, onAsk, onOpenCameras, compareLabel, milestone }) {
+function EventCard({ event, onOpenCameras, compareLabel, milestone }) {
   const style = EVENT_STYLE[event.type] || EVENT_STYLE.OCCLUSION;
   const Icon = style.icon;
   // Baseline reference image always goes on the left (first), followed by the primary/active camera
@@ -338,12 +338,6 @@ function EventCard({ event, onAsk, onOpenCameras, compareLabel, milestone }) {
 
       <div className="flex flex-wrap gap-2 pt-1">
         <button
-          onClick={() => onAsk(`Explain what happened in week ${event.week} (${event.date}): ${event.title}.`)}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent text-white text-xs font-medium hover:opacity-90 transition"
-        >
-          <MessageCircle className="w-3.5 h-3.5" /> Ask AI about this
-        </button>
-        <button
           onClick={() => onOpenCameras(event.date)}
           className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-canvas border border-line text-xs font-medium hover:bg-line transition"
         >
@@ -354,9 +348,8 @@ function EventCard({ event, onAsk, onOpenCameras, compareLabel, milestone }) {
   );
 }
 
-export default function InsightsPage({ timeline, selectedDate, onSelectDate, onAsk, onOpenCameras, zone = 'spidle' }) {
+export default function InsightsPage({ timeline, selectedDate, onSelectDate, onOpenCameras, zone = 'spidle' }) {
   const [mode, setMode] = useState('week');
-  const [monthPick, setMonthPick] = useState('');
   const [showRoutine, setShowRoutine] = useState(false);
   const [refresh, setRefresh] = useState({ query: '', n: 0 });
 
@@ -365,7 +358,19 @@ export default function InsightsPage({ timeline, selectedDate, onSelectDate, onA
   const weekDate = dates.includes(selectedDate) ? selectedDate : dates[dates.length - 1];
   const weekIndex = dates.indexOf(weekDate);
   const months = useMemo(() => [...new Set(dates.map((d) => d.slice(0, 7)))], [dates.join(',')]);
-  const month = months.includes(monthPick) ? monthPick : weekDate ? weekDate.slice(0, 7) : '';
+  // The month always follows the selected milestone, so the clip, models and figures below stay in step with it.
+  const month = weekDate ? weekDate.slice(0, 7) : '';
+  // A month is shown as its last milestone (the end-of-month snapshot).
+  const monthEndDate = (key) => [...dates].reverse().find((d) => d.startsWith(key));
+
+  const changeMode = (next) => {
+    setMode(next);
+    // Entering month view jumps to the end of the current month; going back to week view keeps that milestone.
+    if (next === 'month' && weekDate) {
+      const end = monthEndDate(month);
+      if (end && end !== weekDate) onSelectDate(end);
+    }
+  };
 
   const currentMilestone = timeline?.data?.milestones?.find((m) => m.date === weekDate);
   const currentOfflineCameras = currentMilestone?.cameras?.filter((c) => c.status !== 'ACTIVE') || [];
@@ -398,7 +403,7 @@ export default function InsightsPage({ timeline, selectedDate, onSelectDate, onA
           ].map(([id, text]) => (
             <button
               key={id}
-              onClick={() => setMode(id)}
+              onClick={() => changeMode(id)}
               aria-pressed={mode === id}
               className={`px-4 py-1.5 rounded-md font-medium transition ${mode === id ? 'bg-accent text-white' : 'text-muted hover:text-ink'}`}
             >
@@ -442,7 +447,7 @@ export default function InsightsPage({ timeline, selectedDate, onSelectDate, onA
           <select
             aria-label="Month"
             value={month}
-            onChange={(e) => setMonthPick(e.target.value)}
+            onChange={(e) => onSelectDate(monthEndDate(e.target.value))}
             className="px-3 py-1.5 rounded-lg border border-line bg-canvas text-sm font-mono"
           >
             {months.map((m) => (
@@ -477,7 +482,6 @@ export default function InsightsPage({ timeline, selectedDate, onSelectDate, onA
             insightsData={data}
             narrativeState={narrative}
             onRegenerate={() => setRefresh({ query, n: refresh.n + 1 })}
-            onAsk={onAsk}
             onOpenCameras={onOpenCameras}
           />
 
@@ -528,7 +532,6 @@ export default function InsightsPage({ timeline, selectedDate, onSelectDate, onA
               selectedDate={weekDate}
               mode={mode}
               onSelectDate={onSelectDate}
-              onAsk={onAsk}
             />
           )}
 

@@ -12,6 +12,13 @@ import { SPIDLE_STAGES, nearestSpidleStage } from '../constants/spidleStages';
 //   see-through faces that hide the standing building at the files' own opacity (0.35), so it is lowered.
 const SITE_MODELS = {
   cambridge: ({ week }) => ({ url: `/media/models/cambridge/v3/week${week}.glb` }),
+  // One Blender earthworks model per dashboard week (M01..M11), exported by scripts/export_huntington_glb.py.
+  // Optical estimate with no LiDAR, so the volumes carry the ±11.5% lab error stated in the Blender README.
+  huntington: ({ week, date }) => ({
+    url: `/media/models/huntington/week${week}.glb`,
+    caption: `Blender model M${String(week).padStart(2, '0')}${date ? ` · ${date}` : ''}`,
+    chip: 'Optical estimate, no LiDAR',
+  }),
   spidle: ({ date }) => {
     const stage = SPIDLE_STAGES.find((s) => s.stage === nearestSpidleStage(date)) || SPIDLE_STAGES[0];
     return {
@@ -24,11 +31,23 @@ const SITE_MODELS = {
 };
 
 // Objects inside a model are found by the end of their name.
-const PARTS = [
-  { key: 'remaining', label: 'Standing', swatch: '#9a4a3a' },
-  { key: 'removed', label: 'Removed', swatch: 'rgba(217,20,20,0.45)' },
-  { key: 'rubble', label: 'Rubble', swatch: '#9e9485' },
+const DEMOLITION_PARTS = [
+  { key: 'remaining', label: 'Standing', swatch: '#9a4a3a', test: (n) => n.endsWith('_remaining') },
+  { key: 'removed', label: 'Removed', swatch: 'rgba(217,20,20,0.45)', test: (n) => n.endsWith('_removed') },
+  { key: 'rubble', label: 'Rubble', swatch: '#9e9485', test: (n) => n.endsWith('_rubble') },
 ];
+
+// Huntington is earthworks, not demolition: the Blender object names (see scripts/export_huntington_glb.py)
+// are matched by prefix. Cut and fill are the translucent weekly volumes.
+const HUNTINGTON_PARTS = [
+  { key: 'terrain', label: 'Terrain', swatch: '#b8864b', test: (n) => n.startsWith('MoGe2_Terrain') },
+  { key: 'walls', label: 'Shoring', swatch: '#6e737b', test: (n) => n.startsWith('Wall_') },
+  { key: 'cut', label: 'Weekly cut', swatch: 'rgba(235,30,20,0.55)', test: (n) => n.startsWith('Weekly_Cut') },
+  { key: 'fill', label: 'Weekly fill', swatch: 'rgba(25,210,85,0.55)', test: (n) => n.startsWith('Weekly_Fill') },
+];
+
+const PARTS_BY_SITE = { huntington: HUNTINGTON_PARTS };
+const partOf = (parts, o) => (o.name ? parts.find((p) => p.test(o.name)) : undefined);
 
 /**
  * Rotatable 3D model of the building for one week: the part still standing, the part removed
@@ -39,7 +58,9 @@ export default function ModelViewer({ zone, week, date }) {
   const three = useRef(null);
   const [status, setStatus] = useState('loading');
   const [present, setPresent] = useState({});
-  const [shown, setShown] = useState({ remaining: true, removed: true, rubble: true });
+  const [shown, setShown] = useState(zone === 'huntington' ? { cut: false } : {}); // Huntington weekly cut starts hidden
+  const parts = PARTS_BY_SITE[zone] || DEMOLITION_PARTS;
+  const isShown = (key) => shown[key] !== false;
 
   // Scene, camera and renderer are created once and reused across weeks, so the view angle is kept.
   useEffect(() => {
@@ -106,12 +127,28 @@ export default function ModelViewer({ zone, week, date }) {
         t.scene.add(gltf.scene);
         const found = {};
         gltf.scene.traverse((o) => {
-          const part = PARTS.find((p) => o.name && o.name.endsWith(`_${p.key}`));
+          const part = partOf(parts, o);
           if (part) found[part.key] = true;
-          // Only the removed parts use a see-through material
-          if (removedOpacity && o.isMesh) {
-            for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
-              if (m.transparent) m.opacity = removedOpacity;
+          if (o.isMesh) {
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            // Only the removed parts use a see-through material
+            if (removedOpacity) {
+              for (const m of mats) {
+                if (m.transparent) m.opacity = removedOpacity;
+              }
+            }
+            // Recolor Huntington's outer cutaway skirt, shoring walls, and datum curb for cleaner contrast
+            if (zone === 'huntington') {
+              const objName = o.name || o.parent?.name || '';
+              for (const m of mats) {
+                const tint =
+                  m.name === 'Mat_Geological_Cutaway_Skirt' || m.name === 'Mat_RetainingWall_Concrete' || objName.startsWith('Wall_')
+                    ? '#6e737b'
+                    : m.name === 'Mat_Datum_Curb' || objName.startsWith('Datum_Curb')
+                      ? '#4f545c'
+                      : null;
+                if (tint && m.color) m.color.set(tint);
+              }
             }
           }
         });
@@ -145,10 +182,10 @@ export default function ModelViewer({ zone, week, date }) {
     const t = three.current;
     if (!t?.model) return;
     t.model.traverse((o) => {
-      const part = PARTS.find((p) => o.name && o.name.endsWith(`_${p.key}`));
-      if (part) o.visible = shown[part.key];
+      const part = partOf(parts, o);
+      if (part) o.visible = isShown(part.key);
     });
-  }, [shown, present, status]);
+  }, [shown, present, status, parts]);
 
   return (
     <section aria-label="3D model of this week" className="space-y-2.5">
@@ -160,14 +197,14 @@ export default function ModelViewer({ zone, week, date }) {
           </h3>
         </div>
         <div className="flex items-center gap-1.5">
-          {PARTS.filter((p) => present[p.key]).map((p) => (
+          {parts.filter((p) => present[p.key]).map((p) => (
             <button
               key={p.key}
               type="button"
-              aria-pressed={shown[p.key]}
-              onClick={() => setShown((s) => ({ ...s, [p.key]: !s[p.key] }))}
+              aria-pressed={isShown(p.key)}
+              onClick={() => setShown((s) => ({ ...s, [p.key]: !isShown(p.key) }))}
               className={`flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-mono transition ${
-                shown[p.key] ? 'border-line text-ink bg-canvas' : 'border-line/50 text-muted opacity-60'
+                isShown(p.key) ? 'border-line text-ink bg-canvas' : 'border-line/50 text-muted opacity-60'
               }`}
             >
               <span className="w-2.5 h-2.5 rounded-sm" style={{ background: p.swatch }} />
@@ -195,7 +232,9 @@ export default function ModelViewer({ zone, week, date }) {
         )}
       </div>
       <p className="text-[11px] font-mono text-muted">
-        Drag to rotate, scroll to zoom. The model is fitted to the video; hidden sides and rubble volumes are estimates.
+        {zone === 'huntington'
+          ? 'Drag to rotate, scroll to zoom. Optical earthworks model (MoGe-2 depth, wall-toe anchored); volumes are estimates within the stated confidence band.'
+          : 'Drag to rotate, scroll to zoom. The model is fitted to the video; hidden sides and rubble volumes are estimates.'}
       </p>
     </section>
   );
