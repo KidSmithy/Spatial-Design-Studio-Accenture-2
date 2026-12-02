@@ -261,8 +261,11 @@ class Settings(BaseSettings):
     TELEGRAM_WEBHOOK_SECRET: str = os.getenv("TELEGRAM_WEBHOOK_SECRET", "")
     PUBLIC_BASE_URL: str = os.getenv("PUBLIC_BASE_URL", "")
     LEAD_RTO_TELEGRAM_IDS: str = os.getenv("LEAD_RTO_TELEGRAM_IDS", "")  # comma-separated user ids
-    # Free-text answers try GEMINI_MODEL first, then these when it is overloaded (503) or too slow.
-    BOT_QA_FALLBACK_MODELS: List[str] = ["gemini-3.7-flash", "gemini-3.5-flash-lite"]
+    # Free-text answers (backend/telegram_bot/qa.py): the cheap model first, and these only if it fails.
+    BOT_QA_MODEL: str = os.getenv("BOT_QA_MODEL", "gemini-3.5-flash-lite")
+    BOT_QA_FALLBACK_MODELS: List[str] = [m for m in os.getenv("BOT_QA_FALLBACK_MODELS", "").split(",") if m.strip()]
+    BOT_QA_MAX_OUTPUT_TOKENS: int = 300     # caps the answer length (and its cost)
+    BOT_QA_MAX_WEEKS: int = 12              # weeks of data sent, plus any week the question names
     BOT_QA_TIMEOUT_SECONDS: int = 25        # per model attempt
 
     # Anomaly flags (backend/services/anomaly_service.py). Monitoring of what was measured, not prediction.

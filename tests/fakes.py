@@ -113,6 +113,12 @@ class FakeStore:
     def photo_urls(self, paths, expires_s: int = 3600) -> Dict[str, str]:
         return {p: f"https://signed.example/{p}" for p in paths if p}
 
+    def add_ai_query(self, row: dict) -> dict:
+        if not hasattr(self, "ai_queries"):
+            self.ai_queries = []
+        self.ai_queries.append(row)
+        return row
+
     # Lead RTO whitelist -----------------------------------------------------------------------
     def get_lead_rto(self, user_id: int) -> Optional[dict]:
         return getattr(self, "lead_rtos", {}).get(user_id)

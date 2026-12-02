@@ -220,7 +220,7 @@ class BotRuntime:
             await self.send(msg.chat_id, f"⚠️ {exc}", None, "ask", reply_to=msg.message_id)
             return
         await context.bot.send_chat_action(msg.chat_id, "typing")
-        text = await qa.answer(self.summaries, site["id"], question)
+        text = await qa.answer(self.summaries, site["id"], question, update.effective_user.id)
         await self.send(msg.chat_id, fmt.answer(site["name"], text), site["id"], "ask",
                         buttons=[[("🏗 Overview", f"status {site['id']}"), ("🚩 Flags", f"flags {site['id']}")]])
 

@@ -202,6 +202,10 @@ class SiteStore:
                 out[r["path"]] = url
         return out
 
+    # ---- Gemini usage log -----------------------------------------------------------------------
+    def add_ai_query(self, row: dict) -> dict:
+        return self.db.table("ai_queries").insert(row).execute().data[0]
+
     # ---- Lead RTO whitelist (the only people who can use the bot) ---------------------------
     def get_lead_rto(self, user_id: int) -> Optional[dict]:
         rows = self.db.table("lead_rtos").select("*").eq("telegram_user_id", user_id).execute().data
