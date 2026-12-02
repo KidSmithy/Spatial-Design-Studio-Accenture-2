@@ -120,28 +120,41 @@ def _flags_block(flags: Sequence[dict], limit: int = 3) -> List[str]:
     return lines
 
 
-def _pay_lines(p: dict, area_is_placeholder: bool) -> List[str]:
-    if p["amount"] is None:
-        why = re.search(r"\((.*)\)\s*$", p["formula"] or "")
-        return ["💵 <b>Not measured</b>"] + ([f"     <i>{e(why.group(1))}</i>"] if why else [])
-    unit = UNIT.get(p["unit"], p["unit"])
-    note = " · placeholder area" if area_is_placeholder else ""
-    return [f"💵 <b>{money(p['amount'], p['currency'])}</b>",
-            f"     <i>{p['quantity']:,.0f} {unit} × {money(p['rate'], p['currency'])}{note}</i>"]
 
 
 # ---- messages -------------------------------------------------------------------------------
 
-def week_summary(s: dict, area_is_placeholder: bool) -> str:
+def week_summary(s: dict) -> str:
     return "\n".join([
         f"<b>{e(s['site_name'])}</b> · Week {s['week']}",
         f"<i>{span(s['period_start'], s['period_end'])}</i>",
         "",
         f"📈 {_progress_word(s['progress_percent'])}  ({signed(s['delta_percent'])} this week)",
         *confidence_line(s["confidence"]),
-        *_pay_lines(s["payment"], area_is_placeholder),
         *_flags_block(s["flags"]),
     ])
+
+
+def zone_view(site_name: str, zone: dict, readings: Sequence[dict], flags: Sequence[dict]) -> str:
+    """A zone's progress (its camera's reading) and its open flags."""
+    lines = [f"<b>{e(site_name)}</b> · {e(zone['name'])}"]
+    if readings:
+        last = readings[-1]
+        prev = readings[-2]["percent"] if len(readings) > 1 else None
+        change = f"  ({signed(last['percent'] - prev)} since week {readings[-2]['week']})" if prev is not None else ""
+        lines += [f"<i>{e(last['camera_label'])} · week {last['week']}, {day(last['date'])}</i>", "",
+                  f"📈 {_progress_word(last['percent'])}{change}"]
+        if not last["counted"]:
+            lines.append("     <i>not counted in the site figure that week (view unreliable)</i>")
+    else:
+        lines += ["", "📈 Progress: <b>not measured</b>", "     <i>no camera covers this zone</i>"]
+    lines.append("")
+    if flags:
+        lines += [f"🚩 {len(flags)} open flag{'s' if len(flags) != 1 else ''}"] + [flag_short(f, with_id=True) for f in list(flags)[:9]]
+        lines += ["", "Tap a flag 👇"]
+    else:
+        lines.append("✅ No open flags in this zone")
+    return "\n".join(lines)
 
 
 def status(site: dict, flags: Sequence[dict]) -> str:
@@ -155,8 +168,9 @@ def status(site: dict, flags: Sequence[dict]) -> str:
         "",
         f"📈 {_progress_word(l['progress_percent'])}  ({signed(l['delta_percent'])} this week)",
         *confidence_line(l["confidence"]),
-        f"💵 <b>{money(site['total_amount'], site['currency'])}</b> payable to date",
         count,
+        "",
+        "Tap a zone to see its progress and flags 👇",
     ])
 
 
@@ -167,7 +181,7 @@ def _progress_word(pct: float) -> str:
 
 def sites_list(sites: Sequence[dict]) -> str:
     if not sites:
-        return "You have no sites yet. Ask the lead RTO to add you."
+        return "No sites are assigned to you yet. Ask the project admin."
     lines = ["<b>Your sites</b>", ""]
     for s in sites:
         l = s["latest"]
@@ -175,18 +189,6 @@ def sites_list(sites: Sequence[dict]) -> str:
                      else f"🏗 {e(s['name'])}  ·  not measured")
     lines += ["", "Tap a site 👇"]
     return "\n".join(lines)
-
-
-def payment(s: dict, totals: dict) -> str:
-    return "\n".join([
-        f"<b>{e(s['site_name'])}</b> · Week {s['week']} payment",
-        f"<i>{span(s['period_start'], s['period_end'])}</i>",
-        "",
-        *_pay_lines(s["payment"], False),
-        f"🎯 {s['confidence']['score']}% confident",
-        f"Σ {money(totals['amount'], totals['currency'])} to date",
-        *_flags_block([f for f in s["flags"] if f["type"] in ("velocity", "payment_mismatch")], limit=2),
-    ])
 
 
 def flags_list(site_name: str, flags: Sequence[dict], week: Optional[int] = None) -> str:
@@ -267,8 +269,7 @@ def flag_notice(site_name: str, f: dict, u: dict) -> str:
     return "\n".join(lines)
 
 
-def compare(site_name: str, a: dict, b: dict, payable_between: Optional[float], currency: str,
-            flags_between: Sequence[dict]) -> str:
+def compare(site_name: str, a: dict, b: dict, flags_between: Sequence[dict]) -> str:
     change = b["progress_percent"] - a["progress_percent"]
     lines = [
         f"<b>{e(site_name)}</b> · Week {a['week']} → {b['week']}",
@@ -276,7 +277,6 @@ def compare(site_name: str, a: dict, b: dict, payable_between: Optional[float], 
         "",
         f"📈 {num(a['progress_percent'])}% → <b>{num(b['progress_percent'])}%</b>  ({signed(change)})",
         f"🎯 {a['confidence']['score']}% → {b['confidence']['score']}% confident",
-        f"💵 <b>{money(payable_between, currency)}</b> payable in between",
     ]
     if flags_between:
         lines.append(f"🚩 {len(flags_between)} flag{'s' if len(flags_between) != 1 else ''} in between")
@@ -293,13 +293,9 @@ Tap the buttons, or just type a question:
 <i>how far is spidle in week 4?</i>
 
 /sites · pick a site
-/status · latest numbers
+/status · latest numbers, then tap a zone
+/zone 2 · one zone's progress and flags
 /week 4 · one week
 /compare 2 6 · what changed, week 2 → 6
-/payment 4 · what's payable
-/flags · open issues, tap one to resolve
-/resolve 12 note · close flag #12
-/note 12 text · comment on flag #12
-/flag z3 note · report from site 📷
-
-<i>Lead RTO: /pending, /approve</i>"""
+/flags · open issues, tap one to act on it
+/flag z3 note · report from site 📷"""

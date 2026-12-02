@@ -39,6 +39,24 @@ class SummaryService:
         return site
 
     # ---- anomaly refresh -------------------------------------------------------------------
+    def zone_readings(self, site_id: str, camera_id: str) -> List[dict]:
+        """
+        A zone's progress is the reading of the camera that covers it (the dashboard's per-zone view).
+        One row per stored week that has a reading from that camera, oldest first.
+        """
+        out = []
+        for r in self.store.list_progress(site_id, with_raw=True):
+            raw = r.get("raw") or {}
+            reading = next((x for x in raw.get("readings", []) if x.get("camera_id") == camera_id), None)
+            pct = (reading or {}).get("measurement", {}).get("clearance_percent")
+            if pct is None:
+                continue
+            included = (raw.get("arbitration") or {}).get("included_cameras")
+            out.append({"week": r["week"], "date": str(r["date"]), "percent": float(pct),
+                        "camera_label": reading.get("camera_label") or camera_id,
+                        "counted": included is None or camera_id in included})
+        return out
+
     def refresh_flags(self, site_id: str) -> dict:
         """Recompute this site's system flags from the stored weeks and payments, and store them."""
         site = self._site(site_id)

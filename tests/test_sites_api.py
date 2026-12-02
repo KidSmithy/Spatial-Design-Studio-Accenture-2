@@ -92,8 +92,7 @@ def sent():
 
 
 def test_dashboard_resolve_tells_rtos_and_shows_in_thread(client, store, sent):
-    store.create_tg_user(7, "Rita", None)
-    store.approve_tg_user(7, "rto", ["demo"], approved_by=None)
+    store.add_lead_rto(7, "Rita", site_ids=["demo"])
     fid = client.get("/api/sites/demo/flags").json()[0]["id"]
     r = client.post(f"/api/sites/demo/flags/{fid}/resolve", json={"author": "Emma", "note": "checked on site"})
     assert r.status_code == 200 and r.json()["notified"] == 1 and sent == [7]

@@ -1,4 +1,4 @@
-"""Query-bot command logic on the in-memory store: access, onboarding, queries, on-site reports."""
+"""Bot command logic on the in-memory store: whitelist access, queries, zones, flags, on-site reports."""
 import pytest
 
 from backend.services.summary_service import SummaryService
@@ -20,40 +20,29 @@ def env():
     photos = []
     bot = BotLogic(store, SummaryService(store), lead_ids=[LEAD],
                    photo_saver=lambda site, name, data: photos.append((site, name, data)) or f"/media/reports/{site}/{name}")
-    bot.handle(dm(LEAD, "Lead"), "start", [])
-    bot.handle(dm(RTO, "Rita"), "start", [])
-    bot.handle(dm(LEAD), "approve", [str(RTO), "rto", "demo"])
+    bot.handle(dm(LEAD, "Lead"), "start", [])                    # env id: added to the whitelist on first use
+    store.add_lead_rto(RTO, "Rita", site_ids=["demo"])           # whitelisted for one site only
     return bot, store, photos
 
 
-def test_env_lead_is_bootstrapped_and_others_wait(env):
+def test_env_lead_is_added_to_whitelist(env):
+    _, store, _ = env
+    assert store.get_lead_rto(LEAD)["name"] == "Lead" and store.get_lead_rto(LEAD)["site_ids"] is None
+
+
+def test_strangers_are_not_authorised_for_anything(env):
     bot, store, _ = env
-    assert store.get_tg_user(LEAD)["role"] == "lead_rto"
-    r = bot.handle(dm(STRANGER, "Sam"), "start", [])
-    assert "with the lead RTO" in r.reply and r.notify[0].chat_id == LEAD
-    assert f"/approve {STRANGER} rto" in r.notify[0].text
-    assert "waiting for the lead RTO" in bot.handle(dm(STRANGER), "status", []).reply
+    for cmd, args in (("start", []), ("status", []), ("flags", []), ("view", ["1"]), ("frobnicate", [])):
+        r = bot.handle(dm(STRANGER), cmd, args)
+        assert "Not authorised" in r.reply and str(STRANGER) in r.reply and not r.buttons and not r.notify
+    assert store.get_lead_rto(STRANGER) is None
+    assert "/sites" in bot.handle(dm(STRANGER), "help", []).reply
 
 
-def test_approval_notifies_user_and_contractor_role_is_gone(env):
-    bot, _, _ = env
-    bot.handle(dm(STRANGER, "Sam"), "start", [])
-    assert "Role must be one of: lead_rto, rto" in bot.handle(dm(LEAD), "approve", [str(STRANGER), "contractor", "demo"]).reply
-    r = bot.handle(dm(LEAD), "approve", [str(STRANGER), "rto", "demo"])
-    assert "approved as <b>rto</b>" in r.reply and r.notify[0].chat_id == STRANGER
-
-
-def test_only_lead_can_approve(env):
-    bot, _, _ = env
-    assert "Only the lead RTO" in bot.handle(dm(RTO), "approve", [str(STRANGER), "rto", "demo"]).reply
-    assert "Only the lead RTO" in bot.handle(dm(RTO), "pending", []).reply
-
-
-def test_old_contractor_rows_lose_access(env):
+def test_inactive_lead_rto_loses_access(env):
     bot, store, _ = env
-    bot.handle(dm(STRANGER, "Sam"), "start", [])
-    store.approve_tg_user(STRANGER, "contractor", ["demo"], approved_by=LEAD)
-    assert "no longer has access" in bot.handle(dm(STRANGER), "status", []).reply
+    store.lead_rtos[RTO]["active"] = False
+    assert "Not authorised" in bot.handle(dm(RTO), "status", []).reply
 
 
 def test_rto_cannot_see_other_sites(env):
@@ -74,16 +63,16 @@ def test_site_is_remembered_between_queries(env):
 
 def test_removed_workflow_commands_are_unknown(env):
     bot, _, _ = env
-    for cmd in ("issue", "ack", "dispute", "linkgroup"):
+    for cmd in ("issue", "linkgroup", "payment", "approve", "pending"):
         assert "Unknown command" in bot.handle(dm(LEAD), cmd, ["2"]).reply
 
 
-def test_week_summary_has_confidence_bar_and_reasons(env):
+def test_week_summary_has_confidence_and_no_payment(env):
     bot, _, _ = env
     text = bot.handle(dm(RTO), "week", ["3"]).reply
     assert "<b>40%</b> done" in text and "+30 this week" in text and "<b>65%</b> confident" in text and "▰" in text
-    assert "Camera 2: view blocked" in text and "S$300,000" in text and "placeholder area" in text
-    assert "Status" not in text and "audit trail" not in text and len(text) < 400
+    assert "Camera 2: view blocked" in text and "S$" not in text and "payable" not in text.lower()
+    assert len(text) < 400
 
 
 def test_week_without_number_gives_latest(env):
@@ -92,11 +81,29 @@ def test_week_without_number_gives_latest(env):
     assert f"Week {latest}" in bot.handle(dm(RTO), "week", []).reply
 
 
-def test_payment_and_flags(env):
-    bot, _, _ = env
-    text = bot.handle(dm(RTO), "payment", ["3"]).reply
-    assert "<b>S$300,000</b>" in text and "3,000 m² × S$100" in text and "65% confident" in text
-    assert "<b>Demo Site</b>" in bot.handle(dm(RTO), "flags", []).reply
+def test_flags_hide_payment_checks(env):
+    bot, store, _ = env
+    SummaryService(store).refresh_flags("demo")
+    assert any(f["type"] == "payment_mismatch" for f in store.flags)
+    text = bot.handle(dm(RTO), "flags", []).reply
+    assert "<b>Demo Site</b>" in text and "Payment" not in text and "payment" not in text
+
+
+def test_status_offers_zones_and_zone_shows_camera_progress(env):
+    bot, store, _ = env
+    report = bot.handle(dm(RTO), "flag", ["z1", "debris", "left", "at", "gate"])
+    r = bot.handle(dm(RTO), "status", [])
+    flat = [d for row in r.buttons for _, d in row]
+    assert "zone demo demo-z1" in flat and "zone demo demo-z5" in flat and "payment" not in " ".join(flat)
+    assert ("📍 Zone 1 (1)", "zone demo demo-z1") in [b for row in r.buttons for b in row]
+    z1 = bot.handle(dm(RTO), "zone", ["demo", "demo-z1"])
+    assert "Zone 1" in z1.reply and "Camera 1 · week 3" in z1.reply and "<b>40%</b> done" in z1.reply
+    rid = next(f["id"] for f in store.flags if f["type"] == "site_report")
+    assert "debris left at gate" in z1.reply and f"view {rid}" in str(z1.buttons)
+    z2 = bot.handle(dm(RTO), "zone", ["2"]).reply
+    assert "<b>0%</b> done" in z2 and "not counted" in z2               # cam2 was blocked and excluded
+    z3 = bot.handle(dm(RTO), "flags", ["zone", "3"]).reply
+    assert "not measured" in z3 and "no camera covers" in z3 and "No open flags in this zone" in z3
 
 
 def test_rto_report_with_photo_is_stored_and_other_rtos_are_told(env):
@@ -113,7 +120,8 @@ def test_rto_report_with_photo_is_stored_and_other_rtos_are_told(env):
 
 def _open_flag(store):
     SummaryService(store).refresh_flags("demo")
-    return next(f for f in store.flags if f["site_id"] == "demo" and not f["resolved"])
+    return next(f for f in store.flags if f["site_id"] == "demo" and not f["resolved"]
+                and f["type"] != "payment_mismatch")
 
 
 def test_flags_list_has_ids_and_tap_buttons(env):
@@ -128,7 +136,7 @@ def test_resolve_with_note_tells_others_and_stays_resolved(env):
     bot, store, _ = env
     f = _open_flag(store)
     r = bot.handle(dm(RTO, "Rita"), "resolve", [str(f["id"]), "frames", "checked,", "truck", "moved"])
-    assert "✅ Resolved" in r.reply and "1 other RTO told" in r.reply and "Reopen" in str(r.buttons)
+    assert "✅ Resolved" in r.reply and "1 other Lead RTO told" in r.reply and "Reopen" in str(r.buttons)
     assert f["resolved"] and f["resolved_by"] == RTO and f["resolution_note"] == "frames checked, truck moved"
     assert [n.chat_id for n in r.notify] == [LEAD] and "frames checked" in r.notify[0].text
     [u] = store.flag_updates
@@ -201,7 +209,7 @@ def test_photo_failure_saves_nothing(env):
 def test_compare(env):
     bot, _, _ = env
     text = bot.handle(dm(RTO), "compare", ["1", "3"]).reply
-    assert "0% → <b>40%</b>  (+40)" in text and "<b>S$350,000</b> payable in between" in text
+    assert "0% → <b>40%</b>  (+40)" in text and "S$" not in text
 
 
 def test_compare_without_weeks_uses_first_and_latest(env):
@@ -223,7 +231,7 @@ def test_buttons_navigate_weeks_and_views(env):
     bot, _, _ = env
     r = bot.handle(dm(RTO), "week", ["2"])
     flat = [d for row in r.buttons for _, d in row]
-    assert "week demo 1" in flat and "week demo 3" in flat and "payment demo 2" in flat and "status demo" in flat
+    assert "week demo 1" in flat and "week demo 3" in flat and "flags demo 2" in flat and "status demo" in flat
     assert "sites" not in flat                                  # one site: no "All sites" button
     assert all(len(d.encode()) <= 64 for d in flat)             # Telegram's callback data limit
     first = bot.handle(dm(RTO), "week", ["1"])
@@ -235,7 +243,7 @@ def test_buttons_navigate_weeks_and_views(env):
 def test_start_shows_sites_with_buttons(env):
     bot, _, _ = env
     r = bot.handle(dm(RTO, "Rita"), "start", [])
-    assert "Welcome back" in r.reply and r.buttons == [[("🏗 Demo Site", "status demo")]]
+    assert "Hi Rita" in r.reply and r.buttons == [[("🏗 Demo Site", "status demo")]]
 
 
 def test_short_flag_lines():

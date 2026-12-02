@@ -3,13 +3,12 @@ What every bot command does, independent of Telegram: a command, its arguments a
 in; the reply (and any message to another user, e.g. an approval) comes out.
 backend/telegram_bot/app.py adapts this to python-telegram-bot and logs every query to audit_log.
 
-The bot is a private-chat tool for RTOs: it answers questions about site progress, confidence,
-payments and flags from the stored measurements, and it carries the flag conversation. An RTO can
-resolve, reopen or comment on a flag (here or on the dashboard); the site's other RTOs get a
-private message about it, and the dashboard shows the same thread. It does not post to groups.
+The bot is a private-chat tool for the Lead RTO on site: it answers questions about site and zone
+progress, AI confidence and flags from the stored measurements, and it carries the flag workflow,
+which the dashboard shows too. It has no payment features and does not post to groups.
 
-Roles: lead_rto (every site; approves users), rto (assigned sites; can also file on-site reports).
-Users who have not been approved can only use /start and /help.
+Access: only Telegram ids in the lead_rtos table (active) can use it; everyone else gets a short
+"not authorised" reply. Ids in LEAD_RTO_TELEGRAM_IDS are added to the table on first use.
 """
 import datetime
 import re
@@ -24,11 +23,17 @@ from backend.services.site_store import SiteStore
 from backend.services.summary_service import NotFound, SummaryService
 from backend.telegram_bot import formatting as fmt
 
-ROLES = ("lead_rto", "rto")
+HIDDEN_FLAG_TYPES = ("payment_mismatch",)     # payment checks stay on the dashboard, not in the bot
 
 
 class BotError(Exception):
     """A user-facing refusal or mistake; its text is sent back as the reply."""
+
+
+class NotAuthorised(BotError):
+    def __init__(self, user_id: int):
+        super().__init__(f"⛔ Not authorised. This bot is for registered Lead RTOs only.\n"
+                         f"Your Telegram ID: <code>{user_id}</code> (send it to the project admin to be added).")
 
 
 @dataclass
@@ -109,24 +114,21 @@ class BotLogic:
     # ---- who is asking ----------------------------------------------------------------------
 
     def user(self, s: Sender) -> Optional[dict]:
-        return self.store.get_tg_user(s.user_id)
+        """The whitelisted lead RTO, or None. Ids in LEAD_RTO_TELEGRAM_IDS are added on first use."""
+        u = self.store.get_lead_rto(s.user_id)
+        if u is None and s.user_id in self.lead_ids:
+            u = self.store.add_lead_rto(s.user_id, s.name, added_by="LEAD_RTO_TELEGRAM_IDS")
+        return u if u and u.get("active", True) else None
 
-    def _require(self, s: Sender, roles: Sequence[str] = ROLES) -> dict:
+    def _require(self, s: Sender) -> dict:
         u = self.user(s)
         if u is None:
-            raise BotError("You are not registered yet. Send /start first.")
-        if not u["approved"]:
-            raise BotError("Your access is waiting for the lead RTO's approval.")
-        if u["role"] not in roles:
-            if u["role"] not in ROLES:
-                raise BotError(f"Your role ({u['role']}) no longer has access. Ask the lead RTO to re-approve you.")
-            raise BotError(f"Only the lead RTO can do that (you are: {u['role']}).")
+            raise NotAuthorised(s.user_id)
         return u
 
     def site_ids_for(self, u: dict) -> List[str]:
-        if u["role"] == "lead_rto":
-            return [x["id"] for x in self.store.list_sites()]
-        return self.store.tg_user_sites(u["telegram_user_id"])
+        known = [x["id"] for x in self.store.list_sites()]
+        return [x for x in known if not u.get("site_ids") or x in u["site_ids"]]
 
     def resolve_site(self, s: Sender, u: dict, tokens: List[str]) -> Tuple[dict, List[str]]:
         """Site named in the arguments, else the site this user last asked about, else their only site."""
@@ -166,60 +168,23 @@ class BotLogic:
     # ---- onboarding -------------------------------------------------------------------------
 
     def start(self, s: Sender) -> Result:
-        u = self.store.create_tg_user(s.user_id, s.name, s.username)
-        if s.user_id in self.lead_ids and not (u["approved"] and u["role"] == "lead_rto"):
-            self.store.approve_tg_user(s.user_id, "lead_rto", [], approved_by=None)
-            r = self.sites(s)
-            r.reply = f"👋 Welcome {fmt.e(s.name)}, you're the <b>lead RTO</b>.\n\n" + r.reply
-            return r
-        if u["approved"] and u["role"] in ROLES:
-            r = self.sites(s)
-            r.reply = f"👋 Welcome back {fmt.e(s.name)}.\n\n" + r.reply
-            return r
-        notes = [Outgoing(lead, f"🆕 <b>{fmt.e(s.name)}</b>" + (f" (@{fmt.e(s.username)})" if s.username else "")
-                          + f" asked for access.\nApprove with:\n<code>/approve {s.user_id} rto &lt;site&gt;</code>\n"
-                            f"(or lead_rto; site can be a list like spidle,civil or all)")
-                 for lead in self._lead_chats() if lead != s.user_id]
-        return Result(f"Hi {fmt.e(s.name)}. Your request is with the lead RTO. "
-                      f"You will get a message here once you are approved.\nYour Telegram id: <code>{s.user_id}</code>",
-                      notify=notes)
+        self._require(s)
+        r = self.sites(s)
+        r.reply = f"👋 Hi {fmt.e(s.name)}.\n\n" + r.reply
+        return r
 
-    def _lead_chats(self) -> List[int]:
-        ids = set(self.lead_ids)
-        for site in self.store.list_sites():
-            ids |= {u["telegram_user_id"] for u in self.store.list_site_users(site["id"], ("lead_rto",))}
-        return sorted(ids)
+    def _flags(self, site_id: str, zone_id: Optional[str] = None, week: Optional[int] = None) -> List[dict]:
+        """Open flags the bot shows (payment checks are left to the dashboard)."""
+        rows = self.store.list_flags(site_id, week=week)
+        return [f for f in rows if f["type"] not in HIDDEN_FLAG_TYPES and (zone_id is None or f.get("zone_id") == zone_id)]
 
-    def approve(self, s: Sender, args: List[str]) -> Result:
-        self._require(s, ("lead_rto",))
-        if len(args) != 3:
-            raise BotError("Usage: /approve &lt;user_id&gt; &lt;rto|lead_rto&gt; &lt;site,site|all&gt;")
-        uid = int(args[0]) if args[0].isdigit() else None
-        role = args[1].lower()
-        target = self.store.get_tg_user(uid) if uid else None
-        if target is None:
-            raise BotError("No such user. They must send /start to the bot first; /pending lists who has.")
-        if role not in ROLES:
-            raise BotError(f"Role must be one of: {', '.join(ROLES)}.")
-        known = [x["id"] for x in self.store.list_sites()]
-        site_ids = known if args[2].lower() == "all" else [x.strip().lower() for x in args[2].split(",") if x.strip()]
-        unknown = [x for x in site_ids if x not in known]
-        if unknown or not site_ids:
-            raise BotError(f"Unknown site(s): {', '.join(unknown) or '(none given)'}. Known: {', '.join(known)}.")
-        self.store.approve_tg_user(uid, role, site_ids, approved_by=s.user_id)
-        where = "every site" if role == "lead_rto" else ", ".join(site_ids)
-        return Result(f"✅ {fmt.e(target['name'])} approved as <b>{role}</b> for {where}.",
-                      notify=[Outgoing(uid, f"✅ You are approved as <b>{role}</b> for {where}. "
-                                            "Ask me anything about your sites, or /help.")])
-
-    def pending(self, s: Sender) -> Result:
-        self._require(s, ("lead_rto",))
-        rows = self.store.list_pending_users()
-        if not rows:
-            return Result("Nobody is waiting for approval.")
-        return Result("<b>Waiting for approval</b>\n" + "\n".join(
-            f"• {fmt.e(u['name'])}" + (f" (@{fmt.e(u['username'])})" if u.get("username") else "")
-            + f": <code>/approve {u['telegram_user_id']} rto &lt;site&gt;</code>" for u in rows))
+    def _zone(self, site: dict, token: str) -> dict:
+        zones = {z["id"]: z for z in self.store.list_zones(site["id"])}
+        num = re.sub(r"(?i)^(zone|z)", "", token)
+        zid = token.lower() if token.lower() in zones else f"{site['id']}-z{num}"
+        if zid not in zones:
+            raise BotError(f"Unknown zone '{fmt.e(token)}'. Zones: " + ", ".join(z.split("-z")[-1] for z in zones))
+        return zones[zid]
 
     # ---- buttons ----------------------------------------------------------------------------
 
@@ -259,26 +224,44 @@ class BotLogic:
         site, _ = self.resolve_site(s, u, args)
         sid = site["id"]
         [overview] = self.summaries.sites([sid])
-        flags = self.store.list_flags(sid)
-        buttons = []
+        flags = self._flags(sid)
+        per_zone = {}
+        for f in flags:
+            per_zone[f.get("zone_id")] = per_zone.get(f.get("zone_id"), 0) + 1
+        zone_taps = [(f"📍 {z['name']}" + (f" ({per_zone[z['id']]})" if per_zone.get(z["id"]) else ""), f"zone {sid} {z['id']}")
+                     for z in self.store.list_zones(sid)]
+        week_row = []
         if overview["latest"]:
             latest, first = overview["latest"]["week"], self._weeks(sid)[0]
-            buttons = self._rows(
-                [(f"📅 Week {latest}", f"week {sid} {latest}"), ("💵 Payment", f"payment {sid} {latest}")],
-                [(f"🚩 Flags ({len(flags)})", f"flags {sid}")]
-                + ([(f"🔍 Week {first} → {latest}", f"compare {sid} {first} {latest}")] if first != latest else []),
-                self._home_row(u, sid, overview=False))
+            week_row = [(f"📅 Week {latest}", f"week {sid} {latest}")] \
+                + ([(f"🔍 Week {first} → {latest}", f"compare {sid} {first} {latest}")] if first != latest else [])
+        buttons = self._rows([(f"🚩 All flags ({len(flags)})", f"flags {sid}")],
+                             *[zone_taps[i:i + 3] for i in range(0, len(zone_taps), 3)],
+                             week_row, self._home_row(u, sid, overview=False))
         return Result(fmt.status(overview, flags), site_id=sid, buttons=buttons)
+
+    def zone(self, s: Sender, args: List[str]) -> Result:
+        """/zone civil 2: that zone's progress (if a camera covers it) and its open flags."""
+        u = self._require(s)
+        site, rest = self.resolve_site(s, u, args)
+        if not rest:
+            raise BotError("Which zone? e.g. /zone 2")
+        z = self._zone(site, rest[0])
+        readings = self.summaries.zone_readings(site["id"], z["camera_id"]) if z.get("camera_id") else []
+        flags = self._flags(site["id"], zone_id=z["id"])
+        taps = [(f"{fmt.flag_icon(f)} #{f['id']}", f"view {f['id']}") for f in flags[:9]]
+        buttons = self._rows(*[taps[i:i + 3] for i in range(0, len(taps), 3)], self._home_row(u, site["id"]))
+        return Result(fmt.zone_view(site["name"], z, readings, flags), site_id=site["id"], buttons=buttons)
 
     def week(self, s: Sender, args: List[str]) -> Result:
         u = self._require(s)
         site, rest = self.resolve_site(s, u, args)
         sid, wk = site["id"], self._week_of(site, rest)
         summary = self._summary(sid, wk)
-        buttons = self._rows(self._prev_next("week", sid, wk),
-                             [("💵 Payment", f"payment {sid} {wk}"), ("🚩 Flags", f"flags {sid} {wk}")],
+        summary = {**summary, "flags": [f for f in summary["flags"] if f["type"] not in HIDDEN_FLAG_TYPES]}
+        buttons = self._rows(self._prev_next("week", sid, wk), [("🚩 Flags this week", f"flags {sid} {wk}")],
                              self._home_row(u, sid))
-        return Result(fmt.week_summary(summary, bool(site.get("area_is_placeholder"))), site_id=sid, buttons=buttons)
+        return Result(fmt.week_summary(summary), site_id=sid, buttons=buttons)
 
     def compare(self, s: Sender, args: List[str]) -> Result:
         u = self._require(s)
@@ -298,40 +281,32 @@ class BotLogic:
         if a == b:
             raise BotError("Pick two different weeks, e.g. /compare 2 6.")
         sa, sb = self._summary(site["id"], a), self._summary(site["id"], b)
-        pays = [p for p in self.store.list_payments(site["id"]) if a < p["week"] <= b]
-        amounts = [float(p["amount"]) for p in pays if p.get("amount") is not None]
-        between = round(sum(amounts), 2) if amounts and len(amounts) == len(pays) else None
-        flags = [f for f in self.store.list_flags(site["id"]) if f.get("week") and a < f["week"] <= b]
+        flags = [f for f in self._flags(site["id"]) if f.get("week") and a < f["week"] <= b]
         sid = site["id"]
         quick = [(label, f"compare {sid} {x} {y}") for label, x, y in
                  (("Last week", weeks[-2], latest), ("Whole project", first, latest)) if (x, y) != (a, b)]
         buttons = self._rows([(f"📅 Week {a}", f"week {sid} {a}"), (f"📅 Week {b}", f"week {sid} {b}")],
                              quick, self._home_row(u, sid))
-        return Result(fmt.compare(site["name"], sa, sb, between, site["currency"], flags), site_id=sid, buttons=buttons)
-
-    def payment(self, s: Sender, args: List[str]) -> Result:
-        u = self._require(s)
-        site, rest = self.resolve_site(s, u, args)
-        sid, wk = site["id"], self._week_of(site, rest)
-        summary = self._summary(sid, wk)
-        totals = self.summaries.payments(sid)["totals"]
-        buttons = self._rows(self._prev_next("payment", sid, wk), [(f"📅 Week {wk} details", f"week {sid} {wk}")],
-                             self._home_row(u, sid))
-        return Result(fmt.payment(summary, totals), site_id=sid, buttons=buttons)
+        return Result(fmt.compare(site["name"], sa, sb, flags), site_id=sid, buttons=buttons)
 
     def flags(self, s: Sender, args: List[str]) -> Result:
+        """/flags [site] [zone 2 | week number | done]."""
         u = self._require(s)
         site, rest = self.resolve_site(s, u, args)
         sid = site["id"]
+        if rest and re.match(r"(?i)^(z|zone)\d*$", rest[0]):
+            token = rest[0] + (rest[1] if re.fullmatch(r"(?i)zone", rest[0]) and len(rest) > 1 else "")
+            return self.zone(s, [sid, token])
         if rest and rest[0].lower() in ("done", "resolved"):
-            done = [f for f in self.store.list_flags(sid, include_resolved=True) if f["resolved"]]
+            done = [f for f in self.store.list_flags(sid, include_resolved=True)
+                    if f["resolved"] and f["type"] not in HIDDEN_FLAG_TYPES]
             done.sort(key=lambda f: str(f.get("resolved_at") or ""), reverse=True)
             buttons = self._rows(*[[(f"✅ #{f['id']}", f"view {f['id']}") for f in done[i:i + 3]]
                                    for i in range(0, min(len(done), 6), 3)],
                                  [("🚩 Open flags", f"flags {sid}")] + self._home_row(u, sid))
             return Result(fmt.resolved_list(site["name"], done), site_id=sid, buttons=buttons)
         week = _int(rest[0], "Week") if rest else None
-        rows = self.store.list_flags(sid, week=week)
+        rows = self._flags(sid, week=week)
         taps = [(f"{fmt.flag_icon(f)} #{f['id']}", f"view {f['id']}") for f in rows[:9]]
         buttons = self._rows(*[taps[i:i + 3] for i in range(0, len(taps), 3)],
                              ([("All weeks", f"flags {sid}")] if week is not None else [])
@@ -394,7 +369,7 @@ class BotLogic:
             raise BotError(str(exc))
         told = len(out.notices)
         done = {"resolve": "✅ Resolved", "reopen": "↩️ Reopened", "note": "💬 Note added"}[verb]
-        header = f"{done}" + (f" · {told} other RTO{'s' if told != 1 else ''} told" if told else "") \
+        header = f"{done}" + (f" · {told} other Lead RTO{'s' if told != 1 else ''} told" if told else "") \
             + " · on the dashboard now\n\n"
         r = self._card(u, out.flag, header)
         r.notify = [notice_message(n) for n in out.notices]
@@ -419,11 +394,8 @@ class BotLogic:
         site, rest = self.resolve_site(s, u, args)
         if len(rest) < 2:
             raise BotError("Usage: /flag &lt;zone&gt; &lt;message&gt; (send a photo with this as its caption to attach it)")
-        zones = {z["id"]: z for z in self.store.list_zones(site["id"])}
-        num = re.sub(r"(?i)^(zone|z)", "", rest[0])
-        zone_id = rest[0].lower() if rest[0].lower() in zones else f"{site['id']}-z{num}"
-        if zone_id not in zones:
-            raise BotError(f"Unknown zone '{fmt.e(rest[0])}'. Zones: " + ", ".join(z.split("-z")[-1] for z in zones))
+        zone = self._zone(site, rest[0])
+        zone_id = zone["id"]
         message = " ".join(rest[1:])
         photo_url = None
         if photo is not None:
@@ -437,9 +409,9 @@ class BotLogic:
                                     "severity": "warning", "source": "telegram", "created_by": s.user_id,
                                     "message": message, "photo_url": photo_url})
         _, notices = self.flag_service.reported(flag, s.user_id, u["name"] or s.name)
-        told = f" and {len(notices)} other RTO{'s' if len(notices) != 1 else ''}" if notices else ""
+        told = f" and {len(notices)} other Lead RTO{'s' if len(notices) != 1 else ''}" if notices else ""
         return Result(f"📍 <b>Report #{flag['id']} saved</b>" + (" 📷" if photo_url else "") + "\n"
-                      f"{fmt.e(site['name'])} · {fmt.e(zones[zone_id]['name'])}\n<i>{fmt.e(message)}</i>\n\n"
+                      f"{fmt.e(site['name'])} · {fmt.e(zone['name'])}\n<i>{fmt.e(message)}</i>\n\n"
                       f"Sent to the dashboard{told}.", site_id=site["id"],
                       notify=[notice_message(n) for n in notices],
                       buttons=[[("Open report", f"view {flag['id']}"), ("🚩 Flags", f"flags {site['id']}")]])
@@ -457,19 +429,22 @@ class BotLogic:
             "start": lambda: self.start(s), "help": lambda: Result(fmt.HELP),
             "sites": lambda: self.sites(s), "status": lambda: self.status(s, args),
             "week": lambda: self.week(s, args), "compare": lambda: self.compare(s, args),
-            "payment": lambda: self.payment(s, args), "flags": lambda: self.flags(s, args),
+            "flags": lambda: self.flags(s, args), "zone": lambda: self.zone(s, args),
             "flag": lambda: self.flag(s, args, photo), "view": lambda: self.view(s, args),
             "resolve": lambda: self.flag_action(s, "resolve", args),
             "reopen": lambda: self.flag_action(s, "reopen", args),
             "note": lambda: self.flag_action(s, "note", args),
             "cancel": lambda: Result("OK, cancelled."),
-            "approve": lambda: self.approve(s, args), "pending": lambda: self.pending(s),
         }
         self.awaiting.pop(s.user_id, None)        # any command ends a "type your note" prompt
         fn = table.get(command)
-        if fn is None:
-            return Result(f"Unknown command /{fmt.e(command)}. /help lists the commands.")
         try:
+            if command != "help":
+                self._require(s)                  # strangers only ever get "not authorised"
+            if fn is None:
+                return Result(f"Unknown command /{fmt.e(command)}. /help lists the commands.")
             return fn()
+        except NotAuthorised as exc:
+            return Result(str(exc))
         except BotError as exc:
             return Result(f"⚠️ {exc}")

@@ -127,7 +127,23 @@ class SiteStore:
             q = q.eq("flag_id", flag_id)
         return q.order("id", desc=True).limit(limit).execute().data
 
-    # ---- Telegram users ---------------------------------------------------
+    # ---- Lead RTO whitelist (the only people who can use the bot) ---------------------------
+    def get_lead_rto(self, user_id: int) -> Optional[dict]:
+        rows = self.db.table("lead_rtos").select("*").eq("telegram_user_id", user_id).execute().data
+        return rows[0] if rows else None
+
+    def add_lead_rto(self, user_id: int, name: str, site_ids: Optional[Sequence[str]] = None,
+                     added_by: Optional[str] = None) -> dict:
+        return self.db.table("lead_rtos").upsert(
+            {"telegram_user_id": user_id, "name": name, "site_ids": list(site_ids) if site_ids else None,
+             "active": True, "added_by": added_by}, on_conflict="telegram_user_id").execute().data[0]
+
+    def list_lead_rtos(self, site_id: Optional[str] = None) -> List[dict]:
+        """Active lead RTOs; with site_id, only those covering that site (site_ids null = every site)."""
+        rows = self.db.table("lead_rtos").select("*").eq("active", True).execute().data
+        return [r for r in rows if site_id is None or not r.get("site_ids") or site_id in r["site_ids"]]
+
+    # ---- Telegram users (old approval flow; kept for history, no longer read by the bot) ---
     def get_tg_user(self, user_id: int) -> Optional[dict]:
         rows = self.db.table("telegram_users").select("*").eq("telegram_user_id", user_id).execute().data
         return rows[0] if rows else None

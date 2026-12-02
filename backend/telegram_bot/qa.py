@@ -16,7 +16,7 @@ from backend.services.summary_service import SummaryService
 
 log = logging.getLogger(__name__)
 
-INSTRUCTION = """You answer questions from a site RTO (the client's site supervisor) in a private
+INSTRUCTION = """You answer questions from the Lead RTO (the client's site supervisor) in a private
 Telegram chat, about ONE construction site. Use ONLY the JSON data supplied.
 
 Rules:
@@ -24,29 +24,27 @@ Rules:
 - If the data does not contain the answer, reply exactly: "not measured" and, in one short sentence,
   say what is missing.
 - No forecasts or predictions ("when will it finish?" -> "not measured: the data has no forecast").
-- Progress is percent cleared/demolished since the camera baseline. Payment = quantity x rate.
+- Progress is percent cleared/demolished since the camera baseline. You have no payment data:
+  payment questions get "not measured: payments are on the dashboard".
 - Mention the confidence score and its reasons when a figure rests on a week with confidence below 80%.
-- Site areas marked area_is_placeholder are not surveyed; say so if the answer depends on them.
 - Be brief: lead with the answer (the number first), then at most 2 short lines of context.
   Plain text, no markdown, no tables, no preamble like "Based on the data"."""
 
 
 def site_context(summaries: SummaryService, site_id: str) -> dict:
     [site] = summaries.sites([site_id])
-    pays = summaries.payments(site_id)
+    pays = summaries.payments(site_id)      # the week rows carry confidence and flags; payment fields are dropped
     weeks = [{
         "week": r["week"], "date": r["date"], "progress_percent": r["progress_percent"],
-        "change_pts": r["delta_percent"], "payment": r["formula"],
+        "change_pts": r["delta_percent"],
         "confidence": r["confidence"]["score"], "confidence_reasons": [x["message"] for x in r["confidence"]["reasons"]],
-        "flags": [f"{f['severity']}: {f['message']}" for f in r["flags"]],
+        "flags": [f"{f['severity']}: {f['message']}" for f in r["flags"] if f["type"] != "payment_mismatch"],
     } for r in pays["rows"]]
     return {
-        "site": {k: site[k] for k in ("id", "name", "description", "payment_unit", "rate_per_unit", "currency",
-                                      "area_m2", "area_is_placeholder", "start_date", "end_date")},
-        "totals": pays["totals"],
+        "site": {k: site[k] for k in ("id", "name", "description", "start_date", "end_date")},
         "weeks": weeks,
         "open_flags": [f"{f['severity']} (week {f.get('week')}): {f['message']}"
-                       for f in summaries.store.list_flags(site_id)],
+                       for f in summaries.store.list_flags(site_id) if f["type"] != "payment_mismatch"],
     }
 
 

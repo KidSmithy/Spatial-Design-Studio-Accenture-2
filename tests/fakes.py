@@ -20,7 +20,9 @@ class FakeStore:
         return self.sites.get(site_id)
 
     def list_zones(self, site_id: str) -> List[dict]:
-        return [{"id": f"{site_id}-z{i}", "site_id": site_id, "name": f"Zone {i}"} for i in range(1, 6)]
+        cams = {1: "cam1", 2: "cam2"} if site_id == "demo" else {}
+        return [{"id": f"{site_id}-z{i}", "site_id": site_id, "name": f"Zone {i}", "camera_id": cams.get(i)}
+                for i in range(1, 6)]
 
     def list_progress(self, site_id: str, with_raw: bool = False) -> List[dict]:
         return sorted((p for p in self.progress if p["site_id"] == site_id), key=lambda p: p["week"])
@@ -87,6 +89,21 @@ class FakeStore:
     def list_flag_updates(self, site_id: str, flag_id: Optional[int] = None, limit: int = 50) -> List[dict]:
         rows = [u for u in self.flag_updates if u["site_id"] == site_id and (flag_id is None or u["flag_id"] == flag_id)]
         return sorted(rows, key=lambda u: -u["id"])[:limit]
+
+    # Lead RTO whitelist -----------------------------------------------------------------------
+    def get_lead_rto(self, user_id: int) -> Optional[dict]:
+        return getattr(self, "lead_rtos", {}).get(user_id)
+
+    def add_lead_rto(self, user_id: int, name: str, site_ids=None, added_by=None) -> dict:
+        if not hasattr(self, "lead_rtos"):
+            self.lead_rtos = {}
+        self.lead_rtos[user_id] = {"telegram_user_id": user_id, "name": name,
+                                   "site_ids": list(site_ids) if site_ids else None, "active": True}
+        return self.lead_rtos[user_id]
+
+    def list_lead_rtos(self, site_id: Optional[str] = None) -> List[dict]:
+        return [r for r in getattr(self, "lead_rtos", {}).values() if r["active"]
+                and (site_id is None or not r["site_ids"] or site_id in r["site_ids"])]
 
     # Telegram users -------------------------------------------------------------------------
     tg_users: dict

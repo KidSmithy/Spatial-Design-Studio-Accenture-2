@@ -16,7 +16,6 @@ from backend.services.site_store import SiteStore
 ACTIONS = ("comment", "resolved", "reopened")
 SOURCES = ("telegram", "dashboard")
 NOTE_MAX = 500
-RTO_ROLES = ("lead_rto", "rto")
 
 
 class FlagError(Exception):
@@ -83,9 +82,9 @@ class FlagService:
         return Outcome(flag, update, self.notices(flag, update, exclude=telegram_user_id))
 
     def notices(self, flag: dict, update: dict, exclude: Optional[int] = None) -> List[Notice]:
-        """Everyone approved for the flag's site (lead RTOs see every site), except the author."""
+        """Every active Lead RTO covering the flag's site, except the author."""
         site = self.store.get_site(flag["site_id"]) or {"name": flag["site_id"]}
-        users = self.store.list_site_users(flag["site_id"], RTO_ROLES)
+        users = self.store.list_lead_rtos(flag["site_id"])
         return [Notice(u["telegram_user_id"], flag, update, site["name"])
                 for u in users if u["telegram_user_id"] != exclude]
 

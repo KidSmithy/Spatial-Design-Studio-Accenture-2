@@ -38,7 +38,7 @@ COMMANDS = [
     ("status", "Latest progress, confidence and flags"),
     ("week", "One week's summary, e.g. /week 4"),
     ("compare", "What changed between two weeks (blank = whole project)"),
-    ("payment", "Quantity x rate = amount, e.g. /payment 4"),
+    ("zone", "One zone's progress and flags, e.g. /zone 2"),
     ("flags", "Open flags; tap one to resolve or comment"),
     ("resolve", "Close a flag with a note, e.g. /resolve 12 cleared"),
     ("note", "Comment on a flag, e.g. /note 12 contractor says Friday"),
@@ -108,7 +108,8 @@ class BotRuntime:
         last = self.logic.last_site.get(user_id)
         if last:
             return last
-        sites = self.store.tg_user_sites(user_id)
+        u = self.store.get_lead_rto(user_id)
+        sites = self.logic.site_ids_for(u) if u else []
         return sites[0] if len(sites) == 1 else None
 
     async def log_inbound(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
