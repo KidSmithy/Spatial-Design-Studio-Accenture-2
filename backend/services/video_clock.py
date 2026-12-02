@@ -110,16 +110,16 @@ class VideoClock:
     # ---- state ------------------------------------------------------------------------------
 
     def _video_meta(self) -> Tuple[int, float]:
-        if not self.camera.path.exists():
-            raise FileNotFoundError(f"Source video file not found at: {self.camera.path}")
-        cap = cv2.VideoCapture(str(self.camera.path))
+        from backend.services import media_store
+        local_path = media_store.ensure_source_video(self.camera.gcs_key, self.camera.path)
+        cap = cv2.VideoCapture(str(local_path))
         if not cap.isOpened():
-            raise RuntimeError(f"Unable to open video source: {self.camera.path}")
+            raise RuntimeError(f"Unable to open video source: {local_path}")
         frames = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
         fps = float(cap.get(cv2.CAP_PROP_FPS))
         cap.release()
         if frames <= 0:
-            raise RuntimeError(f"Video has no frames: {self.camera.path}")
+            raise RuntimeError(f"Video has no frames: {local_path}")
         return frames, fps
 
     def _load(self) -> ClockState:
@@ -157,14 +157,16 @@ class VideoClock:
     # ---- reading timestamps -----------------------------------------------------------------
 
     def _grab_jpeg(self, frame: int, enhanced: bool = False) -> bytes:
-        cap = cv2.VideoCapture(str(self.camera.path))
+        from backend.services import media_store
+        local_path = media_store.ensure_source_video(self.camera.gcs_key, self.camera.path)
+        cap = cv2.VideoCapture(str(local_path))
         if not cap.isOpened():
-            raise RuntimeError(f"Unable to open video source: {self.camera.path}")
+            raise RuntimeError(f"Unable to open video source: {local_path}")
         cap.set(cv2.CAP_PROP_POS_FRAMES, frame)
         ok, image = cap.read()
         cap.release()
         if not ok or image is None:
-            raise ClockError(f"{self.camera.id}: could not read frame {frame} of {self.camera.path}")
+            raise ClockError(f"{self.camera.id}: could not read frame {frame} of {local_path}")
         if enhanced:
             # A different view of the same frame: 2x upscale with local contrast enhancement
             image = cv2.resize(image, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)

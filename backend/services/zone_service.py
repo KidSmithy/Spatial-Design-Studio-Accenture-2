@@ -93,9 +93,10 @@ class ZoneService:
             return out_path
 
         sec = self.date_to_second(zone, day)
+        video_file = media_store.ensure_source_video(zone.gcs_video_key, zone.video_path)
         ffmpeg_exe = self._ffmpeg()
         cmd = [
-            ffmpeg_exe, "-y", "-ss", str(sec), "-i", str(zone.video_path),
+            ffmpeg_exe, "-y", "-ss", str(sec), "-i", str(video_file),
             "-frames:v", "1", "-q:v", "2", str(out_path)
         ]
         result = subprocess.run(cmd, capture_output=True, text=True)
@@ -130,11 +131,12 @@ class ZoneService:
 
         sec = self.date_to_second(zone, day)
         start_sec = max(0.0, sec - 1.25)
+        video_file = media_store.ensure_source_video(zone.gcs_video_key, zone.video_path)
         ffmpeg_exe = self._ffmpeg()
         temp_path = clips_dir / f"tmp_{clip_name}"
 
         cmd = [
-            ffmpeg_exe, "-y", "-ss", str(start_sec), "-i", str(zone.video_path),
+            ffmpeg_exe, "-y", "-ss", str(start_sec), "-i", str(video_file),
             "-t", "2.5", "-vf", "scale=min(1280\\,iw):-2",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "26",
             "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an",

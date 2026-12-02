@@ -20,12 +20,20 @@ if env_path.exists():
 else:
     load_dotenv()
 
+# USE_SYSTEM_CERTS=1 makes every HTTPS client (Supabase, Telegram, Google) trust the operating
+# system's certificate store instead of the bundled one. Needed on networks that inspect TLS
+# (antivirus, company proxy), where the bundled list fails with CERTIFICATE_VERIFY_FAILED.
+if os.getenv("USE_SYSTEM_CERTS", "").strip().lower() in ("1", "true", "yes"):
+    import truststore
+    truststore.inject_into_ssl()
+
 
 class CameraConfig(BaseModel):
     """One camera feed. Cameras carry equal weight; order only decides display order."""
     id: str
     label: str
     path: Path
+    gcs_key: str = ""
 
 
 class ZoneConfig(BaseModel):
@@ -39,10 +47,21 @@ class ZoneConfig(BaseModel):
     active_start_sec: float  # Start of active demolition footage (skipping title)
     active_end_sec: float    # End of active demolition footage (skipping outro)
     milestone_interval_days: int = 7
+    # Payment defaults, used only the first time a site is written to the Supabase `sites` table
+    # (backend/scripts/seed_supabase.py). After that the table is the source of truth and can be edited.
+    use_case: str = "clearance"          # clearance | earthworks
+    payment_unit: str = "m2"             # m2 (area cleared) | m3 (volume excavated, needs a depth)
+    placeholder_area_m2: float           # NOT surveyed: a demo figure until a real area is entered
+    placeholder_zone_count: int          # the site is split into this many equal placeholder zones
+
+    @property
+    def gcs_video_key(self) -> str:
+        """GCS key for the source video, e.g. 'source_videos/spidle_hall.mp4'."""
+        return f"source_videos/{self.video_filename}"
 
     @property
     def video_path(self) -> Path:
-        return PROJECT_ROOT / self.video_filename
+        return Path(tempfile.gettempdir()) / "spatial-design-studio-scratch" / "videos" / self.video_filename
 
 
 class Settings(BaseSettings):
@@ -59,6 +78,7 @@ class Settings(BaseSettings):
     CLIPS_DIR: Path = SCRATCH_DIR / "clips"
     FRAMES_DIR: Path = SCRATCH_DIR / "frames"
     BASELINES_DIR: Path = SCRATCH_DIR / "baselines"
+    VIDEOS_DIR: Path = SCRATCH_DIR / "videos"
 
     # Demolition & Clearance Project Sites
     ZONES: dict[str, ZoneConfig] = {
@@ -72,6 +92,8 @@ class Settings(BaseSettings):
             active_start_sec=0.0,
             active_end_sec=0.0,
             milestone_interval_days=7,
+            placeholder_area_m2=21_000.0,
+            placeholder_zone_count=6,
         ),
         "spidle": ZoneConfig(
             id="spidle",
@@ -83,6 +105,8 @@ class Settings(BaseSettings):
             active_start_sec=5.0,
             active_end_sec=56.5,
             milestone_interval_days=7,
+            placeholder_area_m2=3_000.0,
+            placeholder_zone_count=5,
         ),
         "cambridge": ZoneConfig(
             id="cambridge",
@@ -94,6 +118,23 @@ class Settings(BaseSettings):
             active_start_sec=5.5,
             active_end_sec=85.0,
             milestone_interval_days=7,
+            placeholder_area_m2=5_000.0,
+            placeholder_zone_count=5,
+        ),
+        "huntington": ZoneConfig(
+            id="huntington",
+            name="Huntington Apartments Civil Substructure",
+            description="Huntington Apartments civil excavation, 3-tone soil strata progression, and concrete foundation slab (October 2025 – February 2026)",
+            video_filename="huntington.mp4",
+            start_date="2025-10-15",
+            end_date="2026-02-12",
+            active_start_sec=10.0,
+            active_end_sec=70.0,
+            milestone_interval_days=12,
+            use_case="earthworks",
+            payment_unit="m3",           # volume excavated: needs excavation_depth_m on the site row
+            placeholder_area_m2=4_000.0,
+            placeholder_zone_count=4,
         ),
     }
 
@@ -117,8 +158,18 @@ class Settings(BaseSettings):
 
     # Camera feeds. Dates, coverage and gaps are read from the footage itself, not set here.
     CAMERAS: List[CameraConfig] = [
-        CameraConfig(id="cam1", label="Camera 1", path=PROJECT_ROOT / "video1.mp4"),
-        CameraConfig(id="cam2", label="Camera 2", path=PROJECT_ROOT / "video2.mp4"),
+        CameraConfig(
+            id="cam1",
+            label="Camera 1",
+            path=Path(tempfile.gettempdir()) / "spatial-design-studio-scratch" / "videos" / "video1.mp4",
+            gcs_key="source_videos/video1.mp4",
+        ),
+        CameraConfig(
+            id="cam2",
+            label="Camera 2",
+            path=Path(tempfile.gettempdir()) / "spatial-design-studio-scratch" / "videos" / "video2.mp4",
+            gcs_key="source_videos/video2.mp4",
+        ),
     ]
 
     def get_cameras(self, zone_id: Optional[str] = None) -> List[CameraConfig]:
@@ -131,6 +182,7 @@ class Settings(BaseSettings):
                     id="spidle_cam",
                     label="Spidle Hall Demolition Camera",
                     path=zone.video_path,
+                    gcs_key=zone.gcs_video_key,
                 )
             ]
         elif zone.id == "cambridge":
@@ -139,6 +191,16 @@ class Settings(BaseSettings):
                     id="cambridge_cam",
                     label="Cambridge Hall Demolition Camera",
                     path=zone.video_path,
+                    gcs_key=zone.gcs_video_key,
+                )
+            ]
+        elif zone.id == "huntington":
+            return [
+                CameraConfig(
+                    id="huntington_cam",
+                    label="Huntington Substructure Camera",
+                    path=zone.video_path,
+                    gcs_key=zone.gcs_video_key,
                 )
             ]
         return self.CAMERAS
@@ -179,6 +241,42 @@ class Settings(BaseSettings):
     GCS_BUCKET: str = os.getenv("GCS_BUCKET", "")
     GCP_PROJECT_ID: str = os.getenv("GCP_PROJECT_ID", "")
 
+    # Payments: quantity x rate = amount payable. The rate here is only the default for a new site;
+    # each site's own rate lives in the Supabase `sites` table.
+    DEFAULT_RATE_PER_UNIT: float = float(os.getenv("DEFAULT_RATE_PER_UNIT", "100"))
+    DEFAULT_CURRENCY: str = "SGD"
+
+    # Confidence meter (backend/services/confidence_service.py): starts at 100, each issue subtracts
+    # its penalty, floored at 0. A camera is penalised once, for its most serious issue.
+    CONFIDENCE_PENALTY_NO_FOOTAGE: int = 25      # a configured camera has no frame this week
+    CONFIDENCE_PENALTY_NOT_IN_VIEW: int = 25     # the camera's frame does not show the site
+    CONFIDENCE_PENALTY_OCCLUDED: int = 20        # foreground objects hide a quarter or more of the ground
+    CONFIDENCE_PENALTY_SINGLE_SOURCE: int = 15   # only one camera reading counted
+    CONFIDENCE_PENALTY_DISPUTE: int = 25         # cameras disagree by more than DISPARITY_THRESHOLD
+    CONFIDENCE_PENALTY_REVISED: int = 5          # cameras disagreed and were re-checked against each other
+    CONFIDENCE_PENALTY_PROGRESS_DROP: int = 10   # a camera reported less cleared ground than last week
+
+    # Telegram bot (backend/telegram_bot/). Secrets come from .env only.
+    TELEGRAM_BOT_TOKEN: str = os.getenv("TELEGRAM_BOT_TOKEN", "")
+    TELEGRAM_WEBHOOK_SECRET: str = os.getenv("TELEGRAM_WEBHOOK_SECRET", "")
+    PUBLIC_BASE_URL: str = os.getenv("PUBLIC_BASE_URL", "")
+    LEAD_RTO_TELEGRAM_IDS: str = os.getenv("LEAD_RTO_TELEGRAM_IDS", "")  # comma-separated user ids
+    # Free-text answers try GEMINI_MODEL first, then these when it is overloaded (503) or too slow.
+    BOT_QA_FALLBACK_MODELS: List[str] = ["gemini-3.7-flash", "gemini-3.5-flash-lite"]
+    BOT_QA_TIMEOUT_SECONDS: int = 25        # per model attempt
+
+    # Anomaly flags (backend/services/anomaly_service.py). Monitoring of what was measured, not prediction.
+    ANOMALY_TRAILING_WEEKS: int = 3           # pace = mean weekly gain over this many previous weeks
+    ANOMALY_SLOWDOWN_RATIO: float = 0.5       # flag a week whose gain is below this share of the pace...
+    ANOMALY_MIN_PACE_PTS: float = 2.0         # ...but only when the pace was at least this many pts/week
+    ANOMALY_STALL_WEEKS: int = 4              # flag this many weeks in a row with (almost) no gain...
+    ANOMALY_STALL_EPSILON_PTS: float = 0.5    # ..."almost no gain" = below this many pts
+    ANOMALY_COMPLETE_PCT: float = 99.0        # at or above this, a site is finished: no slowdown/stall flags
+    ANOMALY_SPIKE_PTS: float = 30.0           # a single-week gain this large is flagged for checking before payment
+    ANOMALY_REGRESSION_PTS: float = 5.0       # measured progress this far below what was already counted payable (noise is ~±5)
+    ANOMALY_LOW_CONFIDENCE: int = 60          # a payable week at or below this confidence is flagged
+    ANOMALY_AMOUNT_TOLERANCE: float = 1.0     # issued amount vs recomputed amount, in currency units
+
     # Agent & AI Engine
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
     GEMINI_MODEL: str = "gemini-3.8-flash"
@@ -206,3 +304,4 @@ settings.SCRATCH_DIR.mkdir(parents=True, exist_ok=True)
 settings.CLIPS_DIR.mkdir(parents=True, exist_ok=True)
 settings.FRAMES_DIR.mkdir(parents=True, exist_ok=True)
 settings.BASELINES_DIR.mkdir(parents=True, exist_ok=True)
+settings.VIDEOS_DIR.mkdir(parents=True, exist_ok=True)

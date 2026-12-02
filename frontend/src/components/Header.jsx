@@ -48,9 +48,10 @@ export default function Header({
 
   const navItems = [
     { id: 'overview', label: 'Overview' },
-    { id: 'insights', label: 'Insights' },
+    { id: 'insights', label: siteId === 'huntington' ? 'Soil Strata & Slab' : 'Insights' },
     { id: 'daily-inspection', label: 'Daily Inspection' },
     { id: 'baseline', label: 'Baseline' },
+    { id: 'flags', label: 'Flags' },
   ];
 
   return (

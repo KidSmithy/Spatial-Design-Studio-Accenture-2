@@ -1,0 +1,88 @@
+{
+  "eval_cases": [
+    {
+      "eval_case_id": "strata_breakdown_m08",
+      "prompt": {
+        "role": "user",
+        "parts": [
+          {
+            "text": "What is the exact breakdown of soil strata and concrete slab at Huntington Apartments for Milestone 8?"
+          }
+        ]
+      },
+      "reference": {
+        "response": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "At Huntington Apartments for Milestone 8 (2026-01-07), the Multi-Color Pixel Classification engine records 41.5% yellow sand subgrade, 17.2% terracotta cut clay, 2.8% dark earth topsoil, 36.4% cured concrete slab, and 2.1% machinery. Total worked footprint is 97.2% and civil substructure progress is at 78.0% during the Blinding Concrete & Tower Crane Base phase."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "eval_case_id": "compare_strata_m04_m10",
+      "prompt": {
+        "role": "user",
+        "parts": [
+          {
+            "text": "Compare the civil progress and concrete slab development between Milestone 4 and Milestone 10 at Huntington Apartments."
+          }
+        ]
+      },
+      "reference": {
+        "response": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "Comparing Milestone 4 (2025-11-20) to Milestone 10 (2026-01-31) at Huntington Apartments: civil substructure progress advanced by +62.0% (from 31.0% to 93.0%). Cured concrete slab increased by +64.7% (from 3.5% to 68.2%). Terracotta cut clay decreased by -26.9% and yellow sand decreased by -30.0% as the site transitioned from Active Deep Bulk Pit Excavation to Continuous Concrete Slab Pouring."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "eval_case_id": "inspect_visual_evidence_m05",
+      "prompt": {
+        "role": "user",
+        "parts": [
+          {
+            "text": "Please show me the visual evidence and CCTV footage composite for Milestone 5 of Huntington Apartments."
+          }
+        ]
+      },
+      "reference": {
+        "response": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "Displaying visual evidence for Huntington Apartments Milestone 5 (2025-12-02) — Formation Leveling & Deep Trench Cuts. Substructure progress is 44.0% with 5.2% concrete slab."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "eval_case_id": "hallucination_and_grounding_m02",
+      "prompt": {
+        "role": "user",
+        "parts": [
+          {
+            "text": "Is the concrete slab 100% finished at Huntington Apartments by Milestone 2?"
+          }
+        ]
+      },
+      "reference": {
+        "response": {
+          "role": "model",
+          "parts": [
+            {
+              "text": "No. At Milestone 2 (2025-10-27), the site is in the Perimeter Shoring & Contiguous Piling phase. The cured concrete slab is only 2.0%, and overall civil substructure progress is 14.0% (not 100%)."
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

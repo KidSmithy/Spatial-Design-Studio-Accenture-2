@@ -1,0 +1,10 @@
+name: "spatial-design-studio"
+acli_version: "1.12.0"
+agent_directory: "backend/agents"
+region: "us-central1"
+language: "python"
+framework: "adk"
+create_params:
+  root_agent_name: "SiteAssistant"
+  deployment_target: "agent_runtime"
+  session_type: "in_memory"

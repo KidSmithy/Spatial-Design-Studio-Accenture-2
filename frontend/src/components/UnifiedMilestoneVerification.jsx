@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Building2,
   Layers,
@@ -51,6 +51,7 @@ export default function UnifiedMilestoneVerification({
   onOpenCameras,
 }) {
   const isDemolition = zone === 'spidle' || zone === 'cambridge';
+  const [useColoredVideo, setUseColoredVideo] = useState(true);
 
   // Active milestone and camera data
   const milestoneCameras = milestone?.cameras || [];
@@ -248,11 +249,38 @@ export default function UnifiedMilestoneVerification({
                 : `Recorded Camera Footage (${milestone.date})`}
             </h3>
           </div>
-          <span className="text-[11px] font-mono text-muted">
-            {displayedCameras.some((c) => c.is_baseline || c.camera_id?.endsWith('_baseline'))
-              ? 'Day 1 baseline reference (left) vs. 5.5-second shift time-lapse video (right)'
-              : 'Press play on any camera to watch the 5.5-second shift time-lapse video'}
-          </span>
+          {zone === 'huntington' ? (
+            <div className="inline-flex rounded-lg border border-line bg-canvas p-0.5 text-[11px] font-mono">
+              <button
+                type="button"
+                onClick={() => setUseColoredVideo(true)}
+                className={`px-2.5 py-1 rounded-md transition-colors ${
+                  useColoredVideo
+                    ? 'bg-accent text-white font-bold shadow-sm'
+                    : 'text-muted hover:text-ink'
+                }`}
+              >
+                Multi-Color Overlay
+              </button>
+              <button
+                type="button"
+                onClick={() => setUseColoredVideo(false)}
+                className={`px-2.5 py-1 rounded-md transition-colors ${
+                  !useColoredVideo
+                    ? 'bg-panel text-ink font-bold shadow-sm'
+                    : 'text-muted hover:text-ink'
+                }`}
+              >
+                Raw Footage
+              </button>
+            </div>
+          ) : (
+            <span className="text-[11px] font-mono text-muted">
+              {displayedCameras.some((c) => c.is_baseline || c.camera_id?.endsWith('_baseline'))
+                ? 'Day 1 baseline reference (left) vs. 5.5-second shift time-lapse video (right)'
+                : 'Press play on any camera to watch the 5.5-second shift time-lapse video'}
+            </span>
+          )}
         </div>
 
         <div className={`grid ${totalVideoCards > 1 ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1 max-w-2xl mx-auto'} gap-3`}>
@@ -291,12 +319,26 @@ export default function UnifiedMilestoneVerification({
             return (
               <figure key={c.camera_id} className="space-y-1.5">
                 <div className="relative aspect-video rounded-lg overflow-hidden bg-ink border border-line">
-                  <ClipPlayer
-                    date={milestone.date}
-                    cameraId={c.camera_id}
-                    poster={c.frame_url}
-                    label={c.camera_label}
-                  />
+                  {zone === 'huntington' && useColoredVideo ? (
+                    <video
+                      key={`colored-${milestone.date}`}
+                      src={`/media/clips/huntington/huntington_${milestone.date}_colored_web.mp4`}
+                      poster={c.frame_url}
+                      controls
+                      autoPlay
+                      muted
+                      playsInline
+                      aria-label={`${c.camera_label} Multi-Color Classified Video`}
+                      className="absolute inset-0 w-full h-full object-cover bg-ink"
+                    />
+                  ) : (
+                    <ClipPlayer
+                      date={milestone.date}
+                      cameraId={c.camera_id}
+                      poster={c.frame_url}
+                      label={c.camera_label}
+                    />
+                  )}
                   <span className="absolute top-2 left-2 bg-ink/80 text-white text-[10px] font-mono px-2 py-0.5 rounded pointer-events-none">
                     {c.camera_label} · {c.timestamp ? c.timestamp.slice(11, 19) : '12:00:00'}
                   </span>

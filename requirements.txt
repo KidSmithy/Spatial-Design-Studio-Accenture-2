@@ -9,3 +9,5 @@ opencv-python==5.0.0.93
 pillow==13.0.0
 supabase==2.34.1
 google-cloud-storage==3.17.1
+truststore==0.10.4
+python-telegram-bot==21.11.1

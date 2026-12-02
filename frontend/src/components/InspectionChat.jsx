@@ -176,7 +176,7 @@ export default function InspectionChat({ selectedDate, onInvestigate }) {
       >
         <p className="text-[11px] text-muted font-mono flex items-center gap-1.5">
           <CalendarDays className="w-3.5 h-3.5 text-accent" />
-          {selectedDate ? `Asking about ${selectedDate}. Change the date in Daily Footage above.` : 'Pick a date in Daily Footage above first.'}
+          {selectedDate ? `Asking about ${selectedDate}. Change the date in Site Change Analysis above.` : 'Pick a date in Site Change Analysis above first.'}
         </p>
         <div className="flex gap-2">
           <label htmlFor="inspection-input" className="sr-only">

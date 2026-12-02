@@ -18,7 +18,8 @@ const CAMERA_STATIONS = [
   { label: 'CAM 01', x: 75, y: 350, angle: 35, site: 'civil', zone: 'cam1' },
   { label: 'CAM 02', x: 385, y: 470, angle: -65, site: 'civil', zone: 'cam2' },
   { label: 'CAM 03', x: 385, y: 285, angle: -125, site: 'spidle', zone: 'spidle_cam' },
-  { label: 'CAM 04', x: 885, y: 260, angle: -105, site: 'cambridge', zone: 'cambridge_cam' },
+  { label: 'CAM 04', x: 885, y: 200, angle: -105, site: 'cambridge', zone: 'cambridge_cam' },
+  { label: 'CAM 05', x: 915, y: 460, angle: -135, site: 'huntington', zone: 'huntington_cam' },
 ];
 const CONTOUR = '#A58B68';
 const FONT = 'ui-monospace, Consolas, Menlo, monospace';
@@ -140,16 +141,20 @@ const toward = (p, t) => [pitCentre[0] + (p[0] - pitCentre[0]) * t, pitCentre[1]
 const pitInner = pit.map((p) => toward(p, 0.72));
 const pts = (arr) => arr.map((p) => p.join(',')).join(' ');
 
-const Road = ({ d, w = 36 }) => (
+const RoadLayer = ({ paths, w = 36 }) => (
   <>
-    <path d={d} fill="none" stroke={INK} strokeWidth={w + 2} />
-    <path d={d} fill="none" stroke="#EDE8D8" strokeWidth={w} />
+    {paths.map((d) => (
+      <path key={`out-${d}`} d={d} fill="none" stroke={INK} strokeWidth={w + 2} strokeLinejoin="miter" />
+    ))}
+    {paths.map((d) => (
+      <path key={`in-${d}`} d={d} fill="none" stroke="#EDE8D8" strokeWidth={w} strokeLinejoin="miter" />
+    ))}
   </>
 );
 
 // Everything drawn beneath the clickable layer
 function Scenery() {
-  const roads = ['M500 490 V 320', 'M500 320 H 392', 'M500 420 H 390', 'M500 420 H 750', 'M750 420 V 490'];
+  const roads = ['M500 490 V 320 H 392', 'M390 420 H 750 V 490'];
 
   return (
     <>
@@ -210,9 +215,7 @@ function Scenery() {
       <T x="690" y="436" fontSize="7.5" fill={WATER}>UG WATER Ø100</T>
 
       {/* Haul roads */}
-      {roads.map((d) => (
-        <Road key={d} d={d} />
-      ))}
+      <RoadLayer paths={roads} />
       {[
         '500,372 494,384 506,384',
         '446,320 458,314 458,326',
@@ -222,7 +225,7 @@ function Scenery() {
       ].map((p) => (
         <polygon key={p} points={p} fill={INK} />
       ))}
-      <T x="507" y="345" fontSize="7.5">HAUL ROUTE</T>
+      <T x="442" y="374" fontSize="7.5" textAnchor="middle">HAUL ROUTE</T>
 
       {/* ---------- 1. Excavation ---------- */}
       <polygon points={pts(pit)} fill="url(#earth)" stroke={INK} strokeWidth="2" strokeLinejoin="round" />
@@ -277,29 +280,29 @@ function Scenery() {
 
       {/* Demolition Contractor Field Compound (Office / Welfare Cabins) */}
       {[
-        [800, 136, 'DEMO HQ'],
-        [842, 136, 'RTO CABIN'],
-        [884, 136, 'SAFETY/FA'],
-        [800, 158, 'MESS RM'],
-        [842, 158, 'AIR SENSOR'],
-        [884, 158, 'DECON/WC'],
+        [760, 114, 'DEMO HQ'],
+        [802, 114, 'RTO CABIN'],
+        [844, 114, 'SAFETY/FA'],
+        [760, 135, 'MESS RM'],
+        [802, 135, 'AIR SENSOR'],
+        [844, 135, 'DECON/WC'],
       ].map(([x, y, label]) => (
         <g key={`${x}-${y}`}>
-          <rect x={x} y={y} width="38" height="18" fill="url(#hatch)" fillOpacity="0.5" stroke={INK} strokeWidth="1" />
-          <rect x={x + 2} y={y + 4} width="34" height="9" fill="#FBFAF6" />
-          <T x={x + 19} y={y + 11} fontSize="5.5" textAnchor="middle" fontWeight="700">{label}</T>
+          <rect x={x} y={y} width="38" height="17" fill="url(#hatch)" fillOpacity="0.5" stroke={INK} strokeWidth="1" />
+          <rect x={x + 2} y={y + 3.5} width="34" height="9" fill="#FBFAF6" />
+          <T x={x + 19} y={y + 10.5} fontSize="5.5" textAnchor="middle" fontWeight="700">{label}</T>
         </g>
       ))}
-      <T x="861" y="186" fontSize="6.5" textAnchor="middle">DEMOLITION CONTRACTOR FIELD STATION</T>
+      <T x="821" y="162" fontSize="6" textAnchor="middle">DEMOLITION CONTRACTOR FIELD STATION</T>
 
       {/* Demolition Staging & Sorting Yard (Asphalt / Crushed-rock pad) */}
-      <polygon points="630,195 905,195 905,435 630,435" fill="#F7F5EE" stroke={INK} strokeWidth="1" strokeDasharray="5 3" />
-      <T x="767" y="208" fontSize="7" textAnchor="middle" fontWeight="700" letterSpacing="1">DEMOLITION STAGING & RECYCLING YARD</T>
+      <polygon points="625,172 905,172 905,272 625,272" fill="#F7F5EE" stroke={INK} strokeWidth="1" strokeDasharray="5 3" />
+      <T x="765" y="183" fontSize="6.5" textAnchor="middle" fontWeight="700" letterSpacing="1">DEMOLITION STAGING & RECYCLING YARD</T>
 
       {/* Cambridge Residence Hall Building Footprint (L-Shaped Masonry Dormitory) */}
       {/* Outer L-shaped Demolition footprint */}
       <polygon
-        points="540,132 730,132 730,195 620,195 620,370 540,370"
+        points="540,132 720,132 720,172 615,172 615,268 540,268"
         fill="url(#demohatch)"
         stroke={INK}
         strokeWidth="2.2"
@@ -307,130 +310,195 @@ function Scenery() {
       />
       {/* Mansard roof green band / eaves detailing */}
       <polygon
-        points="540,132 730,132 730,144 552,144 552,370 540,370"
+        points="540,132 720,132 720,142 550,142 550,268 540,268"
         fill="rgba(74,124,89,0.22)"
         stroke={GREEN}
         strokeWidth="0.8"
       />
       <polygon
-        points="718,132 730,132 730,195 718,195"
+        points="710,132 720,132 720,172 710,172"
         fill="rgba(74,124,89,0.22)"
         stroke={GREEN}
         strokeWidth="0.8"
       />
       <polygon
-        points="608,195 620,195 620,370 608,370"
+        points="605,172 615,172 615,268 605,268"
         fill="rgba(74,124,89,0.22)"
         stroke={GREEN}
         strokeWidth="0.8"
       />
       {/* Roof hip & ridge drafting lines */}
-      <line x1="540" y1="132" x2="570" y2="155" stroke={INK} strokeWidth="0.7" strokeDasharray="3 2" />
-      <line x1="730" y1="132" x2="710" y2="155" stroke={INK} strokeWidth="0.7" strokeDasharray="3 2" />
-      <line x1="570" y1="155" x2="710" y2="155" stroke={INK} strokeWidth="0.8" strokeDasharray="6 3" />
-      <line x1="580" y1="155" x2="580" y2="350" stroke={INK} strokeWidth="0.8" strokeDasharray="6 3" />
-      <line x1="540" y1="370" x2="580" y2="350" stroke={INK} strokeWidth="0.7" strokeDasharray="3 2" />
-      <line x1="620" y1="370" x2="580" y2="350" stroke={INK} strokeWidth="0.7" strokeDasharray="3 2" />
+      <line x1="540" y1="132" x2="568" y2="152" stroke={INK} strokeWidth="0.7" strokeDasharray="3 2" />
+      <line x1="720" y1="132" x2="700" y2="152" stroke={INK} strokeWidth="0.7" strokeDasharray="3 2" />
+      <line x1="568" y1="152" x2="700" y2="152" stroke={INK} strokeWidth="0.8" strokeDasharray="6 3" />
+      <line x1="578" y1="152" x2="578" y2="252" stroke={INK} strokeWidth="0.8" strokeDasharray="6 3" />
+      <line x1="540" y1="268" x2="578" y2="252" stroke={INK} strokeWidth="0.7" strokeDasharray="3 2" />
+      <line x1="615" y1="268" x2="578" y2="252" stroke={INK} strokeWidth="0.7" strokeDasharray="3 2" />
 
-      {/* Structural Dormitory Room Bays (Bays 1 - 5) */}
-      {[175, 215, 255, 295, 335].map((y, idx) => (
+      {/* Structural Dormitory Room Bays (Bays 1 - 4) */}
+      {[162, 188, 214, 240].map((y, idx) => (
         <g key={y}>
-          <line x1="540" y1={y} x2="620" y2={y} stroke={INK} strokeWidth="0.7" strokeDasharray="3 2" />
-          <T x="546" y={y - 4} fontSize="5" fill="#666">BAY 0{idx + 1}</T>
+          <line x1="540" y1={y} x2="615" y2={y} stroke={INK} strokeWidth="0.7" strokeDasharray="3 2" />
+          <T x="546" y={y - 3} fontSize="4.8" fill="#666">BAY 0{idx + 1}</T>
         </g>
       ))}
-      <line x1="675" y1="132" x2="675" y2="195" stroke={INK} strokeWidth="0.7" strokeDasharray="3 2" />
-      <T x="675" y="150" fontSize="5.5" textAnchor="middle" fill="#666">NORTH WING</T>
+      <line x1="668" y1="132" x2="668" y2="172" stroke={INK} strokeWidth="0.7" strokeDasharray="3 2" />
+      <T x="668" y="148" fontSize="5" textAnchor="middle" fill="#666">NORTH WING</T>
 
       {/* Cambridge Hall text labels */}
-      <rect x="548" y="228" width="64" height="42" fill="#FFFFFF" fillOpacity="0.88" stroke={INK} strokeWidth="0.8" />
-      <T x="580" y="240" fontSize="7.5" textAnchor="middle" fontWeight="700">CAMBRIDGE HALL</T>
-      <T x="580" y="250" fontSize="6" textAnchor="middle" fill="#B93829" fontWeight="700">4-STOREY RESIDENCE</T>
-      <T x="580" y="259" fontSize="5.5" textAnchor="middle">(FULL DEMOLITION)</T>
-      <T x="580" y="267" fontSize="5" textAnchor="middle" fill="#666">EGL 96.40 • HT 16.5m</T>
+      <rect x="546" y="190" width="63" height="38" fill="#FFFFFF" fillOpacity="0.88" stroke={INK} strokeWidth="0.8" />
+      <T x="577.5" y="201" fontSize="7" textAnchor="middle" fontWeight="700">CAMBRIDGE HALL</T>
+      <T x="577.5" y="210" fontSize="5.5" textAnchor="middle" fill="#B93829" fontWeight="700">4-STOREY RESIDENCE</T>
+      <T x="577.5" y="218" fontSize="5" textAnchor="middle">(FULL DEMOLITION)</T>
+      <T x="577.5" y="225" fontSize="4.6" textAnchor="middle" fill="#666">EGL 96.40 • HT 16.5m</T>
 
       {/* Active Teardown Bite Face & Drop Zone */}
       <path
-        d="M 620,265 C 612,275 610,290 614,305 C 610,318 615,330 620,340"
+        d="M 615,205 C 609,213 608,224 611,234 C 608,243 611,252 615,259"
         stroke="#B93829"
-        strokeWidth="2.5"
+        strokeWidth="2.2"
         strokeDasharray="4 2"
         fill="none"
       />
       {/* Exclusion drop radius arc */}
       <path
-        d="M 620,245 A 70 70 0 0 1 620,365"
+        d="M 615,192 A 44 44 0 0 1 615,268"
         fill="rgba(200,90,50,0.08)"
         stroke={ACCENT}
         strokeWidth="1.2"
         strokeDasharray="5 3"
       />
-      <T x="655" y="305" fontSize="6" fill={ACCENT} fontWeight="700">EXCLUSION ZONE</T>
-      <T x="655" y="314" fontSize="5" fill={ACCENT}>R=15m COLLAPSE RADIUS</T>
+      <T x="650" y="253" fontSize="5.5" fill={ACCENT} fontWeight="700">EXCLUSION ZONE</T>
+      <T x="650" y="261" fontSize="4.8" fill={ACCENT}>R=15m COLLAPSE RADIUS</T>
 
       {/* HRD-01: High-Reach Demolition Excavator (CAT 340 UHD, 28m Telescopic Boom) */}
       <g stroke={INK} strokeWidth="1">
         {/* Crawler treads */}
-        <rect x="682" y="286" width="30" height="20" fill="#2C3E50" rx="3" />
-        <line x1="682" y1="293" x2="712" y2="293" stroke="#F2B705" strokeWidth="2" />
-        <line x1="682" y1="300" x2="712" y2="300" stroke="#F2B705" strokeWidth="2" />
+        <rect x="682" y="226" width="28" height="18" fill="#2C3E50" rx="3" />
+        <line x1="682" y1="232" x2="710" y2="232" stroke="#F2B705" strokeWidth="2" />
+        <line x1="682" y1="238" x2="710" y2="238" stroke="#F2B705" strokeWidth="2" />
         {/* Cab and rotating house */}
-        <rect x="688" y="288" width="18" height="15" fill="#F2B705" />
-        <rect x="686" y="290" width="7" height="8" fill="#AED6F1" stroke={INK} strokeWidth="0.8" />
+        <rect x="687" y="228" width="16" height="13" fill="#F2B705" />
+        <rect x="685" y="230" width="6" height="7" fill="#AED6F1" stroke={INK} strokeWidth="0.8" />
         {/* 3-piece high-reach boom extending to bite face */}
-        <line x1="695" y1="293" x2="655" y2="298" stroke="#F2B705" strokeWidth="4" />
-        <line x1="655" y1="298" x2="628" y2="306" stroke="#2C3E50" strokeWidth="2.8" />
+        <line x1="693" y1="232" x2="653" y2="235" stroke="#F2B705" strokeWidth="3.6" />
+        <line x1="653" y1="235" x2="624" y2="238" stroke="#2C3E50" strokeWidth="2.5" />
         {/* Hydraulic shear / crusher at tip */}
-        <polygon points="628,303 617,306 628,309" fill="#B93829" />
+        <polygon points="624,235 614,238 624,241" fill="#B93829" />
       </g>
-      <T x="718" y="293" fontSize="7" fontWeight="700">HRD-01</T>
-      <T x="718" y="302" fontSize="5.5" fill="#666">CAT 340 UHD (28m SHEAR)</T>
+      <T x="716" y="233" fontSize="6.5" fontWeight="700">HRD-01</T>
+      <T x="716" y="241" fontSize="5" fill="#666">CAT 340 UHD (28m SHEAR)</T>
 
       {/* EXC-02: Secondary Processing Excavator with Sorting Grapple */}
       <g stroke={INK} strokeWidth="1">
-        <rect x="758" y="235" width="22" height="16" fill="#2C3E50" rx="2" />
-        <rect x="762" y="237" width="14" height="12" fill="#F2B705" />
-        <line x1="766" y1="243" x2="744" y2="252" stroke="#2C3E50" strokeWidth="2.4" />
-        <circle cx="742" cy="253" r="2.5" fill="#B93829" />
+        <rect x="745" y="196" width="20" height="14" fill="#2C3E50" rx="2" />
+        <rect x="749" y="198" width="12" height="10" fill="#F2B705" />
+        <line x1="752" y1="203" x2="732" y2="210" stroke="#2C3E50" strokeWidth="2.2" />
+        <circle cx="730" cy="211" r="2.2" fill="#B93829" />
       </g>
-      <T x="785" y="242" fontSize="7" fontWeight="700">EXC-02</T>
-      <T x="785" y="251" fontSize="5.5" fill="#666">PULVERIZER / LOAD</T>
+      <T x="769" y="202" fontSize="6.5" fontWeight="700">EXC-02</T>
+      <T x="769" y="210" fontSize="5" fill="#666">PULVERIZER / LOAD</T>
 
       {/* DUST-01: Dust Suppression Water Mist Cannon */}
       <g stroke={INK} strokeWidth="0.8">
-        <circle cx="655" cy="235" r="4.5" fill="#3F6E9A" />
-        <rect x="653" y="232" width="7" height="6" fill="#fff" />
+        <circle cx="648" cy="198" r="4" fill="#3F6E9A" />
+        <rect x="646" y="195" width="6" height="5" fill="#fff" />
         {/* Mist plume spraying toward bite face */}
-        <path d="M650 234 Q 635 230 622 245" fill="none" stroke="#3F6E9A" strokeWidth="1.4" strokeDasharray="2 2" />
-        <path d="M650 236 Q 632 238 620 255" fill="none" stroke="#3F6E9A" strokeWidth="1.2" strokeDasharray="2 2" />
+        <path d="M644 197 Q 630 194 618 205" fill="none" stroke="#3F6E9A" strokeWidth="1.3" strokeDasharray="2 2" />
+        <path d="M644 199 Q 628 202 616 214" fill="none" stroke="#3F6E9A" strokeWidth="1.1" strokeDasharray="2 2" />
       </g>
-      <T x="664" y="236" fontSize="6" fill="#3F6E9A" fontWeight="700">DUST CANNON DC-40</T>
+      <T x="656" y="199" fontSize="5.5" fill="#3F6E9A" fontWeight="700">DUST CANNON DC-40</T>
 
-      {/* Stockpiles & Roll-Off Containers */}
-      {/* Concrete & brick rubble */}
-      <ellipse cx="805" cy="305" rx="28" ry="16" fill="url(#gravel)" stroke={INK} strokeWidth="1" />
-      <T x="805" y="304" fontSize="6" textAnchor="middle" fontWeight="700">CRUSHED CONCRETE</T>
-      <T x="805" y="313" fontSize="5" textAnchor="middle">RECYCLE STOCKPILE</T>
+      {/* Stockpiles & Roll-Off Containers (Cambridge Yard) */}
+      <ellipse cx="815" cy="199" rx="20" ry="10" fill="url(#gravel)" stroke={INK} strokeWidth="1" />
+      <T x="815" y="198" fontSize="5" textAnchor="middle" fontWeight="700">CRUSHED CONCRETE</T>
+      <T x="815" y="205" fontSize="4.2" textAnchor="middle">RECYCLE STOCKPILE</T>
 
-      <ellipse cx="868" cy="305" rx="24" ry="14" fill="url(#earth)" stroke={INK} strokeWidth="1" />
-      <T x="868" y="304" fontSize="6" textAnchor="middle" fontWeight="700">MASONRY SPOIL</T>
-      <T x="868" y="313" fontSize="5" textAnchor="middle">BRICK DEBRIS</T>
+      <ellipse cx="866" cy="199" rx="18" ry="9.5" fill="url(#earth)" stroke={INK} strokeWidth="1" />
+      <T x="866" y="198" fontSize="5" textAnchor="middle" fontWeight="700">MASONRY SPOIL</T>
+      <T x="866" y="205" fontSize="4.2" textAnchor="middle">BRICK DEBRIS</T>
 
-      {/* Scrap metal roll-off bins */}
-      <rect x="800" y="338" width="40" height="17" fill="#7F8C8D" stroke={INK} strokeWidth="1" />
-      <T x="820" y="349" fontSize="5.5" textAnchor="middle" fill="#fff" fontWeight="700">SCRAP REBAR BIN 01</T>
+      <rect x="800" y="218" width="34" height="13" fill="#7F8C8D" stroke={INK} strokeWidth="1" />
+      <T x="817" y="226.5" fontSize="4.8" textAnchor="middle" fill="#fff" fontWeight="700">SCRAP REBAR 01</T>
 
-      <rect x="846" y="338" width="40" height="17" fill="#5D6D7E" stroke={INK} strokeWidth="1" />
-      <T x="866" y="349" fontSize="5.5" textAnchor="middle" fill="#fff" fontWeight="700">STRUCTURAL METALS 02</T>
+      <rect x="840" y="218" width="34" height="13" fill="#5D6D7E" stroke={INK} strokeWidth="1" />
+      <T x="857" y="226.5" fontSize="4.8" textAnchor="middle" fill="#fff" fontWeight="700">METALS 02</T>
 
-      {/* Debris Tipper Haul Truck */}
+      {/* ---------- 4. Zone 4: Huntington Apartments Civil Substructure & Soil Strata ---------- */}
+      {/* Outer Excavation Pit Boundary */}
+      <polygon
+        points="535,342 905,342 905,482 535,482"
+        fill="url(#sand)"
+        stroke={INK}
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      {/* Terracotta cut clay embankment fringe */}
+      <polygon
+        points="538,345 902,345 895,359 548,359"
+        fill="#D35400"
+        fillOpacity="0.45"
+        stroke="#A04000"
+        strokeWidth="0.8"
+      />
+      <T x="720" y="354" fontSize="5.2" textAnchor="middle" fill="#78281F" fontWeight="700">
+        TERRACOTTA CUT CLAY EMBANKMENT (BATTER 1:1)
+      </T>
+
+      {/* Compacted Yellow Sand Subgrade Bedding */}
+      <rect x="548" y="362" width="344" height="113" fill="#FDFEFE" fillOpacity="0.75" stroke={INK} strokeWidth="1" strokeDasharray="4 2" />
+      <T x="560" y="372" fontSize="5.8" fontWeight="700" fill={INK}>FORMATION RL 88.50 (YELLOW SAND SUBGRADE)</T>
+
+      {/* Poured Reinforced Concrete Foundation Slab (Grid A-D / 1-3) */}
+      <rect x="565" y="381" width="210" height="83" fill="url(#concrete)" stroke={INK} strokeWidth="1.6" />
+      <rect x="565" y="381" width="130" height="47" fill="#BDC3C7" fillOpacity="0.65" stroke={ACCENT} strokeWidth="1.4" />
+      <T x="630" y="402" fontSize="6.2" textAnchor="middle" fontWeight="700" fill={INK}>CURED SLAB BAY 01</T>
+      <T x="630" y="411" fontSize="4.8" textAnchor="middle" fill="#444">250mm RC SLAB (POURED)</T>
+
+      <rect x="565" y="428" width="130" height="36" fill="#EAEDED" stroke={INK} strokeWidth="1" strokeDasharray="3 2" />
+      <T x="630" y="448" fontSize="5.2" textAnchor="middle" fill="#666">BAY 02 (REBAR TIED)</T>
+
+      {/* Structural Grid lines and Column Bases */}
+      <line x1="565" y1="381" x2="775" y2="381" stroke={INK} strokeWidth="0.6" strokeDasharray="4 2" />
+      <line x1="565" y1="428" x2="775" y2="428" stroke={INK} strokeWidth="0.6" strokeDasharray="4 2" />
+      <line x1="565" y1="464" x2="775" y2="464" stroke={INK} strokeWidth="0.6" strokeDasharray="4 2" />
+      <line x1="565" y1="381" x2="565" y2="464" stroke={INK} strokeWidth="0.6" strokeDasharray="4 2" />
+      <line x1="695" y1="381" x2="695" y2="464" stroke={INK} strokeWidth="0.6" strokeDasharray="4 2" />
+      <line x1="775" y1="381" x2="775" y2="464" stroke={INK} strokeWidth="0.6" strokeDasharray="4 2" />
+
+      {/* Grid bubble markers */}
+      <circle cx="565" cy="377" r="3.2" fill="#fff" stroke={INK} strokeWidth="0.7" />
+      <T x="565" y="379.2" fontSize="4.2" textAnchor="middle" fontWeight="700">A</T>
+      <circle cx="695" cy="377" r="3.2" fill="#fff" stroke={INK} strokeWidth="0.7" />
+      <T x="695" y="379.2" fontSize="4.2" textAnchor="middle" fontWeight="700">B</T>
+      <circle cx="775" cy="377" r="3.2" fill="#fff" stroke={INK} strokeWidth="0.7" />
+      <T x="775" y="379.2" fontSize="4.2" textAnchor="middle" fontWeight="700">C</T>
+
+      {/* TC-01: Tower Crane Base & Mast */}
+      <g stroke={INK} strokeWidth="1">
+        <rect x="805" y="388" width="22" height="22" fill="#F4D03F" strokeWidth="1.4" />
+        <line x1="805" y1="388" x2="827" y2="410" stroke={INK} strokeWidth="0.8" />
+        <line x1="805" y1="410" x2="827" y2="388" stroke={INK} strokeWidth="0.8" />
+        <circle cx="816" cy="399" r="3.8" fill="#E74C3C" />
+        {/* Crane slewing radius */}
+        <circle cx="816" cy="399" r="34" fill="none" stroke={ACCENT} strokeWidth="0.8" strokeDasharray="4 3" opacity="0.6" />
+      </g>
+      <T x="816" y="420" fontSize="5.8" textAnchor="middle" fontWeight="700">TC-01</T>
+      <T x="816" y="427" fontSize="4.3" textAnchor="middle" fill="#666">POTAIN MDT 219 (R=42m)</T>
+
+      {/* PIL-01: CFA Continuous Flight Auger Piling Rig */}
       <g stroke={INK} strokeWidth="0.8">
-        <rect x="765" y="362" width="34" height="15" fill="#BDC3C7" />
-        <rect x="799" y="364" width="9" height="11" fill="#333" />
-        <circle cx="773" cy="378" r="3" fill="#222" />
-        <circle cx="793" cy="378" r="3" fill="#222" />
+        <rect x="845" y="438" width="24" height="14" fill="#F39C12" />
+        <rect x="838" y="441" width="8" height="8" fill="#2C3E50" />
+        <line x1="857" y1="435" x2="857" y2="454" stroke="#2C3E50" strokeWidth="2.3" />
       </g>
-      <T x="782" y="372" fontSize="5.5" textAnchor="middle">TIP-05 (HAUL)</T>
+      <T x="857" y="460" fontSize="4.8" textAnchor="middle" fontWeight="700">PIL-01</T>
+      <T x="857" y="466" fontSize="3.8" textAnchor="middle" fill="#666">AUGER RIG</T>
+
+      {/* Huntington Apartments Drafting Title Callout */}
+      <rect x="550" y="468" width="155" height="16" fill="#FFFFFF" stroke={INK} strokeWidth="0.8" />
+      <T x="627" y="476" fontSize="6.2" textAnchor="middle" fontWeight="700" fill={INK}>HUNTINGTON APARTMENTS</T>
+      <T x="627" y="482" fontSize="4.6" textAnchor="middle" fill={ACCENT} fontWeight="700">CIVIL SUBSTRUCTURE & MULTI-TONE STRATA</T>
 
       {/* Perimeter Dust & Acoustic Screen Hoarding along East Corridor */}
       <line x1="915" y1="120" x2="915" y2="490" stroke={POWER} strokeWidth="1.5" strokeDasharray="6 3" />
@@ -613,10 +681,10 @@ function SheetFrame() {
       <line x1="690" y1="610" x2="984" y2="610" stroke={INK} />
       <line x1="690" y1="636" x2="984" y2="636" stroke={INK} />
       <line x1="840" y1="636" x2="840" y2="664" stroke={INK} />
-      <T x="700" y="600" fontSize="9" fontWeight="700">MULTI-SITE CLEARANCE & DEMOLITION</T>
-      <T x="700" y="624" fontSize="7.5">CIVIL SITE (DUAL-CAM) + SPIDLE & CAMBRIDGE</T>
-      <T x="700" y="648" fontSize="7">DWG NO. SDS-AU-003   REV 1</T>
-      <T x="700" y="658" fontSize="7">3 SITES • 4 VIDEO FEEDS</T>
+      <T x="700" y="600" fontSize="9" fontWeight="700">MULTI-SITE CLEARANCE & SUBSTRUCTURE</T>
+      <T x="700" y="624" fontSize="7.5">CIVIL (DUAL-CAM) + SPIDLE + CAMBRIDGE + HUNTINGTON</T>
+      <T x="700" y="648" fontSize="7">DWG NO. SDS-AU-004   REV 2</T>
+      <T x="700" y="658" fontSize="7">4 SITES • 5 SYNCHRONIZED FEEDS</T>
       <T x="850" y="648" fontSize="7">OCT 2025 – OCT 2026</T>
       <T x="850" y="658" fontSize="7" fill={ACCENT}>UNIFIED SYNTHESIS PLATFORM</T>
     </g>
@@ -659,7 +727,7 @@ export default function SiteMap({ onSelectZone }) {
           <PageToggle current="map" />
           <span className="px-2.5 py-1 bg-emerald-500/10 text-emerald-600 border border-emerald-500/30 rounded-md font-semibold flex items-center gap-1.5">
             <Camera className="w-3.5 h-3.5" />
-            3 Sites Online • 4 Synchronized Cameras
+            4 Sites Online • 5 Synchronized Cameras
           </span>
         </div>
       </header>
@@ -785,7 +853,7 @@ export default function SiteMap({ onSelectZone }) {
                 — <span className="text-muted">{active.note}</span>
               </span>
             ) : (
-              <span className="text-muted">Hover over a teardown footprint, then click to open its daily forensic console. Click a camera (CAM 01–04) to jump to its site's insights.</span>
+              <span className="text-muted">Hover over a project zone, then click to open its daily forensic console. Click a camera (CAM 01–05) to jump to its site's insights.</span>
             )}
           </div>
           {active && (

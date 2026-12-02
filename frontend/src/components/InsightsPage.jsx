@@ -1,13 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   FileText, ChevronLeft, ChevronRight, RefreshCw, TrendingUp, TrendingDown, AlertTriangle, EyeOff, TreePine,
-  Video, VideoOff, MessageCircle, Camera, ChevronDown, Info, Building2,
+  Video, VideoOff, MessageCircle, Camera, Info, Building2,
 } from 'lucide-react';
 import { api, showTimestamp } from '../api';
 import ErrorBox from './ErrorBox';
 import ClipPlayer from './ClipPlayer';
 import CameraOfflinePlaceholder from './CameraOfflinePlaceholder';
 import UnifiedMilestoneVerification from './UnifiedMilestoneVerification';
+import SoilStrataViewer, { HUNTINGTON_STRATA_METRICS } from './SoilStrataViewer';
 
 const EVENT_STYLE = {
   PROGRESS: { icon: TrendingUp, label: 'Progress' },
@@ -353,84 +354,6 @@ function EventCard({ event, onAsk, onOpenCameras, compareLabel, milestone }) {
   );
 }
 
-function MilestoneRow({ m, milestone }) {
-  const [open, setOpen] = useState(false);
-  const change = m.change_vs_reference;
-  const offlineCameras = milestone?.cameras?.filter((c) => c.status !== 'ACTIVE') || [];
-  return (
-    <div className="border-b border-line last:border-b-0">
-      <button
-        onClick={() => setOpen(!open)}
-        aria-expanded={open}
-        className="w-full flex items-center justify-between gap-3 px-4 py-3 text-left hover:bg-canvas transition"
-      >
-        <span className="flex items-center gap-3 text-sm">
-          <span className="font-mono text-muted w-24">W{m.week} {m.date.slice(5)}</span>
-          <span className="font-semibold">{m.clearance_percent}%</span>
-          {change !== null && change !== 0 && (
-            <span
-              className={`text-xs font-mono ${change > 0 ? 'text-positive' : 'text-critical'}`}
-              title={`Change versus ${m.reference_label}`}
-            >
-              {signed(change)}
-            </span>
-          )}
-        </span>
-        <span className="flex items-center gap-2">
-          {m.revised_after_discussion && <Chip className="bg-accent/10 text-accent border-accent/40">cameras re-checked</Chip>}
-          <Chip className="bg-canvas text-muted border-line">{m.verdict.replace('_', ' ')}</Chip>
-          <ChevronDown className={`w-4 h-4 text-muted transition ${open ? 'rotate-180' : ''}`} />
-        </span>
-      </button>
-      {open && (
-        <div className="px-4 pb-4 space-y-2 text-sm">
-          <p className="leading-relaxed">{m.reasoning}</p>
-          <p className="text-xs text-muted font-mono">
-            {change === null ? `No milestone to compare with (${m.reference_label}).` : `${signed(change)} points versus ${m.reference_label}.`}
-          </p>
-          <ul className="space-y-3 text-xs text-muted">
-            {m.frames.map((f) => (
-              <li key={f.camera_id} className="flex gap-3">
-                {f.baseline_frame_url && (
-                  <figure className="shrink-0 w-28">
-                    <img src={f.baseline_frame_url} alt={`${f.camera_label} baseline`} className="w-full aspect-video object-cover rounded border border-line" />
-                    <figcaption className="text-[10px] text-center mt-0.5">Baseline</figcaption>
-                  </figure>
-                )}
-                <div className="space-y-0.5">
-                  <p>
-                    <span className="font-semibold text-ink">{f.camera_label}</span>{' '}
-                    <span className={f.included ? 'text-positive' : 'text-warn'}>({f.included ? 'counted' : 'left out'})</span>
-                    {f.clearance_percent != null ? ` progress ${f.clearance_percent}%` : ''}: {f.evidence}
-                  </p>
-                  {f.comparison && <p><span className="font-semibold text-ink">Versus {m.reference_label}:</span> {f.comparison}</p>}
-                  {f.progress_dropped && (
-                    <p className="text-critical"><span className="font-semibold">Progress dropped.</span> {f.drop_explanation}</p>
-                  )}
-                </div>
-              </li>
-            ))}
-            {offlineCameras.map((c) => (
-              <li key={c.camera_id} className="flex gap-3">
-                <div className="shrink-0 w-28 aspect-video rounded overflow-hidden border border-line bg-ink">
-                  <CameraOfflinePlaceholder cameraLabel={c.camera_label} date={m.date} detail={c.exclusion_detail} />
-                </div>
-                <div className="space-y-0.5">
-                  <p>
-                    <span className="font-semibold text-ink">{c.camera_label}</span>{' '}
-                    <span className="text-critical font-mono font-bold text-[10px] uppercase px-1.5 py-0.5 rounded bg-critical/10 border border-critical/30">CAMERA OFFLINE</span>
-                  </p>
-                  <p className="text-xs text-muted font-mono">{c.exclusion_detail || 'No footage recorded near the evaluation timestamp.'}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </div>
-  );
-}
-
 export default function InsightsPage({ timeline, selectedDate, onSelectDate, onAsk, onOpenCameras, zone = 'spidle' }) {
   const [mode, setMode] = useState('week');
   const [monthPick, setMonthPick] = useState('');
@@ -565,8 +488,25 @@ export default function InsightsPage({ timeline, selectedDate, onSelectDate, onA
               sub={`${signed(data.stats.clearance_change)} pts vs ${data.series[0].in_period ? 'period start' : 'previous week'}`}
               tone={data.stats.clearance_change < 0 ? 'text-critical' : 'text-accent'}
             />
-            <Stat label="Surface scraped" value={`${data.stats.end_surface_scraped_pct}%`} />
-            <Stat label="Boxed trees" value={data.stats.trees_boxed} sub="highest seen so far" />
+            {zone === 'huntington' ? (
+              <>
+                <Stat
+                  label="Cured concrete slab"
+                  value={`${(HUNTINGTON_STRATA_METRICS[currentMilestone?.week || 1]?.slab ?? 0).toFixed(1)}%`}
+                  sub="foundation bays"
+                />
+                <Stat
+                  label="Worked footprint"
+                  value={`${(HUNTINGTON_STRATA_METRICS[currentMilestone?.week || 1]?.footprint ?? 0).toFixed(1)}%`}
+                  sub="stabilized pit floor"
+                />
+              </>
+            ) : (
+              <>
+                <Stat label="Surface scraped" value={`${data.stats.end_surface_scraped_pct}%`} />
+                <Stat label="Boxed trees" value={data.stats.trees_boxed} sub="highest seen so far" />
+              </>
+            )}
             <Stat
               label="Camera disputes"
               value={data.stats.disputes}
@@ -581,20 +521,18 @@ export default function InsightsPage({ timeline, selectedDate, onSelectDate, onA
             <Stat label="Views left out" value={data.stats.occluded_readings} sub="blocked or site not in view" />
           </section>
 
-          <TrendChart series={data.series} events={data.events} />
+          {zone === 'huntington' && (
+            <SoilStrataViewer
+              embedded={true}
+              timeline={timeline}
+              selectedDate={weekDate}
+              mode={mode}
+              onSelectDate={onSelectDate}
+              onAsk={onAsk}
+            />
+          )}
 
-          <section aria-label="Weekly reasoning" className="space-y-2">
-            <h2 className="text-base font-semibold">Week-by-week reasoning</h2>
-            <div className="bg-panel border border-line rounded-xl overflow-hidden">
-              {data.milestones.map((m) => (
-                <MilestoneRow
-                  key={m.date}
-                  m={m}
-                  milestone={timeline?.data?.milestones?.find((item) => item.date === m.date)}
-                />
-              ))}
-            </div>
-          </section>
+          <TrendChart series={data.series} events={data.events} />
         </>
       )}
     </div>

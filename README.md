@@ -17,7 +17,7 @@ Tracks civil construction site-clearance and structural demolition progress acro
 ## Features
 
 - **Interactive Site Map**: CAD-style drafting blueprint with clickable demolition footprints, CCTV camera mast cones, and route navigation.
-- **Dedicated Site Consoles**: Direct deep-linking via React Router (`/site/:siteId`, `/site/:siteId/insights`, `/site/:siteId/daily-inspection`, `/site/:siteId/baseline`). The older `/site/:siteId/cameras` link redirects to Daily Inspection.
+- **Dedicated Site Consoles**: Direct deep-linking via React Router (`/site/:siteId`, `/site/:siteId/insights`, `/site/:siteId/daily-inspection`, `/site/:siteId/baseline`, `/site/:siteId/flags`). The older `/site/:siteId/cameras` link redirects to Daily Inspection.
 - **Clearance page**: `/clearance` lists every site's zones on one page, reached from the Site Map | Clearance toggle on the site map.
 - **3D model viewer** (Spidle Hall and Cambridge Hall): on the Insights page, a rotatable model of the building for the selected week, showing the part still standing, the part removed and, where modelled, the rubble. Cambridge has one model per week. Spidle has 8 dated stage models, so the stage closest to the week's date is shown with a caption giving the model's date; its "estimated demolished" figure is a visual estimate, not a measurement.
 - **Model-render slider**: for the same two sites, the before/after slider compares renders of the models (first week or stage against the selected one).
@@ -64,7 +64,7 @@ cd frontend
 npm install
 ```
 
-Copy `.env.example` to `.env` in the project root and fill in all five values:
+Copy `.env.example` to `.env` in the project root and fill it in. These five are the minimum to start the backend:
 
 ```
 GEMINI_API_KEY=your-key-here
@@ -75,6 +75,7 @@ GCP_PROJECT_ID=your-gcp-project-id
 ```
 
 The backend refuses to start if any of the four storage values is missing (see "Cloud storage" below).
+The Telegram bot and payment settings in `.env.example` are optional and are described in their own sections.
 Do not commit `.env`.
 
 ## Running
@@ -119,7 +120,7 @@ The source videos (`*.mp4`) are never uploaded; they stay as local files on the 
 
 One-time setup:
 
-1. **Supabase**: create a project and run the table SQL (below) in the SQL Editor. Add `SUPABASE_URL` and
+1. **Supabase**: create a project and run every file in `supabase/migrations/` (in name order) in the SQL Editor. Add `SUPABASE_URL` and
    `SUPABASE_SERVICE_KEY` (the secret key) to `.env`. The key is for the backend only; never put it in the frontend.
 2. **Google Cloud Storage**: create a private bucket with public access prevention on, add `GCS_BUCKET` and
    `GCP_PROJECT_ID` to `.env`, then log in once with `gcloud auth application-default login` (no key file).
@@ -128,18 +129,28 @@ One-time setup:
    It is safe to repeat, and never changes or deletes local files. The app itself no longer reads those folders.
 4. Restart the backend.
 
-```sql
-create table timeline_manifests (zone_id text primary key, manifest jsonb not null, updated_at timestamptz not null default now());
-create table week_records (zone_id text not null, week int not null, date date not null, record jsonb not null, updated_at timestamptz not null default now(), primary key (zone_id, week));
-create table clock_states (camera_id text primary key, state jsonb not null, updated_at timestamptz not null default now());
-create table uploaded_baselines (camera_id text primary key, baseline jsonb not null);
-create table insight_narratives (cache_key text primary key, narrative jsonb not null, created_at timestamptz not null default now());
-alter table timeline_manifests enable row level security;
-alter table week_records enable row level security;
-alter table clock_states enable row level security;
-alter table uploaded_baselines enable row level security;
-alter table insight_narratives enable row level security;
+### Sites, payments and confidence
+
+`sites`, `zones`, `cameras`, `weekly_progress` and `payments` are filled from the measured weeks already in
+`week_records`:
+
+```powershell
+python -m backend.scripts.seed_supabase          # dry run: prints every week's progress, confidence and payment
+python -m backend.scripts.seed_supabase --apply  # writes; safe to repeat
 ```
+
+- **Payment** = quantity × rate. Quantity is new progress above the highest level already reached × site area
+  (m², or × excavation depth for m³), so a noisy dip and recovery is not paid twice. Each site's unit, rate,
+  area and depth are columns of the `sites` table; edit them there and re-run the seed.
+- **Site areas are placeholders** (civil 21,000 m², Spidle 3,000 m², Cambridge 5,000 m², split into equal
+  zones) until real surveyed figures are entered; `area_is_placeholder` stays true until then.
+- **Confidence** starts at 100 and drops for each camera with no footage, the site out of view or the view
+  obstructed, for a single-camera or disputed verdict, and for revised readings or a reported drop in progress
+  (weights: `CONFIDENCE_PENALTY_*` in `backend/config.py`). Every deduction is stored with its reason.
+- Payments already issued, acknowledged or disputed are never recomputed.
+- `audit_log` is append-only: a trigger rejects every UPDATE, DELETE and TRUNCATE.
+
+The table SQL is in [`supabase/migrations/`](supabase/migrations/). Run the files in name order in the SQL Editor.
 
 Row-level security is on with no policies, so only the backend's secret key can read or write.
 OpenCV, ffmpeg and Gemini need real files, so frames and clips are worked on in a scratch folder in the system
@@ -160,6 +171,37 @@ The slider images are not in the bucket: they are static files in `frontend/publ
 (`weekNN.jpg` for Cambridge, `stageNN.jpg` for Spidle). Sites with models are listed in
 `frontend/src/constants/siteModels.js`.
 
+## Telegram bot (site query and flag bot for RTOs)
+
+A private-chat bot that RTOs use to query site data from their phone: progress, confidence with reasons,
+quantity × rate = amount, and flags. It also carries the flag conversation: an RTO can resolve, reopen or
+comment on a flag in Telegram or on the dashboard's **Flags** tab, and the site's other RTOs get a private
+message about it (with an "Open flag" button). Both sides show the same thread, stored in `flag_updates`;
+the dashboard refreshes every 15 s. It does not work in groups or channels; if it is added to one, it
+says so and leaves. Answers come only from the stored measurements, and anything the data does not
+cover is "not measured". Every question and answer is written to the append-only `audit_log` table as a
+query log. Settings in `.env`: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_WEBHOOK_SECRET`, `LEAD_RTO_TELEGRAM_IDS`
+(and `GEMINI_API_KEY` for plain-text questions).
+
+```powershell
+python -m backend.telegram_bot.run_polling          # local: long polling, no public URL needed
+python -m backend.telegram_bot.set_webhook          # hosted: point Telegram at PUBLIC_BASE_URL
+python -m backend.telegram_bot.set_webhook --info   # what Telegram has; --delete removes it
+```
+
+Access: everyone sends `/start` to the bot. Ids in `LEAD_RTO_TELEGRAM_IDS` become lead RTO at once;
+others wait until the lead RTO runs `/approve <user_id> <rto|lead_rto> <site,site|all>`. RTOs only see
+the sites they were approved for.
+
+Commands (also shown in Telegram's command menu): `/sites`, `/status [site]`, `/week [n] [site]`,
+`/compare <a> <b> [site]`, `/payment [week] [site]`, `/flags [week] [site]`, and `/flag <zone> <message>`
+to file an on-site report (attach a photo with the command as its caption; it shows in the dashboard's
+Flags tab; the site's other RTOs are told). In `/flags`, tap a flag to open it, then ✅ Resolve, ↩️ Reopen
+or 💬 Note: the bot asks for a short note and takes your next message as it. Typed forms:
+`/resolve <n> [note]`, `/reopen <n> [note]`, `/note <n> <text>`. `/flags done` lists recently resolved
+flags. A flag a person resolved stays resolved when system flags are recomputed. Lead RTO: `/pending`, `/approve`. The site can be left out: the bot uses the site you last
+asked about, or your only site. Or just ask in plain words, e.g. "how much did spidle progress in week 4?"
+
 ## API
 
 | Method | Path | Description |
@@ -177,8 +219,18 @@ The slider images are not in the bucket: they are static files in `frontend/publ
 | POST | `/api/rebuild/cancel` | Cancel an in-flight timeline rebuild |
 | GET | `/api/clip?date={YYYY-MM-DD}&camera_id={id}` | Cut a playable clip of one camera at that date's reference time (no model call) |
 | POST | `/api/chat` | Ask the site assistant: `{ "session_id": "...", "message": "..." }` |
+| GET | `/api/sites` | All sites: latest week, confidence, open flags, total payable |
+| GET | `/api/sites/{id}/payments` | Week-by-week payment table (quantity × rate = amount), status, confidence, anomaly flags, totals |
+| GET | `/api/sites/{id}/flags` | Open flags (`?include_resolved=true` for all): velocity, payment mismatch, obstruction, site reports, disputes |
+| POST | `/api/sites/{id}/flags/refresh` | Recompute the site's system flags from stored data |
+| POST | `/api/sites/{id}/flags/{flag}/{resolve\|reopen\|comment}` | Act on a flag from the dashboard: `{ "author": "name", "note": "..." }`; the site's RTOs are messaged on Telegram |
+| GET | `/api/sites/{id}/flags/{flag}/updates` | One flag's conversation (Telegram and dashboard), oldest first |
+| GET | `/api/sites/{id}/flag-updates` | Recent flag activity on the site, newest first |
+| GET | `/api/sites/{id}/weeks/{week}/summary` | One week: period, progress (Δ), confidence + reasons, payment, flags, per-camera evidence |
+| GET | `/api/sites/{id}/audit` | The site's Telegram audit trail, newest first |
+| POST | `/telegram/webhook/{secret}` | Telegram updates (secret in path and `X-Telegram-Bot-Api-Secret-Token` header) |
 | GET | `/media/...` | Keyframes, video clips, baseline images and 3D models, fetched from the bucket |
-| GET | `/health` | Source videos present, Gemini key set, and any missing storage settings |
+| GET | `/health` | Where each source video is (local, in the bucket, or missing), Gemini key set, and any missing storage settings |
 
 ## Configuration
 
@@ -202,13 +254,14 @@ Spatial-Design-Studio-Accenture-2/
 ├── .env                        # Gemini key and storage settings (gitignored; copy from .env.example)
 ├── backend/
 │   main.py  config.py  build_timeline.py
-│   migrate_to_supabase.py      One-time copy of old local data to Supabase and the bucket
 │   agents/                     ADK agents and tools (ForensicVisionAnalyst, Arbiter, etc.)
 │   models/                     Pydantic schemas
-│   routers/                    kpi, timeline, investigate, insights, clips, chat, baseline
+│   routers/                    kpi, timeline, investigate, insights, clips, chat, baseline, sites, telegram
 │   services/                   zone_service, video_service, footage_service, timeline_service, etc.
 │                               cloud (Supabase and bucket clients), media_store (bucket files), week_store (records)
-│   data/                       Old local caches, no longer read by the app (input to migrate_to_supabase only)
+│   telegram_bot/               Telegram bot (polling runner, webhook setup)
+│   scripts/                    One-off data scripts (seeding and ingesting into Supabase)
+├── supabase/migrations/        # Table SQL, run in name order
 └── frontend/
     ├── public/model-renders/   # Model render images for the before/after slider
     ├── src/
