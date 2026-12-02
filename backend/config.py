@@ -98,7 +98,7 @@ class Settings(BaseSettings):
         "spidle": ZoneConfig(
             id="spidle",
             name="Spidle Hall Demolition",
-            description="Auburn University Human Sciences Spidle Hall full demolition (October – November 2025)",
+            description="The client's Human Sciences Spidle Hall full demolition (October – November 2025)",
             video_filename="spidle_hall.mp4",
             start_date="2025-10-01",
             end_date="2025-11-13",
@@ -111,7 +111,7 @@ class Settings(BaseSettings):
         "cambridge": ZoneConfig(
             id="cambridge",
             name="Cambridge Hall Demolition",
-            description="Auburn University Cambridge Residence Hall demolition (January – March 2026)",
+            description="The client's Cambridge Residence Hall demolition (January – March 2026)",
             video_filename="cambridge_hall.mp4",
             start_date="2026-01-01",
             end_date="2026-03-31",
