@@ -20,7 +20,6 @@ import BeforeAfterSlider from './BeforeAfterSlider';
 import ClipPlayer from './ClipPlayer';
 import CameraOfflinePlaceholder from './CameraOfflinePlaceholder';
 import ErrorBox from './ErrorBox';
-import SpidleStageViewer from './SpidleStageViewer';
 import HuntingtonStageViewer from './HuntingtonStageViewer';
 import { lazy, Suspense } from 'react';
 import { SITES_WITH_MODELS } from '../constants/siteModels';
@@ -380,8 +379,6 @@ export default function UnifiedMilestoneVerification({
         </div>
       </section>
 
-      {/* Spidle only: 3D model of the demolition stage closest to this milestone */}
-      {zone === 'spidle' && <SpidleStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} baselineDate={timelineMilestones[0]?.date} />}
 
       {/* Huntington only: week 1 bare site next to the earthworks model for this milestone */}
       {zone === 'huntington' && <HuntingtonStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} baselineDate={timelineMilestones[0]?.date} />}
