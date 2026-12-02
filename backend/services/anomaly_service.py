@@ -16,6 +16,8 @@ payment_mismatch
   low_conf    a week with a payable amount rests on a low-confidence measurement
 obstruction
   a camera was obstructed or out of view that week
+low_confidence
+  any week at or below ANOMALY_LOW_CONFIDENCE (shown to the Lead RTO; the payment version stays on the dashboard)
 """
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Sequence
@@ -135,6 +137,15 @@ def detect(site_id: str, weeks: Sequence[WeekPoint], payments: Sequence[dict], t
                               f"{_money(terms, row.amount)} payable for week {w.week} rests on a "
                               f"{w.confidence_score}% confidence measurement.",
                               f"payment:low_conf:{site_id}:{w.week}"))
+
+    # ---- low_confidence: the AI's own reading is weak, whatever the payment --------------------
+    for w in pts:
+        if w.confidence_score <= s.ANOMALY_LOW_CONFIDENCE:
+            top = max(w.confidence_reasons, key=lambda r: r.get("penalty", 0), default=None)
+            why = f" Main reason: {top['message']}." if top else ""
+            flags.append(Flag("low_confidence", "warning", w.week,
+                              f"AI confidence was {w.confidence_score}% in week {w.week}.{why}",
+                              f"low_confidence:{site_id}:{w.week}"))
 
     # ---- obstruction ----------------------------------------------------------------------
     for w in pts:

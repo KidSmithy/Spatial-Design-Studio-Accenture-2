@@ -71,7 +71,9 @@ def test_small_dip_within_noise_is_not_regression():
 
 def test_low_confidence_payable_week():
     flags = detect("x", pts(0, 10, conf=s.ANOMALY_LOW_CONFIDENCE), [], TERMS)
-    assert [f.week for f in flags if "low_conf" in f.dedupe_key] == [2]
+    assert [f.week for f in flags if f.dedupe_key.startswith("payment:low_conf")] == [2]   # only the payable week
+    low = [f for f in flags if f.type == "low_confidence"]                                  # every low week, for the RTO
+    assert [f.week for f in low] == [1, 2] and f"{s.ANOMALY_LOW_CONFIDENCE}%" in low[0].message
 
 
 def test_obstruction_from_confidence_reasons():
