@@ -23,6 +23,10 @@ const SITE_MODELS = {
   },
 };
 
+// The last view angle per site. The viewer is rebuilt each time the page loads another week,
+// so the angle is kept here and put back, instead of jumping to the default view.
+const savedViews = {};
+
 // Objects inside a model are found by the end of their name.
 const PARTS = [
   { key: 'remaining', label: 'Standing', swatch: '#9a4a3a' },
@@ -110,6 +114,11 @@ export default function ModelViewer({ zone, week, date }) {
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.maxPolarAngle = Math.PI / 2 - 0.02;
+    controls.addEventListener('change', () => {
+      const zoneShown = three.current?.framedZone;
+      if (!zoneShown) return;
+      savedViews[zoneShown] = { position: camera.position.clone(), target: controls.target.clone() };
+    });
     mount.appendChild(renderer.domElement);
 
     const resize = () => {
@@ -171,9 +180,14 @@ export default function ModelViewer({ zone, week, date }) {
           }
         });
         setPresent(found);
-        // Frame the camera once per site, so switching weeks does not move the view.
+        // Frame the camera once per site, or put back the angle last used for it, so switching weeks does not move the view.
         if (t.framedZone !== zone) {
+          const saved = savedViews[zone];
           frameModel(t.camera, t.controls, gltf.scene);
+          if (saved) {
+            t.camera.position.copy(saved.position);
+            t.controls.target.copy(saved.target);
+          }
           t.framedZone = zone;
         }
         setStatus('ready');
