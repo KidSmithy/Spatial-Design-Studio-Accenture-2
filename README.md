@@ -17,7 +17,10 @@ Tracks civil construction site-clearance and structural demolition progress acro
 ## Features
 
 - **Interactive Site Map**: CAD-style drafting blueprint with clickable demolition footprints, CCTV camera mast cones, and route navigation.
-- **Dedicated Site Consoles**: Direct deep-linking via React Router (`/site/:siteId`, `/site/:siteId/insights`, `/site/:siteId/cameras`, `/site/:siteId/baseline`).
+- **Dedicated Site Consoles**: Direct deep-linking via React Router (`/site/:siteId`, `/site/:siteId/insights`, `/site/:siteId/daily-inspection`, `/site/:siteId/baseline`). The older `/site/:siteId/cameras` link redirects to Daily Inspection.
+- **Clearance page**: `/clearance` lists every site's zones on one page, reached from the Site Map | Clearance toggle on the site map.
+- **3D model viewer** (Spidle Hall and Cambridge Hall): on the Insights page, a rotatable model of the building for the selected week, showing the part still standing, the part removed and, where modelled, the rubble. Cambridge has one model per week. Spidle has 8 dated stage models, so the stage closest to the week's date is shown with a caption giving the model's date; its "estimated demolished" figure is a visual estimate, not a measurement.
+- **Model-render slider**: for the same two sites, the before/after slider compares renders of the models (first week or stage against the selected one).
 - **Weekly timeline**: stored milestones with progress %, surface scraping %, boxed trees/debris clearance, and per-camera breakdowns.
 - **Progress since baseline**: each camera is measured against its initial baseline frame (0% is how it first saw the site, 100% means fully cleared/demolished). Each week includes comparison commentary against previous weeks and previous months.
 - **Baseline page**: view site baselines, upload custom reference frames, and rebuild timelines on-demand.
@@ -29,8 +32,9 @@ Tracks civil construction site-clearance and structural demolition progress acro
 
 | Layer | Technology |
 |---|---|
-| Frontend | React 18, React Router v7, Vite, Tailwind CSS, Lucide Icons |
+| Frontend | React 18, React Router v7, Vite, Tailwind CSS, Lucide Icons, Three.js (3D model viewer) |
 | Backend | FastAPI, Uvicorn, Pydantic v2 |
+| Storage | Supabase Postgres (records), Google Cloud Storage (frames, clips, baselines, 3D models) |
 | Vision / agents | Google ADK, Gemini (`google-genai`) |
 | Video | OpenCV, Pillow, FFmpeg |
 
@@ -39,6 +43,7 @@ Tracks civil construction site-clearance and structural demolition progress acro
 - Python 3.11+
 - Node.js 18+
 - A Gemini API key
+- A Supabase project and a private Google Cloud Storage bucket, with the `gcloud` CLI installed for the one-time login (see "Cloud storage" below)
 - Source videos placed directly in the project root directory:
   - `video1.mp4` (Civil Camera 1)
   - `video2.mp4` (Civil Camera 2)
@@ -59,12 +64,17 @@ cd frontend
 npm install
 ```
 
-Create a `.env` file in the project root:
+Copy `.env.example` to `.env` in the project root and fill in all five values:
 
 ```
 GEMINI_API_KEY=your-key-here
+SUPABASE_URL=https://your-project-ref.supabase.co
+SUPABASE_SERVICE_KEY=your-supabase-secret-key
+GCS_BUCKET=your-bucket-name
+GCP_PROJECT_ID=your-gcp-project-id
 ```
 
+The backend refuses to start if any of the four storage values is missing (see "Cloud storage" below).
 Do not commit `.env`.
 
 ## Running
@@ -146,6 +156,20 @@ OpenCV, ffmpeg and Gemini need real files, so frames and clips are worked on in 
 temp directory (outside the repository). A file is removed from it right after it is uploaded, and the folder is
 emptied when the backend starts. The bucket is the only lasting copy.
 
+### 3D models
+
+The model viewer loads `.glb` files from the same bucket through `/media`, so they must be uploaded there:
+
+| Site | Bucket path | Count |
+|---|---|---|
+| Cambridge Hall | `models/cambridge/v3/week{N}.glb` | one per dashboard week |
+| Spidle Hall | `models/spidle/stage{N}.glb` | 8 stages, dated in `frontend/src/constants/spidleStages.js` |
+
+Inside each model, objects are picked out by the end of their name (`remaining`, `removed`, `rubble`).
+The slider images are not in the bucket: they are static files in `frontend/public/model-renders/<site>/`
+(`weekNN.jpg` for Cambridge, `stageNN.jpg` for Spidle). Sites with models are listed in
+`frontend/src/constants/siteModels.js`.
+
 ## Telegram bot (site query and flag bot for RTOs)
 
 A private-chat bot that RTOs use to query site data from their phone: progress, confidence with reasons,
@@ -192,16 +216,6 @@ asked about, or your only site. Or just ask in plain words, e.g. "how much did s
 | GET | `/api/rebuild` | Progress of background timeline rebuilds |
 | POST | `/api/rebuild` | Trigger a timeline rebuild |
 | POST | `/api/rebuild/cancel` | Cancel an in-flight timeline rebuild |
-| GET | `/api/sites` | All sites: latest week, confidence, open flags, total payable |
-| GET | `/api/sites/{id}/payments` | Week-by-week payment table (quantity × rate = amount), status, confidence, anomaly flags, totals |
-| GET | `/api/sites/{id}/flags` | Open flags (`?include_resolved=true` for all): velocity, payment mismatch, obstruction, site reports, disputes |
-| POST | `/api/sites/{id}/flags/refresh` | Recompute the site's system flags from stored data |
-| POST | `/api/sites/{id}/flags/{flag}/{resolve\|reopen\|comment}` | Act on a flag from the dashboard: `{ "author": "name", "note": "..." }`; the site's RTOs are messaged on Telegram |
-| GET | `/api/sites/{id}/flags/{flag}/updates` | One flag's conversation (Telegram and dashboard), oldest first |
-| GET | `/api/sites/{id}/flag-updates` | Recent flag activity on the site, newest first |
-| GET | `/api/sites/{id}/weeks/{week}/summary` | One week: period, progress (Δ), confidence + reasons, payment, flags, per-camera evidence |
-| GET | `/api/sites/{id}/audit` | The site's Telegram audit trail, newest first |
-| POST | `/telegram/webhook/{secret}` | Telegram updates (secret in path and `X-Telegram-Bot-Api-Secret-Token` header) |
 | GET | `/media/...` | Keyframes, video clips, and baseline images |
 
 ## Configuration
@@ -223,20 +237,24 @@ Settings live in `backend/config.py`. Main options:
 ```
 Spatial-Design-Studio-Accenture-2/
 ├── *.mp4                       # Source footage timelapses (root level, gitignored)
-├── .env                        # Gemini API key (gitignored)
+├── .env                        # Gemini key and storage settings (gitignored; copy from .env.example)
 ├── backend/
 │   main.py  config.py  build_timeline.py
+│   migrate_to_supabase.py      One-time copy of old local data to Supabase and the bucket
 │   agents/                     ADK agents and tools (ForensicVisionAnalyst, Arbiter, etc.)
 │   models/                     Pydantic schemas
 │   routers/                    kpi, timeline, investigate, insights, clips, chat, baseline
 │   services/                   zone_service, video_service, footage_service, timeline_service, etc.
-│   data/                       clocks, baselines, insights, and timeline caches per site
+│                               cloud (Supabase and bucket clients), media_store (bucket files), week_store (records)
+│   data/                       Old local caches, no longer read by the app (input to migrate_to_supabase only)
 └── frontend/
+    ├── public/model-renders/   # Model render images for the before/after slider
     ├── src/
     │   ├── App.jsx             # React Router routing setup
-    │   ├── routes/             # SiteConsole route container
-    │   ├── constants/          # Site zones definition
-    │   ├── components/         # SiteMap, Header, KpiRibbon, VelocityCurve, DualViewport, etc.
+    │   ├── routes/             # SiteConsole (per-site tabs), AllClearance (all-sites clearance page)
+    │   ├── constants/          # Site zones, sites with 3D models, Spidle stage dates
+    │   ├── components/         # SiteMap, Header, KpiRibbon, VelocityCurve, DualViewport, InsightsPage,
+    │   │                       # ModelViewer, BeforeAfterSlider, ClearancePage, etc.
     │   └── api.js
     └── package.json
 ```
