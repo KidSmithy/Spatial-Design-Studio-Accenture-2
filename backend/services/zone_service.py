@@ -314,7 +314,7 @@ class ZoneService:
         clip_path = Path(clip_data["clip_path"])
         clip_bytes = clip_path.read_bytes()
 
-        prompt = f"""You are a structural demolition engineer inspecting a video clip from {zone.name} at Auburn University.
+        prompt = f"""You are a structural demolition engineer inspecting a video clip from {zone.name} on the client's campus.
 Date: {day.isoformat()}
 Specific query: {query if query.strip() else 'Analyze demolition progress, active machinery, structural teardown state, worker activity, and perimeter security.'}
 
