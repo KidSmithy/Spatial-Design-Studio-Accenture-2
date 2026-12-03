@@ -17,6 +17,7 @@ import {
   Compass,
 } from 'lucide-react';
 import BeforeAfterSlider from './BeforeAfterSlider';
+import MonthlyClaimCard from './MonthlyClaimCard';
 import ClipPlayer from './ClipPlayer';
 import CameraOfflinePlaceholder from './CameraOfflinePlaceholder';
 import ErrorBox from './ErrorBox';
@@ -540,6 +541,9 @@ export default function UnifiedMilestoneVerification({
           </div>
         </div>
       </section>
+
+      {/* 5. Monthly contractor payment claim (mock data in paymentData.js) */}
+      <MonthlyClaimCard />
 
       {/* 6. Visual Evidence: Before vs Now Comparison Slider */}
       <section aria-label="Visual Progress Comparison Slider" className="space-y-2 pt-2 border-t border-line">

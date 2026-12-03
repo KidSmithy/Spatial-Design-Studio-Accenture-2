@@ -366,6 +366,8 @@ export default function BeforeAfterSlider({
 
           {/* Fullscreen Inspector Button */}
           <button
+            onMouseDown={(e) => e.stopPropagation()}
+            onTouchStart={(e) => e.stopPropagation()}
             onClick={(e) => {
               e.stopPropagation();
               setLightboxImage({
@@ -478,9 +480,9 @@ export default function BeforeAfterSlider({
         <ImageLightboxModal
           isOpen={!!lightboxImage}
           onClose={() => setLightboxImage(null)}
-          imageSrc={lightboxImage.src}
+          src={lightboxImage.src}
           title={lightboxImage.title}
-          meta={lightboxImage.meta}
+          note={lightboxImage.meta}
         />
       )}
     </section>
