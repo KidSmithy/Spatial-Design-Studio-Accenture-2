@@ -58,3 +58,10 @@ blender_soilworks/huntington/wall_toe_verification/
 *.egg-info/
 .coverage
 htmlcov/
+
+# Generated render / eval imagery (large binaries; reports, code & docs stay tracked)
+artifacts/**/*.jpg
+artifacts/**/*.jpeg
+artifacts/**/*.png
+artifacts/**/*.webp
+blender_soilworks/**/renders/
