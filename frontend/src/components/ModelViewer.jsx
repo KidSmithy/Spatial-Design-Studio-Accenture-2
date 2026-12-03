@@ -2,18 +2,30 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Box } from 'lucide-react';
-import { SPIDLE_STAGES, nearestSpidleStage } from '../constants/spidleStages';
+import { SPIDLE_STAGES, nearestSpidleStage, spidleClearedAfterLastStage } from '../constants/spidleStages';
 
 // Which model to show for a site and week. Models live in the media bucket, served by the backend under /media.
 // - Cambridge has one model per dashboard week.
 // - Spidle has 8 stage models dated from the video, not one per week, so the stage closest to the week's date
 //   is shown, with a caption saying which date the model is from. Its removed parts are many stacked
 //   see-through faces that hide the standing building at the files' own opacity (0.35), so it is lowered.
+//   The last stage is 93% demolished. Later weeks measured at 100% reuse that model with its standing
+//   part drawn as removed, because no model of the cleared site exists.
 const SITE_MODELS = {
   cambridge: ({ week }) => ({ url: `/media/models/cambridge/v3/week${week}.glb` }),
-  spidle: ({ date }) => {
+  spidle: ({ date, clearedPercent }) => {
     const stage = SPIDLE_STAGES.find((s) => s.stage === nearestSpidleStage(date)) || SPIDLE_STAGES[0];
+    if (spidleClearedAfterLastStage(date, clearedPercent)) {
+      return {
+        url: stage.url,
+        caption: `Fully demolished by this week. Last model: approx. ${stage.date}`,
+        chip: 'Measured demolished: 100%',
+        removedOpacity: 0.12,
+        allRemoved: true,
+      };
+    }
     return {
       url: stage.url,
       caption: `Model from approx. ${stage.date}`,
@@ -89,11 +101,28 @@ function frameModel(camera, controls, object) {
   camera.updateProjectionMatrix();
 }
 
+// Draw the standing part of a model as removed: same see-through material, and counted as a removed part.
+function markAllRemoved(object) {
+  let ghost = null;
+  object.traverse((o) => {
+    if (ghost || !o.isMesh) return;
+    ghost = (Array.isArray(o.material) ? o.material : [o.material]).find((m) => m.transparent) || null;
+  });
+  if (!ghost) return;
+  object.traverse((o) => {
+    if (!o.name || !o.name.endsWith('_remaining')) return;
+    o.traverse((child) => {
+      if (child.isMesh) child.material = ghost;
+    });
+    o.name = `${o.name}_removed`;
+  });
+}
+
 /**
  * Rotatable 3D model of the building for one week: the part still standing, the part removed
  * (transparent red) and, where modelled, the rubble.
  */
-export default function ModelViewer({ zone, week, date }) {
+export default function ModelViewer({ zone, week, date, clearedPercent }) {
   const mountRef = useRef(null);
   const three = useRef(null);
   const [status, setStatus] = useState('loading');
@@ -105,11 +134,24 @@ export default function ModelViewer({ zone, week, date }) {
     const mount = mountRef.current;
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    // Lighting for textured (PBR) models: soft light from all around, a sun that casts soft shadows,
+    // and tone mapping that keeps material colours true.
+    renderer.toneMapping = THREE.NeutralToneMapping;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     const scene = new THREE.Scene();
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f98, 1.6));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.8);
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environmentIntensity = 0.55;
+    pmrem.dispose();
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f98, 0.7));
+    const sun = new THREE.DirectionalLight(0xfff4e0, 2.4);
     sun.position.set(60, 90, 40);
-    scene.add(sun);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.bias = -0.0004;
+    sun.shadow.normalBias = 0.06;
+    scene.add(sun, sun.target);
     const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 5000);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -140,7 +182,7 @@ export default function ModelViewer({ zone, week, date }) {
     };
     tick();
 
-    three.current = { renderer, scene, camera, controls, model: null, framedZone: null };
+    three.current = { renderer, scene, camera, controls, sun, model: null, framedZone: null };
     return () => {
       cancelAnimationFrame(raf);
       observer.disconnect();
@@ -151,9 +193,10 @@ export default function ModelViewer({ zone, week, date }) {
     };
   }, []);
 
-  const model = SITE_MODELS[zone] ? SITE_MODELS[zone]({ week, date }) : null;
+  const model = SITE_MODELS[zone] ? SITE_MODELS[zone]({ week, date, clearedPercent }) : null;
   const modelUrl = model?.url;
   const removedOpacity = model?.removedOpacity;
+  const allRemoved = Boolean(model?.allRemoved);
 
   // Load the model for the selected site and week.
   useEffect(() => {
@@ -168,10 +211,16 @@ export default function ModelViewer({ zone, week, date }) {
         if (t.model) t.scene.remove(t.model);
         t.model = gltf.scene;
         t.scene.add(gltf.scene);
+        if (allRemoved) markAllRemoved(gltf.scene);
         const found = {};
         gltf.scene.traverse((o) => {
           const part = PARTS.find((p) => o.name && o.name.endsWith(`_${p.key}`));
           if (part) found[part.key] = true;
+          if (o.isMesh) {
+            const seeThrough = (Array.isArray(o.material) ? o.material : [o.material]).some((m) => m.transparent);
+            o.castShadow = !seeThrough;
+            o.receiveShadow = true;
+          }
           // Only the removed parts use a see-through material
           if (removedOpacity && o.isMesh) {
             for (const m of Array.isArray(o.material) ? o.material : [o.material]) {
@@ -180,6 +229,14 @@ export default function ModelViewer({ zone, week, date }) {
           }
         });
         setPresent(found);
+        // Fit the sun's shadow area to this model.
+        const bounds = new THREE.Box3().setFromObject(gltf.scene);
+        const centre = bounds.getCenter(new THREE.Vector3());
+        const reach = Math.max(bounds.getSize(new THREE.Vector3()).length() / 2, 10);
+        t.sun.target.position.copy(centre);
+        t.sun.position.copy(centre).add(new THREE.Vector3(60, 90, 40).normalize().multiplyScalar(reach * 2));
+        Object.assign(t.sun.shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 0.5, far: reach * 4 });
+        t.sun.shadow.camera.updateProjectionMatrix();
         // Frame the camera once per site, or put back the angle last used for it, so switching weeks does not move the view.
         if (t.framedZone !== zone) {
           const saved = savedViews[zone];
@@ -200,7 +257,7 @@ export default function ModelViewer({ zone, week, date }) {
     return () => {
       cancelled = true;
     };
-  }, [zone, week, modelUrl, removedOpacity]);
+  }, [zone, week, modelUrl, removedOpacity, allRemoved]);
 
   // Show or hide each part.
   useEffect(() => {

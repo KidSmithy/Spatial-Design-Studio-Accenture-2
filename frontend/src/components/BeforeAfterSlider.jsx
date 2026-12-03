@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
-import { nearestSpidleStage } from '../constants/spidleStages';
+import { nearestSpidleStage, spidleClearedAfterLastStage } from '../constants/spidleStages';
 import {
   Columns,
   Maximize2,
@@ -33,9 +33,14 @@ const MODEL_RENDERS = {
     week >= 1 && week <= 14
       ? { before: '/model-renders/cambridge/week01.jpg', now: `/model-renders/cambridge/week${pad2(week)}.jpg` }
       : null,
-  spidle: ({ date }) =>
+  spidle: ({ date, clearance_percent: cleared }) =>
     date
-      ? { before: '/model-renders/spidle/stage01.jpg', now: `/model-renders/spidle/stage${pad2(nearestSpidleStage(date))}.jpg` }
+      ? {
+          before: '/model-renders/spidle/stage01.jpg',
+          now: spidleClearedAfterLastStage(date, cleared)
+            ? '/model-renders/spidle/stage09_cleared.jpg'
+            : `/model-renders/spidle/stage${pad2(nearestSpidleStage(date))}.jpg`,
+        }
       : null,
 };
 
@@ -55,8 +60,11 @@ export default function BeforeAfterSlider({
 
   const isDemolition = zone === 'spidle' || zone === 'cambridge';
 
-  // Extract camera readings from current milestone
-  const milestoneCameras = milestone?.cameras || [];
+  // Camera readings for this milestone. The Day 1 reference camera is left out: it always reads the
+  // baseline date and 0%, so using it here showed the wrong date and percentage for every later week.
+  const milestoneCameras = (milestone?.cameras || []).filter(
+    (c) => !c.is_baseline && !c.camera_id?.endsWith('_baseline')
+  );
 
   // Active camera reading
   const activeCamera = milestoneCameras[activeCamIndex] || milestoneCameras[0];
@@ -66,7 +74,8 @@ export default function BeforeAfterSlider({
   const matchingBaseline = baselineCameras.find((b) => b.camera_id === cameraId);
   // Sites with rendered images of the 3D model compare the intact model with this week's model instead of camera
   // photos. Images are in frontend/public/model-renders/<site>/. Cambridge has one per week; Spidle has one per
-  // dated stage, so the stage closest to the week's date is shown.
+  // dated stage, so the stage closest to the week's date is shown; weeks measured fully demolished after the
+  // last stage show the cleared site.
   const modelRender = MODEL_RENDERS[zone] ? MODEL_RENDERS[zone](milestone || {}) : null;
   const useModel = Boolean(modelRender);
   const baselineUrl = useModel ? modelRender.before : activeCamera?.baseline_frame_url || matchingBaseline?.image_url || '';
