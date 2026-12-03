@@ -79,10 +79,9 @@ def detect(site_id: str, weeks: Sequence[WeekPoint], payments: Sequence[dict], t
                                   f"{s.ANOMALY_TRAILING_WEEKS}-week pace of {pace:+.1f} pts/week.",
                                   f"velocity:slowdown:{site_id}:{w.week}"))
         if gain >= s.ANOMALY_SPIKE_PTS:
-            pay = table[w.week]
-            amount = f" ({_money(terms, pay.amount)} payable)" if pay.amount is not None else ""
             flags.append(Flag("velocity", "warning", w.week,
-                              f"Progress jumped {gain:+.1f} pts in one week{amount}. Check the frames before issuing payment.",
+                              f"Progress jumped {gain:+.1f} pts in one week, from {prev:.1f}% "
+                              f"to {w.progress_percent:.1f}%. Check the camera frames to confirm it.",
                               f"velocity:spike:{site_id}:{w.week}"))
 
     # stall: runs of consecutive weeks with gain below epsilon, while not complete

@@ -275,10 +275,13 @@ def flag_card(site_name: str, f: dict, zone_name: Optional[str], creator: Option
              e(f["message"]), f"<i>{by}, {day(f['created_at'])}</i>", "", *_state_lines(f)]
     if photos:
         lines.append(f"📷 {photos} photo{'s' if photos != 1 else ''} on the dashboard")
+    events = list(events)
+    if events and events[-1].get("to_status") == f.get("status"):
+        events = events[:-1]                # the change that set the current status is shown just above
     if events:
-        lines += ["", "<b>History</b>"] + [_event_line(ev) for ev in list(events)[-5:]]
-        if len(events) > 5:
-            lines.append(f"<i>+{len(events) - 5} earlier on the dashboard</i>")
+        lines += ["", "<b>Earlier</b>"] + [_event_line(ev) for ev in events[-4:]]
+        if len(events) > 4:
+            lines.append(f"<i>+{len(events) - 4} more on the dashboard</i>")
     return "\n".join(lines)
 
 

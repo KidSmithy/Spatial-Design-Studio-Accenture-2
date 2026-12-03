@@ -138,7 +138,7 @@ def test_card_offers_the_actions_for_its_status(env):
     assert "🔴 <b>Open</b>" in card.reply
     assert _labels(card)[:4] == ["👍 Acknowledge", "❌ Dispute", "⏸ Defer", "✅ Resolve"]
     r = bot.handle(dm(RTO, "Rita"), "ack", [str(f["id"])])
-    assert f["status"] == "acknowledged" and "👍 Acknowledged" in r.reply and "Acknowledge" not in _labels(r)
+    assert f["status"] == "acknowledged" and "👍 <b>Acknowledged</b>" in r.reply and "Acknowledge" not in _labels(r)
     assert [n.chat_id for n in r.notify] == [LEAD] and "Acknowledged</b> by Rita" in r.notify[0].text
     [ev] = store.flag_events
     assert (ev["action"], ev["from_status"], ev["to_status"], ev["actor_name"], ev["source"]) == \
@@ -204,7 +204,7 @@ def test_resolve_needs_a_photo_and_a_note(env):
     assert "Photo saved (1 on" in saved.reply and f["status"] == "open"
     r = bot.take_text(dm(RTO, "Rita"), "stockpile removed, DWG-12 area clear")
     assert f["status"] == "resolved" and f["resolved"] and f["resolution_note"] == "stockpile removed, DWG-12 area clear"
-    assert f["resolved_by"] == RTO and "✅ Resolved" in r.reply and "📷 1 photo" in r.reply
+    assert f["resolved_by"] == RTO and "✅ <b>Resolved</b>" in r.reply and "📷 1 photo" in r.reply
     [up] = store.uploads
     assert up["flag_id"] == f["id"] and up["zone_id"] == f.get("zone_id") and len(photos) == 1
     assert not [b for b in _labels(r) if "Resolve" in b or "Defer" in b]          # nothing left but notes
@@ -218,7 +218,7 @@ def test_resolve_in_one_go_with_photo_caption(env):
     f = _open_flag(store)
     bot.handle(dm(RTO), "resolve", [str(f["id"])])
     r = bot.take_photo(dm(RTO), b"img", "debris cleared by contractor", "p2")
-    assert f["status"] == "resolved" and f["resolution_note"] == "debris cleared by contractor" and "✅ Resolved" in r.reply
+    assert f["status"] == "resolved" and f["resolution_note"] == "debris cleared by contractor" and "✅ <b>Resolved</b>" in r.reply
 
 
 def test_status_rules_are_enforced(env):

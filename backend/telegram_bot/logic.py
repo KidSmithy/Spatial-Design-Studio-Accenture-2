@@ -345,8 +345,8 @@ class BotLogic:
         acts = [(ACTION_LABEL[a], f"{a} {fid}") for a in actions_for(flag["status"]) if a in ACTION_LABEL]
         back = ([(f"‹ {zones[flag['zone_id']]}", f"zone {sid} {flag['zone_id']}")] if flag.get("zone_id") in zones
                 else [("‹ Flags", f"flags {sid}")])
-        buttons = self._rows(acts[:2], acts[2:], [("📷 Add photo / note", f"addto {fid}")],
-                             back + self._home_row(u, sid))
+        taps = acts + [("📷 Photo / note", f"addto {fid}")]
+        buttons = self._rows(*[taps[i:i + 2] for i in range(0, len(taps), 2)], back + self._home_row(u, sid))
         return Result(header + text, site_id=sid, buttons=buttons)
 
     def _check(self, flag: dict, action: str) -> None:
@@ -360,8 +360,8 @@ class BotLogic:
         except FlagError as exc:
             raise BotError(str(exc))
         told = len(out.notices)
-        header = fmt.DONE[action] + (f" · {told} other Lead RTO{'s' if told != 1 else ''} told" if told else "") \
-            + " · on the dashboard now\n\n"
+        header = "✔️ <i>Saved to the dashboard" + (f", {told} other Lead RTO{'s' if told != 1 else ''} told" if told else "") \
+            + "</i>\n\n"
         r = self._card(u, out.flag, header)
         r.notify = [notice_message(n) for n in out.notices]
         return r

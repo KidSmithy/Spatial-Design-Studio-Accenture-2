@@ -43,9 +43,10 @@ def test_no_stall_after_completion():
     assert not [f for f in detect("x", pts(0, 50, 100, 100, 100, 100, 100), [], TERMS) if "stall" in f.dedupe_key]
 
 
-def test_spike_mentions_amount():
+def test_spike_states_the_jump_without_money():
     f = next(f for f in detect("x", pts(0, 5, 61), [], TERMS) if "spike" in f.dedupe_key)
-    assert f.week == 3 and "+56.0 pts" in f.message and "S$560,000.00" in f.message
+    assert f.week == 3 and "+56.0 pts" in f.message and "from 5.0% to 61.0%" in f.message
+    assert "S$" not in f.message and "pay" not in f.message.lower()
 
 
 def test_issued_amount_that_no_longer_matches_is_critical():
