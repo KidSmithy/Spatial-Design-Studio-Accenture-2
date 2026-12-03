@@ -51,7 +51,6 @@ export default function Header({
     { id: 'insights', label: siteId === 'huntington' ? 'Soil Strata & Slab' : 'Insights' },
     { id: 'daily-inspection', label: 'Daily Inspection' },
     { id: 'baseline', label: 'Baseline' },
-    { id: 'flags', label: 'Flags' },
   ];
 
   return (

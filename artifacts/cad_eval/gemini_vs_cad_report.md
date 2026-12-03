@@ -93,6 +93,23 @@
 
 ![Spidle Comparison](charts/spidle_comparison.png)
 
+### 3c. Spidle Visual Side-by-Side: Camera Frame vs. Blender CAD Render (`S01–S08`)
+
+Each CAD stage is paired with the exact camera frame at the stage's manifest video second in `source_videos/spidle_hall.mp4`, so the photo and the CAD render show the same moment. Gemini % is the stored weekly reading interpolated to the stage date; strict date-matched weeks are marked.
+
+![Spidle Side-by-Side](charts/spidle_side_by_side.png)
+
+| Stage & Metrics | Camera Frame (Source Video) | Blender 3D CAD Render |
+| :--- | :---: | :---: |
+| **S01** (`2025-10-07`, `13s`)<br>Gemini: `0.0%` (strict `W02`)<br>CAD: `0.00%`<br>Δ: `+0.00` | ![S01 frame](frames/spidle/S01_2025-10-07.jpg) | ![S01 CAD](renders/spidle/S01_cad.jpg) |
+| **S02** (`2025-10-11`, `18s`)<br>Gemini: `10.7%`<br>CAD: `3.00%`<br>Δ: `+7.71` | ![S02 frame](frames/spidle/S02_2025-10-11.jpg) | ![S02 CAD](renders/spidle/S02_cad.jpg) |
+| **S03** (`2025-10-16`, `23s`)<br>Gemini: `31.1%` (strict `W03`)<br>CAD: `27.00%`<br>Δ: `+4.14` | ![S03 frame](frames/spidle/S03_2025-10-16.jpg) | ![S03 CAD](renders/spidle/S03_cad.jpg) |
+| **S04** (`2025-10-18`, `26s`)<br>Gemini: `43.4%`<br>CAD: `38.00%`<br>Δ: `+5.43` | ![S04 frame](frames/spidle/S04_2025-10-18.jpg) | ![S04 CAD](renders/spidle/S04_cad.jpg) |
+| **S05** (`2025-10-21`, `29s`)<br>Gemini: `61.9%` (strict `W04`)<br>CAD: `58.00%`<br>Δ: `+3.86` | ![S05 frame](frames/spidle/S05_2025-10-21.jpg) | ![S05 CAD](renders/spidle/S05_cad.jpg) |
+| **S06** (`2025-10-22`, `31s`)<br>Gemini: `68.0%` (strict `W04`)<br>CAD: `68.00%`<br>Δ: `+0.00` | ![S06 frame](frames/spidle/S06_2025-10-22.jpg) | ![S06 CAD](renders/spidle/S06_cad.jpg) |
+| **S07** (`2025-10-25`, `34s`)<br>Gemini: `79.6%`<br>CAD: `80.00%`<br>Δ: `-0.43` | ![S07 frame](frames/spidle/S07_2025-10-25.jpg) | ![S07 CAD](renders/spidle/S07_cad.jpg) |
+| **S08** (`2025-10-29`, `39s`)<br>Gemini: `95.0%` (strict `W05`)<br>CAD: `93.00%`<br>Δ: `+2.00` | ![S08 frame](frames/spidle/S08_2025-10-29.jpg) | ![S08 CAD](renders/spidle/S08_cad.jpg) |
+
 ---
 
 ## 4. Root-Cause Diagnosis: Why Gemini and Blender CAD Diverge

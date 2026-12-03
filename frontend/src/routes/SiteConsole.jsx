@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import Header from '../components/Header';
+import MonthlyClaimCard from '../components/MonthlyClaimCard';
 import KpiRibbon from '../components/KpiRibbon';
 import VelocityCurve from '../components/VelocityCurve';
 import DualViewport from '../components/DualViewport';
 import InsightsPage from '../components/InsightsPage';
 import BaselinePage from '../components/BaselinePage';
-import FlagsPage from '../components/FlagsPage';
 import { HUNTINGTON_STRATA_METRICS } from '../components/SoilStrataViewer';
 import { SITE_ZONES } from '../constants/zones';
 import { api } from '../api';
@@ -112,6 +112,8 @@ export default function SiteConsole({ tab = 'overview' }) {
       <main className="flex-1 p-6 space-y-6 max-w-7xl mx-auto w-full">
         {tab === 'overview' && (
           <>
+            {siteId !== 'civil' && siteId !== 'huntington' && <MonthlyClaimCard />}
+
             <KpiRibbon state={kpi} zone={siteId} />
 
             <VelocityCurve
@@ -195,8 +197,6 @@ export default function SiteConsole({ tab = 'overview' }) {
             }}
           />
         )}
-
-        {tab === 'flags' && <FlagsPage siteId={siteId} />}
 
         {tab === 'baseline' && (
           <BaselinePage siteId={siteId} currentZone={currentZone} onRebuilt={loadOverview} />

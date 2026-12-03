@@ -16,6 +16,8 @@ Outputs under artifacts/cad_eval/:
     - charts/cambridge_comparison.png
     - charts/spidle_comparison.png
     - charts/parity_scatter.png
+    - frames/cambridge/W*_*.jpg + renders/cambridge/W*_cad.jpg
+    - frames/spidle/S*_*.jpg + renders/spidle/S*_cad.jpg
 """
 from __future__ import annotations
 
@@ -47,7 +49,10 @@ OUT_DIR = PROJECT_ROOT / "artifacts" / "cad_eval"
 CHARTS_DIR = OUT_DIR / "charts"
 FRAMES_DIR = OUT_DIR / "frames" / "cambridge"
 RENDERS_DIR = OUT_DIR / "renders" / "cambridge"
+FRAMES_SPIDLE_DIR = OUT_DIR / "frames" / "spidle"
+RENDERS_SPIDLE_DIR = OUT_DIR / "renders" / "spidle"
 FRONTEND_CAMBRIDGE_RENDERS = PROJECT_ROOT / "frontend" / "public" / "model-renders" / "cambridge"
+FRONTEND_SPIDLE_RENDERS = PROJECT_ROOT / "frontend" / "public" / "model-renders" / "spidle"
 CACHE_DIR = settings.SCRATCH_DIR / "cad_eval_cache"
 
 CAMBRIDGE_PREFIX = "models/cambridge/v3/stl"
@@ -116,6 +121,22 @@ def fetch_gcs_file(bucket, gcs_key: str) -> Path:
     blob.download_to_filename(str(tmp))
     tmp.replace(local)
     return local
+
+
+def extract_video_frame(video_path: Path, second: float, out_path: Path) -> bool:
+    """Write the frame at `second` of the video to out_path as a JPEG."""
+    cap = cv2.VideoCapture(str(video_path))
+    if not cap.isOpened():
+        return False
+    try:
+        cap.set(cv2.CAP_PROP_POS_MSEC, max(0.0, second) * 1000.0)
+        ok, frame = cap.read()
+    finally:
+        cap.release()
+    if not ok or frame is None:
+        return False
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    return bool(cv2.imwrite(str(out_path), frame, [int(cv2.IMWRITE_JPEG_QUALITY), 92]))
 
 
 def parse_manifest_csv(text: str) -> List[Dict[str, str]]:
@@ -476,6 +497,8 @@ def evaluate_spidle(bucket, live_adk: Optional[Dict[str, float]] = None) -> Dict
 
     stages: List[Dict[str, Any]] = []
     baseline_stl_total: Optional[float] = None
+    spidle_video_path: Optional[Path] = None
+    spidle_video_checked = False
 
     for mr in manifest_rows:
         st = int(mr["stage"])
@@ -514,6 +537,46 @@ def evaluate_spidle(bucket, live_adk: Optional[Dict[str, float]] = None) -> Dict
         offset_days = (sb_dates[nearest_idx] - day).days
         matched_strict = abs(offset_days) <= 1
 
+        # Visual side-by-side: exact camera frame at the manifest video second + Blender CAD stage render
+        frame_rel: Optional[str] = None
+        frame_source: Optional[str] = None
+        render_rel: Optional[str] = None
+        exact_frame = FRAMES_SPIDLE_DIR / f"S{st:02d}_{date_str}.jpg"
+
+        if exact_frame.exists() and exact_frame.stat().st_size > 0:
+            frame_rel = f"frames/spidle/{exact_frame.name}"
+            frame_source = f"camera frame at {video_sec:.0f}s"
+        else:
+            if not spidle_video_checked:
+                try:
+                    spidle_video_path = fetch_gcs_file(bucket, "source_videos/spidle_hall.mp4")
+                except FileNotFoundError:
+                    spidle_video_path = None
+                spidle_video_checked = True
+            if spidle_video_path and extract_video_frame(spidle_video_path, video_sec, exact_frame):
+                frame_rel = f"frames/spidle/{exact_frame.name}"
+                frame_source = f"camera frame at {video_sec:.0f}s"
+
+        # Fall back to the closest stored Supabase week keyframe if the source video is unavailable
+        if frame_rel is None and nearest_w.readings and nearest_w.readings[0].frame_url:
+            gcs_frame_key = nearest_w.readings[0].frame_url.removeprefix("/media/").lstrip("/")
+            try:
+                cached_kf = fetch_gcs_file(bucket, gcs_frame_key)
+                FRAMES_SPIDLE_DIR.mkdir(parents=True, exist_ok=True)
+                dst_kf = FRAMES_SPIDLE_DIR / f"S{st:02d}_{nearest_w.date}.jpg"
+                shutil.copy2(cached_kf, dst_kf)
+                frame_rel = f"frames/spidle/{dst_kf.name}"
+                frame_source = f"nearest week W{nearest_w.week:02d} ({offset_days:+d}d)"
+            except FileNotFoundError:
+                pass
+
+        src_render = FRONTEND_SPIDLE_RENDERS / f"stage{st:02d}.jpg"
+        if src_render.exists():
+            RENDERS_SPIDLE_DIR.mkdir(parents=True, exist_ok=True)
+            dst_render = RENDERS_SPIDLE_DIR / f"S{st:02d}_cad.jpg"
+            shutil.copy2(src_render, dst_render)
+            render_rel = f"renders/spidle/{dst_render.name}"
+
         interp_g = interp_gemini(day)
         strict_g = float(nearest_w.arbitration.clearance_percent) if matched_strict else None
         adk_pct = live_adk.get(f"S{st:02d}") if live_adk else None
@@ -536,6 +599,13 @@ def evaluate_spidle(bucket, live_adk: Optional[Dict[str, float]] = None) -> Dict
             "matched_week": nearest_w.week if matched_strict else None,
             "matched_week_date": nearest_w.date if matched_strict else None,
             "date_offset_days": offset_days if matched_strict else None,
+            "nearest_week": nearest_w.week,
+            "nearest_week_date": nearest_w.date,
+            "nearest_week_offset_days": offset_days,
+            "nearest_gemini_pct": float(nearest_w.arbitration.clearance_percent),
+            "frame_rel": frame_rel,
+            "frame_source": frame_source,
+            "render_rel": render_rel,
             "gemini_strict_pct": strict_g,
             "delta_strict_minus_env": round(strict_g - env_pct, 2) if strict_g is not None else None,
             "delta_strict_minus_stl": round(strict_g - stl_solid_pct, 2) if strict_g is not None else None,
@@ -598,6 +668,68 @@ def evaluate_spidle(bucket, live_adk: Optional[Dict[str, float]] = None) -> Dict
 # ---------------------------------------------------------------------------
 # Dark-Theme OpenCV/NumPy Charts
 # ---------------------------------------------------------------------------
+
+def draw_spidle_side_by_side(spidle: Dict[str, Any], out_path: Path) -> None:
+    """8-row contact sheet: real camera frame beside its Blender CAD stage render."""
+    stages = spidle["stages"]
+    tile_w, tile_h = 560, 315
+    header_h, banner_h, pad = 88, 34, 10
+    grid_w = pad + 2 * (tile_w + pad)
+    grid_h = header_h + len(stages) * (banner_h + tile_h + pad) + pad
+    canvas = np.full((grid_h, grid_w, 3), (20, 24, 30), dtype=np.uint8)
+
+    cv2.putText(
+        canvas,
+        "SPIDLE HALL (ZONE 2) - REAL CAMERA FRAME vs. BLENDER 3D CAD RENDER (S01-S08)",
+        (pad + 8, 32),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.58,
+        (240, 245, 250),
+        2,
+        cv2.LINE_AA,
+    )
+    cv2.putText(
+        canvas,
+        "Camera frame = exact source-video second from models/spidle/stl/manifest.csv  |  Gemini % = stored weekly reading interpolated to the stage date",
+        (pad + 8, 58),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.40,
+        (160, 180, 200),
+        1,
+        cv2.LINE_AA,
+    )
+    for ci, title in enumerate(["1. REAL CAMERA FRAME (SOURCE VIDEO)", "2. BLENDER 3D CAD RENDER"]):
+        cx = pad + ci * (tile_w + pad) + 4
+        cv2.putText(canvas, title, (cx, 80), cv2.FONT_HERSHEY_SIMPLEX, 0.42, (130, 196, 248), 1, cv2.LINE_AA)
+
+    for ri, s in enumerate(stages):
+        y0 = header_h + ri * (banner_h + tile_h + pad)
+        cv2.rectangle(canvas, (pad, y0), (grid_w - pad, y0 + banner_h - 2), (38, 43, 52), -1)
+        strict_note = f" [strict W{s['matched_week']:02d}]" if s.get("matched_week") is not None else ""
+        row_txt = (
+            f"{s['key']} ({s['date']}, {s['video_second']:.0f}s)  ||  "
+            f"Gemini: {s['gemini_interpolated_pct']:.1f}%{strict_note}  |  "
+            f"CAD: {s['cad_envelope_pct']:.2f}%  |  d: {s['delta_interp_minus_env']:+.2f}"
+        )
+        cv2.putText(canvas, row_txt, (pad + 8, y0 + 22), cv2.FONT_HERSHEY_SIMPLEX, 0.43, (235, 220, 140), 1, cv2.LINE_AA)
+
+        ty = y0 + banner_h
+        for ci, rel in enumerate([s.get("frame_rel"), s.get("render_rel")]):
+            tx = pad + ci * (tile_w + pad)
+            tile = np.full((tile_h, tile_w, 3), (30, 34, 41), dtype=np.uint8)
+            if rel:
+                img = cv2.imread(str(OUT_DIR / rel))
+                if img is not None:
+                    h, w = img.shape[:2]
+                    scale = min(tile_w / w, tile_h / h)
+                    nw, nh = max(1, int(w * scale)), max(1, int(h * scale))
+                    resized = cv2.resize(img, (nw, nh), interpolation=cv2.INTER_AREA)
+                    ox, oy = (tile_w - nw) // 2, (tile_h - nh) // 2
+                    tile[oy : oy + nh, ox : ox + nw] = resized
+            canvas[ty : ty + tile_h, tx : tx + tile_w] = tile
+
+    cv2.imwrite(str(out_path), canvas)
+
 
 def draw_cambridge_chart(cam: Dict[str, Any], out_path: Path) -> None:
     rows = cam["rows"]
@@ -883,6 +1015,39 @@ def build_markdown_report(cam: Dict[str, Any], spidle: Dict[str, Any], charts_en
     if charts_enabled:
         md += ["", "![Spidle Comparison](charts/spidle_comparison.png)", ""]
 
+    # --- Spidle Visual Side-by-Side (Camera Frame vs Blender CAD Render) ---
+    if any(s.get("frame_rel") or s.get("render_rel") for s in spidle["stages"]):
+        md += [
+            "### 3c. Spidle Visual Side-by-Side: Camera Frame vs. Blender CAD Render (`S01–S08`)",
+            "",
+            "Each CAD stage is paired with the exact camera frame at the stage's manifest video second in "
+            "`source_videos/spidle_hall.mp4`, so the photo and the CAD render show the same moment. "
+            "Gemini % is the stored weekly reading interpolated to the stage date; strict date-matched weeks are marked.",
+            "",
+        ]
+        if charts_enabled:
+            md += ["![Spidle Side-by-Side](charts/spidle_side_by_side.png)", ""]
+        md += [
+            "| Stage & Metrics | Camera Frame (Source Video) | Blender 3D CAD Render |",
+            "| :--- | :---: | :---: |",
+        ]
+        for s in spidle["stages"]:
+            kf_md = f"![{s['key']} frame]({s['frame_rel']})" if s.get("frame_rel") else "*(missing)*"
+            rn_md = f"![{s['key']} CAD]({s['render_rel']})" if s.get("render_rel") else "*(missing)*"
+            strict_note = (
+                f" (strict `W{s['matched_week']:02d}`)"
+                if s.get("matched_week") is not None
+                else ""
+            )
+            lbl = (
+                f"**{s['key']}** (`{s['date']}`, `{s['video_second']:.0f}s`)<br>"
+                f"Gemini: `{s['gemini_interpolated_pct']:.1f}%`{strict_note}<br>"
+                f"CAD: `{s['cad_envelope_pct']:.2f}%`<br>"
+                f"Δ: `{s['delta_interp_minus_env']:+.2f}`"
+            )
+            md.append(f"| {lbl} | {kf_md} | {rn_md} |")
+        md.append("")
+
     # --- Root Cause & Better Evaluation Framework ---
     md += [
         "---",
@@ -951,6 +1116,7 @@ def main() -> None:
         draw_cambridge_chart(cam_res, CHARTS_DIR / "cambridge_comparison.png")
         draw_spidle_chart(spidle_res, CHARTS_DIR / "spidle_comparison.png")
         draw_parity_chart(cam_res, spidle_res, CHARTS_DIR / "parity_scatter.png")
+        draw_spidle_side_by_side(spidle_res, CHARTS_DIR / "spidle_side_by_side.png")
 
     report_json = {
         "generated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),

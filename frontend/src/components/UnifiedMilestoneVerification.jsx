@@ -17,12 +17,12 @@ import {
   Compass,
 } from 'lucide-react';
 import BeforeAfterSlider from './BeforeAfterSlider';
-import MonthlyClaimCard from './MonthlyClaimCard';
 import ClipPlayer from './ClipPlayer';
 import CameraOfflinePlaceholder from './CameraOfflinePlaceholder';
 import ErrorBox from './ErrorBox';
 import HuntingtonStageViewer from './HuntingtonStageViewer';
 import CambridgeStageViewer from './CambridgeStageViewer';
+import SpidleStageViewer from './SpidleStageViewer';
 import { lazy, Suspense } from 'react';
 import { SITES_WITH_MODELS } from '../constants/siteModels';
 
@@ -388,6 +388,9 @@ export default function UnifiedMilestoneVerification({
       {/* Cambridge only: week 1 intact building next to the demolition model for this milestone */}
       {zone === 'cambridge' && <CambridgeStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} baselineDate={timelineMilestones[0]?.date} />}
 
+      {/* Spidle only: stage 1 intact building next to the stage closest to this milestone */}
+      {zone === 'spidle' && <SpidleStageViewer milestoneDate={milestone.date} />}
+
       {/* Loading & Error States for Synthesis */}
       {narrativeState?.loading && (
         <div role="status" className="space-y-2 py-1 animate-pulse">
@@ -542,10 +545,7 @@ export default function UnifiedMilestoneVerification({
         </div>
       </section>
 
-      {/* 5. Monthly contractor payment claim (mock data in paymentData.js) */}
-      <MonthlyClaimCard />
-
-      {/* 6. Visual Evidence: Before vs Now Comparison Slider */}
+      {/* 5. Visual Evidence: Before vs Now Comparison Slider */}
       <section aria-label="Visual Progress Comparison Slider" className="space-y-2 pt-2 border-t border-line">
         <BeforeAfterSlider
           milestone={milestone}
@@ -554,7 +554,7 @@ export default function UnifiedMilestoneVerification({
         />
       </section>
 
-      {/* 7. Action Footer: Daily Forensic Seek */}
+      {/* 6. Action Footer: Daily Forensic Seek */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line">
         <div className="flex items-center gap-2">
           <button

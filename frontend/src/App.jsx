@@ -26,7 +26,6 @@ export default function App() {
         <Route path="/site/:siteId/daily-inspection" element={<SiteConsole tab="daily-inspection" />} />
         <Route path="/site/:siteId/cameras" element={<SiteCamerasRedirect />} />
         <Route path="/site/:siteId/baseline" element={<SiteConsole tab="baseline" />} />
-        <Route path="/site/:siteId/flags" element={<SiteConsole tab="flags" />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </BrowserRouter>
