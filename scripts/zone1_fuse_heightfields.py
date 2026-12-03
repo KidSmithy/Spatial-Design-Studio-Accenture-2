@@ -187,24 +187,36 @@ def fuse_model_for_week(
     return g_final, agreement, g1_raw
 
 
-def render_9week_audit_sheet(rows: List[dict], z_all: Dict[str, np.ndarray], cal: dict, pit_mask: np.ndarray, out_png: Path) -> None:
+def render_9week_audit_sheet(
+    rows: List[dict],
+    z_all: Dict[str, np.ndarray],
+    cal: dict,
+    pit_mask: np.ndarray,
+    weekly_masks: Dict[str, np.ndarray],
+    out_png: Path,
+) -> None:
     bounds = cal["site_bounds_m"]
     gs = cal["grid_spec"]
     nx, ny = gs["nx"], gs["ny"]
-    gx = np.linspace(bounds["x_min"], bounds["x_max"], nx)
-    gy = np.linspace(bounds["y_min"], bounds["y_max"], ny)
 
-    # Project crisp exact pit_rim_world_xy_m polygon onto cam1 & cam2
-    rim_xy = np.array(cal["pit_rim_world_xy_m"], dtype=np.float64)
-    poly_3d = np.column_stack([rim_xy, np.zeros(len(rim_xy), dtype=np.float64)])
+    master_xy = np.array(cal["pit_rim_world_xy_m"], dtype=np.float64)
+    master_3d = np.column_stack([master_xy, np.zeros(len(master_xy), dtype=np.float64)])
+    weekly_rims = cal.get("weekly_pit_rims_world_xy_m", {})
 
-    def draw_pit_poly(img_bgr, cam_cal):
+    def draw_pit_poly(img_bgr, cam_cal, code: str):
         K = np.array(cam_cal["K"], dtype=np.float64)
         rv, _ = cv2.Rodrigues(np.array(cam_cal["R"], dtype=np.float64))
         tv = np.array(cam_cal["t"], dtype=np.float64)
         ov = img_bgr.copy()
-        proj, _ = cv2.projectPoints(poly_3d, rv, tv, K, None)
-        cv2.polylines(ov, [proj.reshape(-1, 1, 2).astype(np.int32)], True, (0, 230, 255), 3, cv2.LINE_AA)
+        # Subtle grey Master Site Block outline
+        proj_m, _ = cv2.projectPoints(master_3d, rv, tv, K, None)
+        cv2.polylines(ov, [proj_m.reshape(-1, 1, 2).astype(np.int32)], True, (175, 185, 195), 2, cv2.LINE_AA)
+        # Bright yellow evolving weekly active pit rim
+        w_pts = weekly_rims.get(code, [])
+        if len(w_pts) >= 3:
+            w3 = np.column_stack([np.array(w_pts, dtype=np.float64), np.zeros(len(w_pts), dtype=np.float64)])
+            proj_w, _ = cv2.projectPoints(w3, rv, tv, K, None)
+            cv2.polylines(ov, [proj_w.reshape(-1, 1, 2).astype(np.int32)], True, (0, 230, 255), 3, cv2.LINE_AA)
         return ov
 
     pw, ph = 420, 245
@@ -229,13 +241,13 @@ def render_9week_audit_sheet(rows: List[dict], z_all: Dict[str, np.ndarray], cal
         fy = y0 + hdr_h
 
         # Panel 1: cam1
-        c1_img = draw_pit_poly(cv2.imread(str(CLEAN_DIR / f"{code}_cam1_clean.png")), cal["cameras"]["cam1"])
+        c1_img = draw_pit_poly(cv2.imread(str(CLEAN_DIR / f"{code}_cam1_clean.png")), cal["cameras"]["cam1"], code)
         canvas[fy : fy + ph, 0:pw] = cv2.resize(c1_img, (pw, ph), interpolation=cv2.INTER_AREA)
 
         # Panel 2: cam2
         p2 = CLEAN_DIR / f"{code}_cam2_clean.png"
         if p2.exists():
-            c2_img = draw_pit_poly(cv2.imread(str(p2)), cal["cameras"]["cam2"])
+            c2_img = draw_pit_poly(cv2.imread(str(p2)), cal["cameras"]["cam2"], code)
             canvas[fy : fy + ph, pw + 4 : 2 * pw + 4] = cv2.resize(c2_img, (pw, ph), interpolation=cv2.INTER_AREA)
         else:
             cv2.rectangle(canvas, (pw + 4, fy), (2 * pw + 4, fy + ph), (40, 42, 46), -1)
@@ -245,7 +257,9 @@ def render_9week_audit_sheet(rows: List[dict], z_all: Dict[str, np.ndarray], cal
         Z = z_all[code]
         z_norm = np.clip((Z - (-3.5)) / (0.2 - (-3.5)), 0.0, 1.0)
         z_cm = cv2.applyColorMap((z_norm[::-1, :] * 255.0).astype(np.uint8), cv2.COLORMAP_TURBO)
-        z_cm[~pit_mask[::-1, :]] = (28, 30, 34)
+        w_mask = weekly_masks.get(code, pit_mask)
+        z_cm[~pit_mask[::-1, :]] = (24, 26, 30)
+        z_cm[pit_mask[::-1, :] & (~w_mask[::-1, :])] = (48, 52, 58)
         canvas[fy : fy + ph, 2 * pw + 8 : 3 * pw + 8] = cv2.resize(z_cm, (pw, ph), interpolation=cv2.INTER_NEAREST)
 
         # Panel 4: Weekly Cut/Fill Heatmap
@@ -272,8 +286,15 @@ def main() -> None:
 
     cal = json.loads((CAL_DIR / "calibrated_cameras.json").read_text(encoding="utf-8"))
     cps = json.loads((CAL_DIR / "stereo_checkpoints.json").read_text(encoding="utf-8"))
-    pit_mask = np.load(str(CAL_DIR / "pit_mask.npy"))
+    pit_mask = np.load(str(CAL_DIR / "pit_mask.npy")).astype(bool)
     np.save(str(HF_DIR / "pit_mask.npy"), pit_mask)
+    weekly_masks: Dict[str, np.ndarray] = {}
+    for m_idx, _, _ in MILESTONES:
+        code = f"W{m_idx:02d}"
+        wm_path = CAL_DIR / f"pit_mask_{code}.npy"
+        wm = np.load(str(wm_path)).astype(bool) if wm_path.exists() else pit_mask.copy()
+        weekly_masks[code] = wm
+        np.save(str(HF_DIR / f"pit_mask_{code}.npy"), wm)
 
     anchor_cps = [c for c in cps if c["role"] == "anchor_gcp"]
     d0_c1, Xw0_c1, Yw0_c1, rays_c1 = compute_rays(cal["cameras"]["cam1"])
@@ -307,17 +328,18 @@ def main() -> None:
         p2 = CLEAN_DIR / f"{code}_cam2_clean.png"
         img2 = cv2.imread(str(p2)) if p2.exists() else None
 
+        wm = weekly_masks[code]
         zp, agree, raw1_p = fuse_model_for_week(
             m_idx, "moge2", npz, cal,
             rays_c1, d0_c1, Xw0_c1, Yw0_c1,
             rays_c2, d0_c2, Xw0_c2, Yw0_c2,
-            anchor_cps, pit_mask, img2, g1_w01_ref=w01_ref_pri, fixed_c1_ab=c1_ab_pri
+            anchor_cps, wm, img2, g1_w01_ref=w01_ref_pri, fixed_c1_ab=c1_ab_pri
         )
         zs, _, raw1_s = fuse_model_for_week(
             m_idx, "mapanything_mv", npz, cal,
             rays_c1, d0_c1, Xw0_c1, Yw0_c1,
             rays_c2, d0_c2, Xw0_c2, Yw0_c2,
-            anchor_cps, pit_mask, img2, g1_w01_ref=w01_ref_sec, fixed_c1_ab=c1_ab_sec
+            anchor_cps, wm, img2, g1_w01_ref=w01_ref_sec, fixed_c1_ab=c1_ab_sec
         )
         z_pri[code] = zp
         z_sec[code] = zs
@@ -344,12 +366,14 @@ def main() -> None:
         ci_lo = round(max(0.0, mid_v - spread), 1)
         ci_hi = round(mid_v + spread, 1)
 
-        in_pit = z_pri[code][pit_mask]
+        in_pit = z_pri[code][weekly_masks[code]] if np.any(weekly_masks[code]) else np.zeros(1, dtype=np.float32)
+        active_area_m2 = round(float(weekly_masks[code].sum()) * dx * dy, 1)
         row = {
             "milestone_index": m_idx,
             "code": code,
             "date": date_str,
             "phase": phase,
+            "active_pit_area_m2": active_area_m2,
             **an_p,
             "ci_low_m3": ci_lo,
             "ci_high_m3": ci_hi,
@@ -358,13 +382,14 @@ def main() -> None:
         }
         rows.append(row)
         print(
-            f"  {code} ({date_str}): WkCut={row['weekly_cut_m3']:7.1f} | WkFill={row['weekly_fill_m3']:6.1f} | "
+            f"  {code} ({date_str}): Area={active_area_m2:5.0f}m2 | WkCut={row['weekly_cut_m3']:7.1f} | WkFill={row['weekly_fill_m3']:6.1f} | "
             f"CumNet={row['cum_net_excavated_m3']:8.1f} m3 [{ci_lo:,.0f}..{ci_hi:,.0f}] | maxD={row['max_pit_depth_m']:.2f}m"
         )
 
     manifest = {
         "zone_id": "civil",
         "calibration_mode": "dual_cam_hfloor_decomp_multicue_no_lidar",
+        "ai_boundary_method": cal.get("ai_boundary_method", ""),
         "primary_depth_model": "Ruicheng/moge-2-vitl-normal (Dual-View)",
         "secondary_ci_model": "facebook/map-anything-apache (Multi-View Posed)",
         "site_bounds_m": cal["site_bounds_m"],
@@ -378,7 +403,7 @@ def main() -> None:
         writer.writeheader()
         writer.writerows(rows)
 
-    render_9week_audit_sheet(rows, z_pri, cal, pit_mask, DIAG_DIR / "zone1_9week_depth_audit.png")
+    render_9week_audit_sheet(rows, z_pri, cal, pit_mask, weekly_masks, DIAG_DIR / "zone1_9week_depth_audit.png")
     print(f"\n[DONE] Fused heightfields, manifest, CSV & 9-week audit saved under {OPT_ROOT}")
 
 

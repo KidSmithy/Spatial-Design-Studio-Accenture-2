@@ -129,3 +129,89 @@ To deploy volumetric analytics in Cloud Run without Blender or local disk depend
 | `M11` | 2026-02-12 | Ground Substructure & Slab Complete (100%) | `-4.60 / -5.80 m` | `172.1` | `370.4` | `8,011.0` | `[7,090 .. 8,932]` |
 
 > **Accuracy & No-LiDAR Disclosure**: All figures carry `"calibration_mode": "moge2_solvepnp_wall_toe_no_lidar"`. No ground-truth site LiDAR or civil CAD survey exists for Huntington Apartments; volumes are optical DEM estimates anchored to `0.016 px` `solvePnP` retaining-wall geometry and reported with `[Low..High]` (`±11.5%`–`±14.6%`) confidence bands.
+
+---
+
+## 8. Agent Handoff & Reproduction Spec (For OpenCode / External AI Models)
+
+This section provides the exact, self-contained specification for an external AI coding agent (such as **OpenCode** connected to **Blender MCP**) to independently build and verify the Huntington 3D Soilworks CAD scenes from the pre-computed `MoGe-2` optical DEMs — without relying on our existing builder scripts or overwriting production outputs.
+
+### 8.1 Strict Anti-Cheat & Isolation Rules
+
+1. **Do NOT import, call, or copy** `scripts/huntington_blender_builder.py` or `scripts/huntington_v2_blender_builder.py`. Write fresh Blender Python (`bpy` + `bmesh`) code executed through the Blender MCP tool (`execute_blender_code`).
+2. **Do NOT modify or overwrite** `blender_soilworks/huntington/` (production outputs). Write all generated `.blend` files, renders, and reports into an isolated directory:
+   - `blender_soilworks/huntington_opencode_test/`
+   - `blender_soilworks/huntington_opencode_test/renders/`
+   - `blender_soilworks/huntington_opencode_test/volumetrics_report.json`
+   - `blender_soilworks/huntington_opencode_test/volumetrics_report.csv`
+
+### 8.2 Exact Read-Only Input Paths & Data Schema
+
+All pre-computed `MoGe-2` inputs live under the workspace root:
+
+| Input | Path | Format & Key Fields |
+|---|---|---|
+| **Master Manifest** | `blender_soilworks/huntington/heightfields/milestones_manifest.json` | JSON containing `site_dimensions_m`, `calibrated_camera`, and `milestones[0..10]` |
+| **Heightfields (`M01`–`M11`)** | `blender_soilworks/huntington/heightfields/M{01..11}_moge2_heightfield.npy` | `np.float32`, shape `(85, 81)` = `(NY, NX)`, meters relative to datum `Z = 0.0 m` |
+| **Strata Textures (`M01`–`M11`)** | `blender_soilworks/huntington/textures/M{01..11}_strata_map.png` | `960 × 1012` perspective-unwarped top-down soil strata color map |
+| **Raw Unwarped (`M01`–`M11`)** | `blender_soilworks/huntington/textures/M{01..11}_raw_unwarped.png` | `960 × 1012` perspective-unwarped CCTV surface texture |
+| **Clean CCTV Plates** | `blender_soilworks/huntington_v2_optical/clean_plates/M{01..11}_clean.png` | `1920 × 1080` original site photos (for visual alignment verification) |
+| **Camera Calibration** | `blender_soilworks/huntington_v2_optical/calibrated_camera.json` | Also embedded verbatim under `milestones_manifest.json["calibrated_camera"]` |
+
+**Exact Coordinate & Grid Orientation (Critical — Prevents North/South Flip):**
+- `site_dimensions_m`: `width_x = 40.0`, `length_y = 42.19`, `area_m2 = 1687.6`, `base_datum_z = -8.0`, `grid_ny_nx = [85, 81]`.
+- Grid mapping for `Z[r, c]` (`r ∈ 0..84`, `c ∈ 0..80`):
+  - `xs = np.linspace(-20.0, +20.0, 81)` — Col `0` = West (`-20.0 m`), Col `80` = East (`+20.0 m`).
+  - `ys = np.linspace(+21.095, -21.095, 85)` — **Row `0` = North (`+21.095 m`)**, **Row `84` = South (`-21.095 m`)**.
+- Top-surface UV mapping (1:1 with `M{k}_strata_map.png`):
+  - `u = c / (nx - 1)`
+  - `v = 1.0 - r / (ny - 1)`
+
+**Key Fields Inside Each `milestones[i]` Entry:**
+- `milestone_index` (`1..11`), `code` (`"M01".."M11"`), `date`, `phase`
+- `heightfield_npy`, `strata_texture_png`, `raw_unwarped_png`, `clean_plate_png`
+- `analytical_volumetrics`: `terrain_solid_m3`, `weekly_cut_m3`, `weekly_fill_m3`, `weekly_net_excavated_m3`, `cum_cut_vs_m01_m3`, `cum_fill_vs_m01_m3`, `cum_net_excavated_m3`, `avg_depth_below_datum_m`, `max_depth_below_datum_m`
+- `cum_net_ci_m3`: `[low_m3, mid_m3, high_m3]`, `cum_net_ci_pct`
+- `wall_toe_proxy_m`: `{"north_z_m": float, "west_south_z_m": float, "concrete_deck_visible": bool}`
+
+### 8.3 Blender 5.0.1 + Blender MCP Critical Guardrails
+
+1. **NEVER call `bpy.ops.wm.read_factory_settings(use_empty=True)`** — it disables the BlenderMCP addon and kills the live MCP socket mid-run. Clear the scene in-place by unlinking/removing objects, collections, and orphan data-blocks (`bpy.data.meshes`, `materials`, `lights`, `cameras`, `curves`, `images`).
+2. **Render Engine**: Use `scene.render.engine = 'BLENDER_EEVEE'` (Blender 5.0.1 removed `'BLENDER_EEVEE_NEXT'`).
+3. **World Sky Shader**: `ShaderNodeTexSky` removed `'NISHITA'` in Blender 5.0. Use `'MULTIPLE_SCATTERING'` or `'PREETHAM'` (or a clean studio world shader).
+4. **Prevent `.blend1` Backup Clutter**: Wrap `bpy.ops.wm.save_as_mainfile(filepath=..., compress=True)` with `prefs.filepaths.save_version = 0` and restore the original value in a `finally:` block.
+5. **Pack Textures**: Call `bpy.ops.file.pack_all()` before saving so every `.blend` is self-contained.
+6. **Calibrated CCTV Camera (`Cam_CCTV_Calibrated`)**:
+   - Resolution: `1920 × 1080`, `sensor_fit = 'HORIZONTAL'`, `sensor_width = 36.0`, `lens = 13.65` mm (`calibrated_camera["blender_lens_mm_36mm_sensor"]`).
+   - World transform: Build a `4 × 4` `mathutils.Matrix` with `R_blender_cam_to_world` (upper-left `3 × 3`) and `camera_world_pos_m = [16.78, -21.212, 12.222]` (translation column).
+7. **Isometric Cutaway Camera (`Cam_Isometric_Cutaway`)**:
+   - Resolution: `1280 × 720`, `lens = 31.0` mm, `location = (-53.5, -58.5, 36.5)`, aimed via `track_to` at `(-1.0, -1.0, -3.6)` so the entire `0m..-8m` depth ruler and telemetry plaque stay cleanly in frame.
+
+### 8.4 Groundwork-Only Scene Contract (6 Outliner Collections)
+
+Every milestone `.blend` must contain **pure earthworks + perimeter shoring only**:
+
+| Collection | Required Contents |
+|---|---|
+| `00_Site_Context` | `Datum_Curb_*` boundary markers at `Z = 0.0 m`, 3-point studio lighting, `Cam_CCTV_Calibrated`, `Cam_Isometric_Cutaway` |
+| `01_Soilworks_Terrain` | Single closed watertight `bmesh` terrain solid from `Z_cur(r, c)` down to `base_datum_z = -8.0 m` (strata UV top + geological cutaway skirt) |
+| `02_Shoring_RetainingWalls` | Perimeter retaining walls inset `1.15 m` from site boundary, bottom synced to `wall_toe_proxy_m` (`north_z_m` / `west_south_z_m`) + `0.35 m` embedment |
+| `03_Volumetric_Delta_Weekly` | Watertight translucent **Red** Weekly Cut solid (`Z_prev > Z_cur`) and **Green** Weekly Fill solid (`Z_cur > Z_prev`), visible in cutaway view |
+| `04_Volumetric_Cumulative_vs_M01` | Watertight translucent **Amber** Cumulative Cut solid (`Z_M01 > Z_cur`), hidden/toggleable by default |
+| `05_HUD_Annotations` | `0m..-8m` depth ruler ticks + telemetry plaque showing Milestone Code/Date, Weekly Cut/Fill, Cum. Net, `[Low..High]` CI, and `"MoGe-2 Optical DEM (No LiDAR)"` |
+
+**Strictly Forbidden Objects (Zero Tolerance):** No roads, lane markings, red plastic barriers, site offices, neighboring townhouses, tower cranes, or interior building structures (no basement slabs, columns, lift cores, or pad footings).
+
+### 8.5 Quantitative Pass / Fail Acceptance Checklist
+
+An external agent's build passes only if **every** check below succeeds:
+
+| Check | Pass Criterion |
+|---|---|
+| **Manifold Integrity** | `sum(1 for e in bm.edges if not e.is_manifold) == 0` on `01_Soilworks_Terrain` and every active delta solid |
+| **Terrain Solid Volume** | `|bmesh_vol - analytical_vol| / analytical_vol < 0.5%` (`M01 = 13,500.8 m³`, `M04 = 8,753.9 m³`, `M09 = 5,188.3 m³`, `M11 = 5,489.8 m³`) |
+| **Delta Solid Volume** | `|bmesh_vol - analytical_vol| / analytical_vol < 2.0%` (or `< 15 m³` on near-zero shells) |
+| **Mass Conservation** | `|(cum_net_k - cum_net_{k-1}) - (wk_cut_k - wk_fill_k)| < 2.5 m³` for all `k = 2..11` |
+| **Reference Milestones** | `M04` cum. net `≈ 4,746.9 m³`, `M09` peak `≈ 8,312.5 m³`, `M11` final `≈ 8,011.1 m³ [7,090..8,932 m³]` |
+| **Dual Renders** | `M{k}_cctv_angle.png` (`1920×1080`, HUD & delta shells hidden) and `M{k}_isometric_cutaway.png` (`1280×720`, HUD & weekly shells visible, full `0m..-8m` ruler uncropped) |
+| **Scene Hygiene** | Zero forbidden non-groundwork objects; zero `.blend1` files; all textures packed; Blender MCP socket still responsive after completion |

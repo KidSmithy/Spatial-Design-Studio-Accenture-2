@@ -21,6 +21,7 @@ import ClipPlayer from './ClipPlayer';
 import CameraOfflinePlaceholder from './CameraOfflinePlaceholder';
 import ErrorBox from './ErrorBox';
 import HuntingtonStageViewer from './HuntingtonStageViewer';
+import CambridgeStageViewer from './CambridgeStageViewer';
 import { lazy, Suspense } from 'react';
 import { SITES_WITH_MODELS } from '../constants/siteModels';
 
@@ -382,6 +383,9 @@ export default function UnifiedMilestoneVerification({
 
       {/* Huntington only: week 1 bare site next to the earthworks model for this milestone */}
       {zone === 'huntington' && <HuntingtonStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} baselineDate={timelineMilestones[0]?.date} />}
+
+      {/* Cambridge only: week 1 intact building next to the demolition model for this milestone */}
+      {zone === 'cambridge' && <CambridgeStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} baselineDate={timelineMilestones[0]?.date} />}
 
       {/* Loading & Error States for Synthesis */}
       {narrativeState?.loading && (
