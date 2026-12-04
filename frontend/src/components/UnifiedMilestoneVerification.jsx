@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Building2,
   Layers,
@@ -179,6 +179,14 @@ export default function UnifiedMilestoneVerification({
       return true;
     });
   }, [insightMilestone, liveMonitoringCameras, mode]);
+
+  // Deep link from the Monthly payment "View evidence" button: scroll to the comparison.
+  const comparisonRef = useRef(null);
+  useEffect(() => {
+    if (window.location.hash === '#progress-comparison' && comparisonRef.current) {
+      comparisonRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [milestone?.date]);
 
   if (!milestone) return null;
 
@@ -421,6 +429,8 @@ export default function UnifiedMilestoneVerification({
 
       {/* 4. In-Depth Side-by-Side Comparison: Previous Week/Month vs Current Week/Month */}
       <section
+        id="progress-comparison"
+        ref={comparisonRef}
         aria-label="Side-by-side progress comparison"
         className="rounded-lg border border-accent/25 bg-accent/5 p-4 space-y-3 pt-3 border-t border-line"
       >

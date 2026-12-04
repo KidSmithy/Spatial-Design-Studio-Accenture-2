@@ -112,7 +112,17 @@ export default function SiteConsole({ tab = 'overview' }) {
       <main className="flex-1 p-6 space-y-6 max-w-7xl mx-auto w-full">
         {tab === 'overview' && (
           <>
-            {siteId !== 'civil' && siteId !== 'huntington' && <MonthlyClaimCard />}
+            {siteId !== 'civil' && siteId !== 'huntington' && (
+              <MonthlyClaimCard
+                scans={timeline.data?.milestones}
+                onViewEvidence={(scan) => {
+                  handleSelectDate(scan.date);
+                  navigate(
+                    `/site/${siteId}/insights?date=${encodeURIComponent(scan.date)}#progress-comparison`
+                  );
+                }}
+              />
+            )}
 
             <KpiRibbon state={kpi} zone={siteId} />
 
