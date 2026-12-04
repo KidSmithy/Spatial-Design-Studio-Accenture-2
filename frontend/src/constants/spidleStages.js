@@ -1,4 +1,4 @@
-// The 8 Spidle demolition stage models, served by the backend from the bucket (models/spidle/stageN.glb).
+// The 8 Spidle demolition stage models, served by the backend from the bucket (models/spidle/v3/stageN.glb).
 // Source: 4_spidle_hall2/stl_v1/manifest.csv. Percent is a visual estimate from one video frame.
 // Dates are mapped from the video second by calibration (5.0 s = 1 Oct 2025), not stamped on the video.
 export const SPIDLE_STAGES = [
@@ -10,7 +10,7 @@ export const SPIDLE_STAGES = [
   { stage: 6, videoSecond: 31, date: '2025-10-22', percent: 68 },
   { stage: 7, videoSecond: 34, date: '2025-10-25', percent: 80 },
   { stage: 8, videoSecond: 39, date: '2025-10-29', percent: 93 },
-].map((s) => ({ ...s, url: `/media/models/spidle/stage${s.stage}.glb` }));
+].map((s) => ({ ...s, url: `/media/models/spidle/v3/stage${s.stage}.glb` }));
 
 // The last stage model (29 Oct, 93%) is from before the site was fully cleared, and there is no later model.
 // A week dated after it whose measured demolition is 100% is shown as cleared, not as the 93% stage.
@@ -30,7 +30,7 @@ export function nearestSpidleStage(date) {
   return best.stage;
 }
 
-// Weeks 1 to 4 have their own model file (models/spidle/v2/weekN.glb): the stage model shown that week with
+// Weeks 1 to 4 have their own model file (models/spidle/v3/weekN.glb): the stage model shown that week with
 // photoreal surfaces and, where there is rubble, a rubble part measured on that week's stored frame.
 // Source: 4_spidle_hall2/glb_v3/manifest_rubble_v1.csv. rubbleM3 is in model size. debrisPercent is the rubble
 // still on site as a share of the debris made so far (0.33 m3 of loose debris per m3 of building removed);
@@ -41,4 +41,4 @@ export const SPIDLE_WEEK_MODELS = {
   3: { rubbleM3: 325, debrisPercent: 39, rubbleNote: 'Rubble on site: approx. 39% of the debris so far' },
   4: { rubbleM3: 873, debrisPercent: 42, rubbleNote: 'Rubble on site: approx. 42% of the debris so far' },
 };
-export const spidleWeekModelUrl = (week) => `/media/models/spidle/v2/week${week}.glb`;
+export const spidleWeekModelUrl = (week) => `/media/models/spidle/v3/week${week}.glb`;
