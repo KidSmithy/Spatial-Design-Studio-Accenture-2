@@ -277,6 +277,11 @@ class Settings(BaseSettings):
     ANOMALY_LOW_CONFIDENCE: int = 60          # a payable week at or below this confidence is flagged
     ANOMALY_AMOUNT_TOLERANCE: float = 1.0     # issued amount vs recomputed amount, in currency units
 
+    # Why an RTO is called (backend/services/rto_reason_service.py). Sites listed here get system flags
+    # that state their reason and what is not completed, taken from the stored video analysis.
+    RTO_REASON_SITES: List[str] = ["spidle"]
+    RTO_GROUND_CLEARED_PCT: float = 95.0      # ground in view cleared at or above this counts as finished
+
     # Agent & AI Engine
     GEMINI_API_KEY: str = os.getenv("GEMINI_API_KEY", "")
     GEMINI_MODEL: str = "gemini-3.8-flash"

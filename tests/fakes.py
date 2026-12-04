@@ -2,6 +2,8 @@
 import itertools
 from typing import List, Optional, Sequence
 
+from backend.services.site_store import OWNED_KEY_PREFIXES, PERSON_STATUSES, _closed_by_person
+
 
 class FakeStore:
     def __init__(self, sites=(), progress=(), payments=(), flags=(), audit=()):
@@ -58,15 +60,18 @@ class FakeStore:
             if old is None:
                 self.add_flag({**r, "resolved_by": None})
                 written += 1
-            elif not (old["resolved"] and (old.get("resolved_by") is not None or old.get("resolved_by_name"))):
-                old.update(r, resolved=False)
+            elif not _closed_by_person(old):
+                old.update(r)
+                if old["resolved"]:
+                    old.update(resolved=False, **({"status": "open"} if "status" in old else {}))
                 written += 1
         closed = 0
         for k, f in existing.items():
-            if k not in keys and not f["resolved"]:
-                f["resolved"] = True
+            if (k not in keys and not f["resolved"] and k.startswith(OWNED_KEY_PREFIXES)
+                    and f.get("status") not in PERSON_STATUSES):
+                f.update(resolved=True, **({"status": "resolved"} if "status" in f else {}))
                 closed += 1
-        return {"open": written, "kept_resolved": len(rows) - written, "closed": closed}
+        return {"open": written, "kept_resolved": len(rows) - written, "closed": closed, "details_stored": True}
 
     def get_flag(self, flag_id: int) -> Optional[dict]:
         return next((f for f in self.flags if f["id"] == flag_id), None)

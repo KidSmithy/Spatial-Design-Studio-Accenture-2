@@ -7,6 +7,8 @@ these methods, so tests can pass a fake store instead (see tests/fakes.py).
 import datetime
 from typing import List, Optional, Sequence
 
+from postgrest.exceptions import APIError
+
 from backend.services.cloud import supabase_client
 from backend.services.payment_service import SiteTerms
 
@@ -25,13 +27,22 @@ def terms_from_site(row: dict) -> SiteTerms:
     )
 
 
+# Dedupe-key prefixes of the system flags this backend computes. Other system rows are left alone.
+OWNED_KEY_PREFIXES = ("velocity:", "payment:", "obstruction:", "rto:")
+# Statuses a person sets on a flag that is still open (where the table has a status column).
+PERSON_STATUSES = ("acknowledged", "disputed", "deferred")
+
+
 def _closed_by_person(flag: dict) -> bool:
-    return bool(flag.get("resolved")) and (flag.get("resolved_by") is not None or bool(flag.get("resolved_by_name")))
+    by_person = (flag.get("resolved_by") is not None or bool(flag.get("resolved_by_name"))
+                 or flag.get("status_changed_by") not in (None, "system"))
+    return bool(flag.get("resolved")) and by_person
 
 
 class SiteStore:
     def __init__(self, client=None):
         self._client = client
+        self._flag_details: Optional[bool] = None
 
     @property
     def db(self):
@@ -87,24 +98,61 @@ class SiteStore:
     def add_flag(self, row: dict) -> dict:
         return self.db.table("flags").insert(row).execute().data[0]
 
+    def flags_have_details(self) -> bool:
+        """True once supabase/migrations/20261203000001_flag_details.sql has been run."""
+        if self._flag_details is None:
+            try:
+                self.db.table("flags").select("details").limit(1).execute()
+                self._flag_details = True
+            except APIError as exc:
+                if exc.code != "42703":        # anything but "column does not exist"
+                    raise
+                self._flag_details = False
+        return self._flag_details
+
     def sync_system_flags(self, site_id: str, rows: Sequence[dict]) -> dict:
         """
-        Upsert the current system flags and close earlier system flags that no longer apply.
-        A flag a person resolved (resolved_by set) stays resolved; one closed automatically reopens
-        if the condition comes back.
+        Write the current system flags and close earlier ones that no longer apply.
+
+        - A flag a person resolved stays resolved and is not rewritten.
+        - A flag a person acknowledged, disputed or deferred keeps that status; only its reason
+          (week, severity, message, details) is brought up to date.
+        - A flag closed automatically reopens if the condition comes back.
+        - Only flags this backend computes (OWNED_KEY_PREFIXES) are ever closed here.
+        Works on a flags table with or without the status columns and the details column.
         """
-        existing = self.db.table("flags").select("id,dedupe_key,resolved,resolved_by,resolved_by_name").eq("site_id", site_id) \
-            .eq("source", "system").execute().data
+        existing = self.db.table("flags").select("*").eq("site_id", site_id).eq("source", "system").execute().data
         by_key = {r["dedupe_key"]: r for r in existing}
         keys = {r["dedupe_key"] for r in rows}
-        write = [{**r, "resolved": False, "resolved_at": None} for r in rows
-                 if not _closed_by_person(by_key.get(r["dedupe_key"], {}))]
-        if write:
-            self.db.table("flags").upsert(write, on_conflict="dedupe_key").execute()
-        stale = [r["id"] for r in existing if r["dedupe_key"] not in keys and not r["resolved"]]
+        has_status = bool(existing) and "status" in existing[0]
+        details = self.flags_have_details()
+        written = 0
+        for r in rows:
+            row = r if details else {k: v for k, v in r.items() if k != "details"}
+            old = by_key.get(r["dedupe_key"])
+            if old is None:
+                self.db.table("flags").insert({**row, "resolved": False}).execute()
+            elif _closed_by_person(old):
+                continue
+            else:
+                fields = {k: row[k] for k in ("week", "type", "severity", "message", "details") if k in row}
+                if old["resolved"]:
+                    fields.update(resolved=False, resolved_at=None)
+                    if has_status:
+                        fields.update(status="open", status_changed_by="system", status_changed_at=_now())
+                self.db.table("flags").update(fields).eq("id", old["id"]).execute()
+            written += 1
+        stale = [r["id"] for r in existing
+                 if r["dedupe_key"] not in keys and not r["resolved"]
+                 and (r["dedupe_key"] or "").startswith(OWNED_KEY_PREFIXES)
+                 and r.get("status") not in PERSON_STATUSES]
         if stale:
-            self.db.table("flags").update({"resolved": True, "resolved_at": _now()}).in_("id", stale).execute()
-        return {"open": len(write), "kept_resolved": len(rows) - len(write), "closed": len(stale)}
+            fields = {"resolved": True, "resolved_at": _now()}
+            if has_status:
+                fields.update(status="resolved", status_changed_by="system", status_changed_at=_now())
+            self.db.table("flags").update(fields).in_("id", stale).execute()
+        return {"open": written, "kept_resolved": len(rows) - written, "closed": len(stale),
+                "details_stored": details}
 
     def get_flag(self, flag_id: int) -> Optional[dict]:
         rows = self.db.table("flags").select("*").eq("id", flag_id).execute().data

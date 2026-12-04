@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.concurrency import run_in_threadpool
 
 from backend.models.site_schemas import (AuditEntryOut, FlagActionIn, FlagActionOut, FlagOut, FlagUpdateOut,
-                                         PaymentsResponse, SiteOut, WeekSummaryResponse)
+                                         PaymentsResponse, RtoCallOut, SiteOut, WeekSummaryResponse)
 from backend.services.flag_service import FlagError, FlagService
 from backend.services.summary_service import NotFound, SummaryService, summary_service
 
@@ -106,6 +106,12 @@ async def flag_action(site_id: str, flag_id: int, action: Literal["resolve", "re
              summary="Recompute this site's system flags (velocity, payment mismatch, obstruction) from stored data")
 def refresh_site_flags(site_id: str, svc: SummaryService = Depends(get_summary_service)):
     return _call(svc.refresh_flags, site_id)
+
+
+@router.get("/sites/{site_id}/rto-call", response_model=RtoCallOut,
+            summary="Whether an RTO is needed on this site and exactly why: every open flag with what is not completed")
+def site_rto_call(site_id: str, svc: SummaryService = Depends(get_summary_service)):
+    return _call(svc.rto_call, site_id)
 
 
 @router.get("/sites/{site_id}/weeks/{week}/summary", response_model=WeekSummaryResponse,

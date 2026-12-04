@@ -178,6 +178,36 @@ The slider images are not in the bucket: they are static files in `frontend/publ
 (`weekNN.jpg` for Cambridge; `stageNN.jpg` for Spidle, plus `week01.jpg` to `week04.jpg`). Sites with models are listed in
 `frontend/src/constants/siteModels.js`.
 
+## Why an RTO is called (Spidle Hall)
+
+For the sites in `RTO_REASON_SITES` (`backend/config.py`, currently `spidle`) every system flag states its
+reason from the stored video analysis (`weekly_progress.raw`). No model is called. The rules are in
+`backend/services/rto_reason_service.py`:
+
+- **spike** (`velocity:spike:<site>:<week>`): a one-week gain of `ANOMALY_SPIKE_PTS` or more. The flag gives
+  both percentages, the payable amount and its status, the analysis text of the week, and the checks nobody
+  has done yet.
+- **completion** (`rto:completion:<site>`, type `payment_mismatch`): the site is measured complete
+  (`ANOMALY_COMPLETE_PCT`) or its end date is reached, while the latest analysis still shows work outstanding:
+  structure below complete, or ground cleared below `RTO_GROUND_CLEARED_PCT`. The flag lists each outstanding
+  item with its reading and holds the payment of the week completion was claimed. It is critical if that
+  payment is already issued.
+- The other `anomaly_service` rules still apply and carry the evidence of their week.
+
+Each flag has a full-sentence `message` and a structured `details` (rule, thresholds, measured,
+not_completed, evidence, payment, action). `details` is stored once
+`supabase/migrations/20261203000001_flag_details.sql` has been run; until then `/api/sites/{id}/rto-call`
+computes it from the stored weeks.
+
+```bash
+python -m backend.scripts.rto_reasons            # dry run for spidle: prints the flags and reasons
+python -m backend.scripts.rto_reasons --apply    # writes them to Supabase
+```
+
+A refresh never undoes a person: a flag a person resolved stays resolved, a flag a person acknowledged,
+disputed or deferred keeps that status and only its reason text is updated, and only flags this backend
+computes (keys starting `velocity:`, `payment:`, `obstruction:`, `rto:`) are closed when they stop applying.
+
 ## Telegram bot (site query and flag bot for RTOs)
 
 A private-chat bot that RTOs use to query site data from their phone: progress, confidence with reasons,
@@ -230,6 +260,7 @@ asked about, or your only site. Or just ask in plain words, e.g. "how much did s
 | GET | `/api/sites/{id}/payments` | Week-by-week payment table (quantity × rate = amount), status, confidence, anomaly flags, totals |
 | GET | `/api/sites/{id}/flags` | Open flags (`?include_resolved=true` for all): velocity, payment mismatch, obstruction, site reports, disputes |
 | POST | `/api/sites/{id}/flags/refresh` | Recompute the site's system flags from stored data |
+| GET | `/api/sites/{id}/rto-call` | Whether an RTO is needed and exactly why: every open flag with its rule, what is not completed, the video analysis evidence and the payment in question |
 | POST | `/api/sites/{id}/flags/{flag}/{resolve\|reopen\|comment}` | Act on a flag from the dashboard: `{ "author": "name", "note": "..." }`; the site's RTOs are messaged on Telegram |
 | GET | `/api/sites/{id}/flags/{flag}/updates` | One flag's conversation (Telegram and dashboard), oldest first |
 | GET | `/api/sites/{id}/flag-updates` | Recent flag activity on the site, newest first |
