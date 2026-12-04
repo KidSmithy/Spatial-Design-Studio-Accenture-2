@@ -21,7 +21,7 @@ import {
 //   part drawn as removed, because no model of the cleared site exists.
 //   Weeks 1 to 4 load their own file: the same stage model with photoreal surfaces and the week's rubble.
 const SITE_MODELS = {
-  cambridge: ({ week }) => ({ url: `/media/models/cambridge/v5/week${week}.glb` }),
+  cambridge: ({ week }) => ({ url: `/media/models/cambridge/v6/week${week}.glb` }),
   spidle: ({ week, date, clearedPercent }) => {
     const stage = SPIDLE_STAGES.find((s) => s.stage === nearestSpidleStage(date)) || SPIDLE_STAGES[0];
     const weekModel = SPIDLE_WEEK_MODELS[week];
