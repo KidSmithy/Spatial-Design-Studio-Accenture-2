@@ -1,5 +1,5 @@
 import React, { useState, useRef, useCallback, useEffect } from 'react';
-import { nearestSpidleStage, spidleClearedAfterLastStage } from '../constants/spidleStages';
+import { SPIDLE_WEEK_MODELS, nearestSpidleStage, spidleClearedAfterLastStage } from '../constants/spidleStages';
 import {
   Columns,
   Maximize2,
@@ -33,8 +33,11 @@ const MODEL_RENDERS = {
     week >= 1 && week <= 14
       ? { before: '/model-renders/cambridge/week01.jpg', now: `/model-renders/cambridge/week${pad2(week)}.jpg` }
       : null,
-  spidle: ({ date, clearance_percent: cleared }) =>
-    date
+  spidle: ({ week, date, clearance_percent: cleared }) =>
+    // Weeks 1 to 4 have their own renders (photoreal building and that week's rubble), compared with week 1.
+    SPIDLE_WEEK_MODELS[week]
+      ? { before: '/model-renders/spidle/week01.jpg', now: `/model-renders/spidle/week${pad2(week)}.jpg` }
+      : date
       ? {
           before: '/model-renders/spidle/stage01.jpg',
           now: spidleClearedAfterLastStage(date, cleared)
@@ -75,7 +78,7 @@ export default function BeforeAfterSlider({
   // Sites with rendered images of the 3D model compare the intact model with this week's model instead of camera
   // photos. Images are in frontend/public/model-renders/<site>/. Cambridge has one per week; Spidle has one per
   // dated stage, so the stage closest to the week's date is shown; weeks measured fully demolished after the
-  // last stage show the cleared site.
+  // last stage show the cleared site. Spidle weeks 1 to 4 have one image per week (weekNN.jpg).
   const modelRender = MODEL_RENDERS[zone] ? MODEL_RENDERS[zone](milestone || {}) : null;
   const useModel = Boolean(modelRender);
   const baselineUrl = useModel ? modelRender.before : activeCamera?.baseline_frame_url || matchingBaseline?.image_url || '';

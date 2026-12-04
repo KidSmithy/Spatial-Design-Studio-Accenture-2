@@ -172,10 +172,10 @@ Inside each model, objects are picked out by the end of their name (`remaining`,
 Spidle weeks 1 to 4 use their own files: the stage model shown that week plus the rubble measured on that week's
 stored frame. The viewer adds a line with how much rubble is on site, as a share of the debris made so far
 (0.33 m3 of loose debris per m3 of building removed). It is an estimate, good to about a third either way. Later
-weeks still use the stage models, which have no rubble. The slider images for Spidle are still the earlier
-stage renders.
+weeks still use the stage models, which have no rubble. The slider for weeks 1 to 4 uses renders of these
+models (`weekNN.jpg`, week 1 against the selected week); later weeks use the stage renders.
 The slider images are not in the bucket: they are static files in `frontend/public/model-renders/<site>/`
-(`weekNN.jpg` for Cambridge, `stageNN.jpg` for Spidle). Sites with models are listed in
+(`weekNN.jpg` for Cambridge; `stageNN.jpg` for Spidle, plus `week01.jpg` to `week04.jpg`). Sites with models are listed in
 `frontend/src/constants/siteModels.js`.
 
 ## Telegram bot (site query and flag bot for RTOs)
