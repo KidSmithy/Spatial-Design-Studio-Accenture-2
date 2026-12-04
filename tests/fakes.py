@@ -68,7 +68,7 @@ class FakeStore:
             self.update_flag(by_key[r["dedupe_key"]]["id"], {**r, "status": "open", "status_changed_by": "system"})
         for fid in plan["close"]:
             self.update_flag(fid, {"status": "resolved", "status_changed_by": "system"})
-        return plan_counts(plan)
+        return {**plan_counts(plan), "details_stored": True}
 
     def get_flag(self, flag_id: int) -> Optional[dict]:
         return next((f for f in self.flags if f["id"] == flag_id), None)

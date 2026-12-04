@@ -7,9 +7,11 @@ Reads only stored rows: no model calls. Missing data raises NotFound; nothing is
 import datetime
 from typing import Dict, List, Optional
 
+from backend.config import settings
 from backend.services.anomaly_service import detect, points_from_rows
 from backend.services.confidence_service import Confidence, ConfidenceReason
 from backend.services.payment_service import WeekPayment, formula_text
+from backend.services.rto_reason_service import detect_with_reasons
 from backend.services.site_store import SiteStore, site_store, terms_from_site
 
 ANOMALY_TYPES = ("velocity", "payment_mismatch")
@@ -59,10 +61,44 @@ class SummaryService:
 
     def refresh_flags(self, site_id: str) -> dict:
         """Recompute this site's system flags from the stored weeks and payments, and store them."""
+        return self.store.sync_system_flags(site_id, [f.as_row(site_id) for f in self.system_flags(site_id)])
+
+    def system_flags(self, site_id: str) -> list:
+        """The system flags the stored data gives now. Reads only; nothing is written."""
         site = self._site(site_id)
-        flags = detect(site_id, points_from_rows(self.store.list_progress(site_id)),
-                       self.store.list_payments(site_id), terms_from_site(site))
-        return self.store.sync_system_flags(site_id, [f.as_row(site_id) for f in flags])
+        payments, terms = self.store.list_payments(site_id), terms_from_site(site)
+        if site_id in settings.RTO_REASON_SITES:
+            return detect_with_reasons(site, self.store.list_progress(site_id, with_raw=True), payments, terms)
+        return detect(site_id, points_from_rows(self.store.list_progress(site_id)), payments, terms)
+
+    # ---- why an RTO is called ----------------------------------------------------------------
+    def rto_call(self, site_id: str) -> dict:
+        """The site's open flags as one answer: is an RTO needed, and exactly why."""
+        site = self._site(site_id)
+        progress = self.store.list_progress(site_id)
+        latest = progress[-1] if progress else None
+        # Until flags.details exists in the table, the same details are computed from the stored weeks.
+        computed = ({f.dedupe_key: f.details for f in self.system_flags(site_id)}
+                    if site_id in settings.RTO_REASON_SITES else {})
+        reasons = []
+        for f in sorted(self.store.list_flags(site_id), key=lambda f: (f.get("week") or 0, f["id"])):
+            d = f.get("details") or computed.get(f.get("dedupe_key")) or {}
+            reasons.append({
+                "flag_id": f["id"], "week": f.get("week"), "type": f["type"], "severity": f["severity"],
+                "status": f.get("status") or "open", "source": f["source"],
+                "rule": d.get("rule") or (f["type"] if f["source"] != "system" else None),
+                "why": f["message"], "not_completed": d.get("not_completed") or [],
+                "evidence": d.get("evidence") or [], "measured": d.get("measured"),
+                "thresholds": d.get("thresholds"), "payment": d.get("payment"), "action": d.get("action"),
+            })
+        return {
+            "site_id": site_id, "site_name": site["name"],
+            "call_rto": any(r["severity"] in ("warning", "critical") for r in reasons),
+            "as_of_week": latest["week"] if latest else None,
+            "as_of_date": str(latest["date"]) if latest else None,
+            "progress_percent": float(latest["progress_percent"]) if latest else None,
+            "reasons": reasons,
+        }
 
     # ---- sites ------------------------------------------------------------------------------
     def sites(self, site_ids: Optional[List[str]] = None) -> List[dict]:

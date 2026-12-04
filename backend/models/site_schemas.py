@@ -32,6 +32,7 @@ class FlagOut(BaseModel):
     created_by: Optional[int] = None
     created_by_name: Optional[str] = Field(None, description="Name of the Lead RTO who filed an on-site report")
     status: str = Field("open", description="open | acknowledged | disputed | deferred | resolved")
+    details: Optional[Dict[str, Any]] = Field(None, description="Structured reason of a system flag: rule, thresholds, measured, not_completed, evidence, payment, action")
     resolved: bool
     status_changed_by: Optional[str] = Field(None, description="Who last changed the status ('system' = automatic)")
     status_changed_at: Optional[str] = None
@@ -108,6 +109,33 @@ class ZoneOut(BaseModel):
     id: str
     name: str
     camera_id: Optional[str] = None
+
+
+class RtoReasonOut(BaseModel):
+    flag_id: int
+    week: Optional[int] = None
+    type: str
+    severity: str
+    status: str
+    source: str
+    rule: Optional[str] = Field(None, description="spike | completion | slowdown | stall | amount | regression | low_conf | obstruction | site_report")
+    why: str = Field(description="The flag's full-sentence reason")
+    not_completed: List[Dict[str, Any]] = Field(description="Outstanding site work (kind 'work') and checks not yet done (kind 'verification')")
+    evidence: List[Dict[str, Any]] = Field(description="Stored video analysis text and frame for the weeks involved")
+    measured: Optional[Dict[str, Any]] = None
+    thresholds: Optional[Dict[str, Any]] = None
+    payment: Optional[Dict[str, Any]] = None
+    action: Optional[str] = None
+
+
+class RtoCallOut(BaseModel):
+    site_id: str
+    site_name: str
+    call_rto: bool = Field(description="True if any open flag is a warning or critical")
+    as_of_week: Optional[int] = None
+    as_of_date: Optional[str] = None
+    progress_percent: Optional[float] = None
+    reasons: List[RtoReasonOut]
 
 
 class LatestWeek(BaseModel):

@@ -35,10 +35,14 @@ class Flag:
     week: int
     message: str
     dedupe_key: str
+    details: Optional[dict] = None   # the structured reason (backend/services/rto_reason_service.py)
 
     def as_row(self, site_id: str) -> dict:
-        return {"site_id": site_id, "week": self.week, "type": self.type, "severity": self.severity,
-                "message": self.message, "dedupe_key": self.dedupe_key, "source": "system"}
+        row = {"site_id": site_id, "week": self.week, "type": self.type, "severity": self.severity,
+               "message": self.message, "dedupe_key": self.dedupe_key, "source": "system"}
+        if self.details is not None:
+            row["details"] = self.details
+        return row
 
 
 @dataclass(frozen=True)

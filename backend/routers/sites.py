@@ -6,7 +6,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from backend.models.site_schemas import (AuditEntryOut, ClaimOut, ClaimReviewIn, ClaimReviewResult, FlagActionIn,
                                          FlagActionOut, FlagEventOut, FlagHistoryOut, FlagOut, IssueOut, PaymentsResponse,
-                                         SiteOut, UploadOut, WeekSummaryResponse, ZoneOut)
+                                         RtoCallOut, SiteOut, UploadOut, WeekSummaryResponse, ZoneOut)
 from backend.services.claim_service import ClaimError, ClaimService
 from backend.services.flag_service import FlagError, FlagService
 from backend.services.issue_service import IssueService
@@ -255,6 +255,12 @@ async def review_claim(site_id: str, month: str, body: ClaimReviewIn,
              summary="Recompute this site's system flags (velocity, payment mismatch, obstruction) from stored data")
 def refresh_site_flags(site_id: str, svc: SummaryService = Depends(get_summary_service)):
     return _call(svc.refresh_flags, site_id)
+
+
+@router.get("/sites/{site_id}/rto-call", response_model=RtoCallOut,
+            summary="Whether an RTO is needed on this site and exactly why: every open flag with what is not completed")
+def site_rto_call(site_id: str, svc: SummaryService = Depends(get_summary_service)):
+    return _call(svc.rto_call, site_id)
 
 
 @router.get("/sites/{site_id}/weeks/{week}/summary", response_model=WeekSummaryResponse,

@@ -7,6 +7,8 @@ these methods, so tests can pass a fake store instead (see tests/fakes.py).
 import datetime
 from typing import Dict, List, Optional, Sequence
 
+from postgrest.exceptions import APIError
+
 from backend.services.cloud import supabase_client
 from backend.services.payment_service import SiteTerms
 
@@ -74,6 +76,7 @@ def plan_counts(plan: dict) -> dict:
 class SiteStore:
     def __init__(self, client=None):
         self._client = client
+        self._flag_details: Optional[bool] = None
 
     @property
     def db(self):
@@ -132,8 +135,23 @@ class SiteStore:
     def add_flag(self, row: dict) -> dict:
         return self.db.table("flags").insert(row).execute().data[0]
 
+    def flags_have_details(self) -> bool:
+        """True once supabase/migrations/20261203000001_flag_details.sql has been run."""
+        if self._flag_details is None:
+            try:
+                self.db.table("flags").select("details").limit(1).execute()
+                self._flag_details = True
+            except APIError as exc:
+                if exc.code != "42703":        # anything but "column does not exist"
+                    raise
+                self._flag_details = False
+        return self._flag_details
+
     def sync_system_flags(self, site_id: str, rows: Sequence[dict]) -> dict:
         """Store the current system flags (see plan_system_sync for what is kept, reopened or closed)."""
+        details = any("details" in r for r in rows) and self.flags_have_details()
+        if not details:      # until 20261203000001_flag_details.sql is run, the reason stays in `message`
+            rows = [{k: v for k, v in r.items() if k != "details"} for r in rows]
         existing = self.db.table("flags").select("id,dedupe_key,status,status_changed_by,resolved_by") \
             .eq("site_id", site_id).eq("source", "system").execute().data
         plan = plan_system_sync(existing, rows)
@@ -148,7 +166,7 @@ class SiteStore:
         if plan["close"]:
             t.update({"status": "resolved", "resolved_at": _now(), "status_changed_by": "system",
                       "status_changed_at": _now()}).in_("id", plan["close"]).execute()
-        return plan_counts(plan)
+        return {**plan_counts(plan), "details_stored": details}
 
     def get_flag(self, flag_id: int) -> Optional[dict]:
         rows = self.db.table("flags").select("*").eq("id", flag_id).execute().data

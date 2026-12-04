@@ -206,6 +206,36 @@ weeks still use the stage models, which have no rubble. The model renders that e
 slider are no longer in the repo (`frontend/public/model-renders/` is gitignored). Sites with models are listed in
 `frontend/src/constants/siteModels.js`.
 
+## Why an RTO is called (Spidle Hall)
+
+For the sites in `RTO_REASON_SITES` (`backend/config.py`, currently `spidle`) every system flag states its
+reason from the stored video analysis (`weekly_progress.raw`). No model is called. The rules are in
+`backend/services/rto_reason_service.py`:
+
+- **spike** (`velocity:spike:<site>:<week>`): a one-week gain of `ANOMALY_SPIKE_PTS` or more. The flag gives
+  both percentages, the payable amount and its status, the analysis text of the week, and the checks nobody
+  has done yet.
+- **completion** (`rto:completion:<site>`, type `payment_mismatch`): the site is measured complete
+  (`ANOMALY_COMPLETE_PCT`) or its end date is reached, while the latest analysis still shows work outstanding:
+  structure below complete, or ground cleared below `RTO_GROUND_CLEARED_PCT`. The flag lists each outstanding
+  item with its reading and holds the payment of the week completion was claimed. It is critical if that
+  payment is already issued.
+- The other `anomaly_service` rules still apply and carry the evidence of their week.
+
+Each flag has a full-sentence `message` and a structured `details` (rule, thresholds, measured,
+not_completed, evidence, payment, action). `details` is stored once
+`supabase/migrations/20261203000001_flag_details.sql` has been run; until then `/api/sites/{id}/rto-call`
+computes it from the stored weeks.
+
+```bash
+python -m backend.scripts.rto_reasons            # dry run for spidle: prints the flags and reasons
+python -m backend.scripts.rto_reasons --apply    # writes them to Supabase
+```
+
+A refresh never undoes a person (`plan_system_sync` in `backend/services/site_store.py`): a flag a person
+resolved stays resolved, a status a person set is kept and only the wording is updated, and a flag nobody
+touched is closed when it stops applying.
+
 ## Telegram bot (Lead RTO on site)
 
 A private-chat bot for the **Lead RTO only**, with three jobs:
@@ -334,6 +364,7 @@ answer cap. Anything not in the data is answered "not measured". Each call is lo
 | GET | `/api/sites/{id}/claim` | The monthly contractor claim (`?month=YYYY-MM`, default the latest) with the Lead RTO's decisions |
 | POST | `/api/sites/{id}/claim/{month}/review` | Recommend or question the claim: `{ "author", "decision": "recommended" \| "questioned", "reason" }`; the Lead RTOs are messaged on Telegram |
 | POST | `/api/sites/{id}/uploads` | Add a photo from the dashboard (form: `file`, `author`, optional `flag_id`, `zone_id`, `drawing_ref`, `note`) |
+| GET | `/api/sites/{id}/rto-call` | Whether an RTO is needed and exactly why: every open flag with its rule, what is not completed, the video analysis evidence and the payment in question |
 | GET | `/api/sites/{id}/weeks/{week}/summary` | One week: period, progress (Δ), confidence + reasons, payment, flags, per-camera evidence |
 | GET | `/api/sites/{id}/audit` | The site's Telegram audit trail, newest first |
 | POST | `/telegram/webhook/{secret}` | Telegram updates (secret in path and `X-Telegram-Bot-Api-Secret-Token` header) |
