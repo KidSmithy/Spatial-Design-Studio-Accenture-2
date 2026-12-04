@@ -163,7 +163,7 @@ The model viewer loads `.glb` files from the same bucket through `/media`, so th
 
 | Site | Bucket path | Count |
 |---|---|---|
-| Cambridge Hall | `models/cambridge/v3/week{N}.glb` | one per dashboard week |
+| Cambridge Hall | `models/cambridge/v4/week{N}.glb` | one per dashboard week, with photoreal surfaces; weeks 4 to 9 include rubble |
 | Spidle Hall | `models/spidle/stage{N}.glb` | 8 stages, dated in `frontend/src/constants/spidleStages.js` |
 | Spidle Hall, weeks 1 to 4 | `models/spidle/v2/week{N}.glb` | 4, with photoreal surfaces and rubble; figures in `SPIDLE_WEEK_MODELS` in the same file |
 
