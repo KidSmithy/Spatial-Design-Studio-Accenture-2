@@ -25,6 +25,7 @@ import CambridgeStageViewer from './CambridgeStageViewer';
 import SpidleStageViewer from './SpidleStageViewer';
 import { lazy, Suspense } from 'react';
 import { SITES_WITH_MODELS } from '../constants/siteModels';
+import CivilVolumetricsPanel from './CivilVolumetricsPanel';
 
 /**
  * UnifiedMilestoneVerification
@@ -403,11 +404,16 @@ export default function UnifiedMilestoneVerification({
         <ErrorBox title="Synthesis briefing unavailable" error={narrativeState.error} />
       )}
 
-      {/* 2b. 3D model of the building for this week (demolition sites with stored models) */}
+      {/* 2b. 3D model of the site for this week (sites with stored models) */}
       {SITES_WITH_MODELS.includes(zone) && milestone?.week && (
         <Suspense fallback={null}>
           <ModelViewer zone={zone} week={milestone.week} date={milestone.date} />
         </Suspense>
+      )}
+
+      {/* 2c. Zone 1 (civil) dual-camera optical DEM volumetrics & 2D Cut/Fill Map */}
+      {zone === 'civil' && milestone?.week && (
+        <CivilVolumetricsPanel week={milestone.week} />
       )}
 
       {/* 3. Executive Headline */}

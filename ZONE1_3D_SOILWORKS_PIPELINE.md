@@ -132,12 +132,16 @@ In [`scripts/zone1_fuse_heightfields.py`](./scripts/zone1_fuse_heightfields.py):
 
 ## 7. Plan 2 (Live Blender MCP) & Plan 3 (Cloud / Frontend) Status
 
-- **Plan 2 — Live Blender MCP 3D CAD & `.glb` Export** (`scripts/zone1_ortho_textures.py`, `scripts/zone1_blender_mcp_lib.py`, `scripts/zone1_verify_and_grid.py`):
-  - Proven **100% live via Blender MCP** (`execute_blender_code`, `get_scene_info`, `look` on Blender 5.0 EEVEE — zero headless CLI), producing watertight `.blend` scenes (`0` non-manifold edges, `~0.013%` volume deviation), 4-tone soil strata + packed dual-cam orthomosaic textures, dual-camera/isometric renders, and web-ready `week1.glb`–`week9.glb` (`ModelViewer.jsx`-compatible naming).
-  - **Next Action**: Refresh Plan 2 live via Blender MCP onto the newly rebuilt `#5 SAM 2.1 + Hybrid` `103 × 85` Master Site Block + evolving per-week gold pit rim (`W01`–`W09`).
+- **Plan 2 — Live Blender MCP 3D CAD & `.glb` Export (COMPLETE — `9/9 PASS`)** (`scripts/zone1_ortho_textures.py`, `scripts/zone1_blender_mcp_lib.py`, `scripts/zone1_verify_and_grid.py`):
+  - Built **100% live via Blender MCP** (`execute_blender_code`, `get_scene_info`, `look` on Blender 5.0 EEVEE — zero headless CLI) directly onto the **`#5 SAM 2.1 + Hybrid` `103 × 85` Master Site Block (`912.7 m²`) + evolving weekly gold pit rim (`0 → 913 m²`)**.
+  - Verified **`9/9 PASS`**: **`0` non-manifold edges**, **`0.013%–0.018%` terrain volume deviation**, **`≤ 0.01 m³` mass-conservation error**, 4-tone soil strata + packed dual-cam orthomosaic textures, 24 dual-camera/isometric PNGs, 9 cutaway web JPEGs (`week01.jpg`–`week09.jpg`), and 9 `glTF v2` binaries (`week1.glb`–`week9.glb`, `888 KB`–`1,736 KB`, `ModelViewer.jsx`-compatible naming).
 
-![Zone 1 W06 Live Blender MCP Isometric Cutaway Preview](./blender_soilworks/civil/renders/W06_isometric_cutaway.png)
+| `W06` Isometric Cutaway (`678 m²` Active, `982.9 m³`) | `W09` Isometric Cutaway (`913 m²` Active, `997.0 m³`) |
+|---|---|
+| ![Zone 1 W06 Live Blender MCP Isometric Cutaway](./blender_soilworks/civil/renders/W06_isometric_cutaway.png) | ![Zone 1 W09 Live Blender MCP Isometric Cutaway](./blender_soilworks/civil/renders/W09_isometric_cutaway.png) |
 
 ![Zone 1 9-Week Live Blender MCP Verification Grid](./blender_soilworks/civil/renders/zone1_9week_verification_grid.png)
-- **Plan 3 — Cloud Production Pipeline & Frontend Updates** *(Upcoming)*:
-  - Seed Zone 1 DEM inputs and `week1.glb`–`week9.glb` to GCS, extend pure-NumPy `volumetric_service.py` + Google ADK surveyor/assistant + Telegram Q&A for `zone=civil`, and enable Zone 1 in `ModelViewer.jsx` (`SITES_WITH_MODELS`) and `DEM Cut/Fill Map`.
+- **Plan 3 — Cloud Production Pipeline & Frontend Updates (COMPLETE & VERIFIED)**:
+  - **One-Time GCS Seeder (`scripts/seed_zone1_cloud_assets.py`)**: Uploaded all `55` Zone 1 assets (`models/civil/week1..9.glb` + `volumetrics/civil/*`) to `gs://spatial-design-studio-media/` and staged cutaway JPEGs in `frontend/public/model-renders/civil/`.
+  - **Multi-Zone Pure-NumPy Service & ADK Flows 1 & 3 (`backend/services/volumetric_service.py`, `backend/agents/adk_soilworks.py`, `backend/agents/adk_assistant.py`, `backend/telegram_bot/qa.py`)**: Ran `scripts/run_adk_soilworks_pipeline.py --zone civil` from a cleared `SCRATCH_DIR` (zero local fallback), publishing `9` 3-panel 2D DEM Cut/Fill Heatmaps (`frames/civil/milestone_01..09_dem_diff.png`) to GCS and `10` rows (`volumetrics_run:civil` + `volumetrics_milestone:civil:01..09`) to Supabase. Verified live `GET /api/volumetrics?zone=civil`, Flow 3 `VolumetricAssistant` chat + heatmap attachment, and zero regression on `huntington` (`11` milestones, `8,011.0 m³`).
+  - **Frontend (`siteModels.js`, `ModelViewer.jsx`, `CivilVolumetricsPanel.jsx`, `UnifiedMilestoneVerification.jsx`)**: Enabled interactive 3D `week1.glb`–`week9.glb` viewing (`Terrain / Active AI Rim / Weekly Cut / Weekly Fill` toggles) and the 4-card Dual-Cam Optical DEM Volumetrics strip + 2D DEM Cut/Fill Heatmap lightbox (`npm run build` passed in `30.01s`).

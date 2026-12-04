@@ -19,6 +19,13 @@ const SITE_MODELS = {
     caption: `Blender model M${String(week).padStart(2, '0')}${date ? ` · ${date}` : ''}`,
     chip: 'Optical estimate, no LiDAR',
   }),
+  // Zone 1 (civil) dual-camera stereo earthworks models (W01..W09), built live via Blender MCP
+  // on the #5 SAM 2.1 + Hybrid evolving AI boundary.
+  civil: ({ week, date }) => ({
+    url: `/media/models/civil/week${week}.glb`,
+    caption: `Blender model W${String(week).padStart(2, '0')}${date ? ` · ${date}` : ''}`,
+    chip: 'Dual-cam optical estimate, no LiDAR',
+  }),
   spidle: ({ date }) => {
     const stage = SPIDLE_STAGES.find((s) => s.stage === nearestSpidleStage(date)) || SPIDLE_STAGES[0];
     return {
@@ -50,7 +57,14 @@ const HUNTINGTON_PARTS = [
   { key: 'fill', label: 'Weekly fill', swatch: 'rgba(25,210,85,0.55)', test: (n) => n.startsWith('Weekly_Fill') },
 ];
 
-const PARTS_BY_SITE = { huntington: HUNTINGTON_PARTS };
+const CIVIL_PARTS = [
+  { key: 'terrain', label: 'Terrain', swatch: '#b8864b', test: (n) => n.startsWith('MoGe2_Terrain') },
+  { key: 'rim', label: 'Active AI Rim', swatch: '#e5be46', test: (n) => n.startsWith('Datum_Curb_PitRim') },
+  { key: 'cut', label: 'Weekly cut', swatch: 'rgba(235,30,20,0.55)', test: (n) => n.startsWith('Weekly_Cut') },
+  { key: 'fill', label: 'Weekly fill', swatch: 'rgba(25,210,85,0.55)', test: (n) => n.startsWith('Weekly_Fill') },
+];
+
+const PARTS_BY_SITE = { huntington: HUNTINGTON_PARTS, civil: CIVIL_PARTS };
 const partOf = (parts, o) => (o.name ? parts.find((p) => p.test(o.name)) : undefined);
 // Point the camera at the model from the front-right, at the distance where the whole model fits the
 // viewer with a small margin, and centred in the frame. A fixed distance cut off models whose corner
@@ -116,9 +130,13 @@ export default function ModelViewer({ zone, week, date }) {
   const three = useRef(null);
   const [status, setStatus] = useState('loading');
   const [present, setPresent] = useState({});
-  const [shown, setShown] = useState(zone === 'huntington' ? { cut: false } : {}); // Huntington weekly cut starts hidden
+  const [shown, setShown] = useState(zone === 'huntington' || zone === 'civil' ? { cut: false } : {}); // Earthworks weekly cut starts hidden
   const parts = PARTS_BY_SITE[zone] || DEMOLITION_PARTS;
   const isShown = (key) => shown[key] !== false;
+
+  useEffect(() => {
+    setShown(zone === 'huntington' || zone === 'civil' ? { cut: false } : {});
+  }, [zone]);
 
   // Scene, camera and renderer are created once and reused across weeks, so the view angle is kept.
   useEffect(() => {
@@ -295,7 +313,9 @@ export default function ModelViewer({ zone, week, date }) {
       <p className="text-[11px] font-mono text-muted">
         {zone === 'huntington'
           ? 'Drag to rotate, scroll to zoom. Optical earthworks model (MoGe-2 depth, wall-toe anchored); volumes are estimates within the stated confidence band.'
-          : 'Drag to rotate, scroll to zoom. The model is fitted to the video; hidden sides and rubble volumes are estimates.'}
+          : zone === 'civil'
+            ? 'Drag to rotate, scroll to zoom. Dual-camera stereo optical earthworks model (MoGe-2 + SAM 2.1 Hybrid AI rim, ±2.2% scale IQR); volumes are estimates within the stated confidence band.'
+            : 'Drag to rotate, scroll to zoom. The model is fitted to the video; hidden sides and rubble volumes are estimates.'}
       </p>
     </section>
   );

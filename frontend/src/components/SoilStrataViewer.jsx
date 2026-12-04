@@ -72,7 +72,7 @@ export default function SoilStrataViewer({
     setNarrativeState((prev) => ({ ...prev, loading: true, error: null }));
     try {
       const data = await api(
-        `/api/insights/narrative?zone=huntington&start=2025-10-15&end=2026-02-12${refresh ? '&refresh=true' : ''}`
+        `/api/insights/narrative?zone=huntington&start=2026-10-06&end=2026-12-15${refresh ? '&refresh=true' : ''}`
       );
       setNarrativeState({ data, error: null, loading: false });
     } catch (err) {
@@ -305,7 +305,7 @@ export default function SoilStrataViewer({
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2 text-xs font-mono font-semibold text-ink">
             <Calendar className="w-4 h-4 text-accent" />
-            <span>TIMELINE MILESTONES (11 STATIONS • OCT 2025 – FEB 2026)</span>
+            <span>TIMELINE MILESTONES (11 WEEKS • OCT 6 – DEC 15, 2026)</span>
           </div>
           <span className="text-xs font-mono text-muted">
             Active: <span className="text-accent font-semibold">Milestone {activeWeek} of 11</span> ({metrics.phase})

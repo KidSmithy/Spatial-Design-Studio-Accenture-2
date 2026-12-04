@@ -874,12 +874,13 @@ def build_hud_plaque(
     ci_lo = ms["ci_low_m3"]
     ci_hi = ms["ci_high_m3"]
     max_d = ms["max_pit_depth_m"]
+    act_area = float(ms.get("active_pit_area_m2", 0.0))
 
     lines = [
         f"ZONE 1 (CIVIL) {code} ({date})  |  {phase}",
-        f"Weekly Cut (Red): {wk_cut:,.1f} m3   |   Weekly Fill (Green): {wk_fill:,.1f} m3",
+        f"Active Pit: {act_area:,.0f} m2  |  Weekly Cut (Red): {wk_cut:,.1f} m3  |  Fill (Green): {wk_fill:,.1f} m3",
         f"Cum. Net: {cum_net:,.1f} m3  (CI: {ci_lo:,.0f}..{ci_hi:,.0f} m3 | Max Depth: -{max_d:.2f} m)",
-        f"Dual-Cam Stereo MoGe-2 + MapAnything MV  |  Scale IQR ±{scale_iqr_pct:.1f}% (No LiDAR)",
+        f"Dual-Cam MoGe-2 + SAM 2.1 Hybrid AI Rim  |  Scale IQR ±{scale_iqr_pct:.1f}% (No LiDAR)",
     ]
 
     # Position plaque cleanly in upper-left sky of 16:9 frame (dist = 18m in front of camera)
@@ -968,9 +969,9 @@ def build_isometric_camera(
     cam_data.clip_end = 500.0
 
     cam_obj = bpy.data.objects.new("Cam_Isometric_Cutaway", cam_data)
-    # Elevated SE vantage giving breathing room for HUD in upper-left & depth ruler on lower-left
-    cam_pos = Vector((cx + 39.0, cy - 48.0, 35.0))
-    target = Vector((cx - 3.0, cy + 4.0, -1.6))
+    # Elevated SE vantage cleanly framing expanded 56m x 46m Master Block + HUD + Depth Ruler
+    cam_pos = Vector((cx + 44.0, cy - 54.0, 39.0))
+    target = Vector((cx - 3.5, cy + 4.5, -1.6))
     direction = target - cam_pos
     rot_quat = direction.to_track_quat("-Z", "Y")
     cam_obj.location = cam_pos
@@ -1128,39 +1129,33 @@ def build_and_export_week(week_code: str, render_images: bool = True, export_glb
         col_ter,
     )
 
-    # 6. Carved Pit Rim Datum Curb (embedded -0.40m to +0.20m so zero gaps appear on steep edges)
-    rim_pts = cal["pit_rim_world_xy_m"]
-    build_polygon_curb(
-        "Datum_Curb_PitRim",
-        rim_pts,
-        width=0.28,
-        height=0.60,
-        z_base=-0.40,
-        closed=True,
-        mat=mat_gold,
-        col=col_ctx,
-    )
-    # Subtle rim markers on the carved central oak-tree terrace notch & SW peninsula notch
-    build_polygon_curb(
-        "Rim_Terrace_Boundary_Central",
-        [rim_pts[1], rim_pts[2], rim_pts[3]],
-        width=0.32,
-        height=0.14,
-        z_base=0.0,
-        closed=False,
-        mat=mat_rim_accent,
-        col=col_rim,
-    )
-    build_polygon_curb(
-        "Rim_Terrace_Boundary_SWPeninsula",
-        [rim_pts[10], rim_pts[11], rim_pts[12]],
-        width=0.32,
-        height=0.14,
-        z_base=0.0,
-        closed=False,
-        mat=mat_rim_accent,
-        col=col_rim,
-    )
+    # 6. Master Site Block Outline + Evolving Per-Week Gold Active Pit Rim (#5 SAM 2.1 Hybrid)
+    master_rim_pts = cal["pit_rim_world_xy_m"]
+    if len(master_rim_pts) >= 3:
+        build_polygon_curb(
+            "Datum_Curb_MasterBlock",
+            master_rim_pts,
+            width=0.22,
+            height=0.24,
+            z_base=-0.10,
+            closed=True,
+            mat=mat_rim_accent,
+            col=col_ctx,
+        )
+
+    weekly_rims = cal.get("weekly_pit_rims_world_xy_m", {})
+    w_rim_pts = weekly_rims.get(week_code, [])
+    if len(w_rim_pts) >= 3:
+        build_polygon_curb(
+            f"Datum_Curb_PitRim_{week_code}",
+            w_rim_pts,
+            width=0.28,
+            height=0.56,
+            z_base=-0.36,
+            closed=True,
+            mat=mat_gold,
+            col=col_rim,
+        )
 
     # 7. Watertight Weekly Cut / Fill & Cumulative Cut Shells
     wk_cut_obj, wk_cut_bvol, wk_cut_nm = build_masked_delta_shell(
@@ -1190,7 +1185,9 @@ def build_and_export_week(week_code: str, render_images: bool = True, export_glb
         "phase": ms["phase"],
         "render_engine": engine_name,
         "calibration_mode": cal["calibration_mode"],
+        "ai_boundary_method": cal.get("ai_boundary_method", ""),
         "pit_area_m2": float(bounds["pit_area_m2"]),
+        "active_pit_area_m2": float(ms.get("active_pit_area_m2", bounds["pit_area_m2"])),
         "base_datum_z_m": BASE_DATUM_Z,
         "terrain_bmesh_vol_m3": round(ter_vol, 2),
         "terrain_analytical_vol_m3": round(ter_ana_vol, 2),
@@ -1300,6 +1297,7 @@ def write_volumetrics_report() -> dict:
             "code",
             "date",
             "phase",
+            "active_pit_area_m2",
             "terrain_bmesh_vol_m3",
             "terrain_analytical_vol_m3",
             "terrain_vol_dev_pct",

@@ -49,9 +49,9 @@ def site_context(summaries: SummaryService, site_id: str) -> dict:
         "open_flags": [f"{f['severity']} (week {f.get('week')}): {f['message']}"
                        for f in summaries.store.list_flags(site_id)],
     }
-    if site_id == "huntington":
+    if site_id in ("huntington", "civil"):
         try:
-            vdata = get_volumetrics("huntington")
+            vdata = get_volumetrics(site_id)
             ctx["optical_dem_volumetrics"] = {
                 "calibration_mode": vdata["calibration_mode"],
                 "calibration_disclosure": vdata["calibration_disclosure"],
@@ -59,13 +59,15 @@ def site_context(summaries: SummaryService, site_id: str) -> dict:
                     "week": m["milestone_index"],
                     "code": m["code"],
                     "date": m["date"],
+                    "active_pit_area_m2": m.get("active_pit_area_m2"),
                     "weekly_cut_m3": m["weekly_cut_m3"],
                     "weekly_fill_m3": m["weekly_fill_m3"],
                     "cum_net_excavated_m3": m["cum_net_excavated_m3"],
                     "ci_band_m3": [m["ci_low_m3"], m["ci_high_m3"]],
                     "ci_pct": m["ci_pct"],
-                    "wall_toe_north_z_m": m["wall_toe_north_z_m"],
-                    "wall_toe_west_south_z_m": m["wall_toe_west_south_z_m"],
+                    "max_depth_below_datum_m": m.get("max_depth_below_datum_m"),
+                    "wall_toe_north_z_m": m.get("wall_toe_north_z_m"),
+                    "wall_toe_west_south_z_m": m.get("wall_toe_west_south_z_m"),
                 } for m in vdata["milestones"]],
             }
         except VolumetricsNotBuilt:

@@ -72,9 +72,9 @@ def main() -> None:
     WEB_JPG_DIR.mkdir(parents=True, exist_ok=True)
 
     failures: list[str] = []
-    print("=" * 108)
-    print(f"{'Code':<4} {'Date':<10} {'Blend KB':>9} {'GLB KB':>8} {'NM':>3} {'TerDev%':>8} {'WkCut':>8} {'WkFill':>8} {'CumNet':>8} {'MassErr':>8}  Status")
-    print("-" * 108)
+    print("=" * 116)
+    print(f"{'Code':<4} {'Date':<10} {'Area':>6} {'Blend KB':>9} {'GLB KB':>8} {'NM':>3} {'TerDev%':>8} {'WkCut':>8} {'WkFill':>8} {'CumNet':>8} {'MassErr':>8}  Status")
+    print("-" * 116)
 
     prev_cum = 0.0
     for idx, ms in enumerate(milestones):
@@ -134,12 +134,13 @@ def main() -> None:
 
         blend_kb = blend_path.stat().st_size / 1024.0 if blend_path.exists() else 0.0
         glb_kb = glb_path.stat().st_size / 1024.0 if glb_path.exists() else 0.0
+        area_m2 = float(ms.get("active_pit_area_m2", ms.get("pit_area_m2", 0.0)))
         status = "PASS" if not row_errs else "FAIL(" + ",".join(row_errs) + ")"
         if row_errs:
             failures.append(f"{code}: {status}")
-        print(f"{code:<4} {date:<10} {blend_kb:9.1f} {glb_kb:8.1f} {nm:3d} {tdev:7.4f}% {wk_cut:8.1f} {wk_fill:8.1f} {cum_net:8.1f} {mass_err:8.3f}  {status}")
+        print(f"{code:<4} {date:<10} {area_m2:5.0f}m2 {blend_kb:9.1f} {glb_kb:8.1f} {nm:3d} {tdev:7.4f}% {wk_cut:8.1f} {wk_fill:8.1f} {cum_net:8.1f} {mass_err:8.3f}  {status}")
 
-    print("=" * 108)
+    print("=" * 116)
 
     # Build 9x4 Dual-Cam Verification Contact Sheet
     tw, th = 480, 270
@@ -168,14 +169,16 @@ def main() -> None:
         y0 = header_h + ri * (th + pad)
 
         # Row label strip
+        area_m2 = float(ms.get("active_pit_area_m2", ms.get("pit_area_m2", 0.0)))
         cv2.rectangle(canvas, (pad, y0), (label_w - 4, y0 + th - 1), (36, 42, 50), -1)
-        cv2.putText(canvas, f"{code}", (18, y0 + 52), cv2.FONT_HERSHEY_SIMPLEX, 0.95, (244, 208, 63), 2, cv2.LINE_AA)
-        cv2.putText(canvas, date, (18, y0 + 82), cv2.FONT_HERSHEY_SIMPLEX, 0.55, (215, 222, 232), 1, cv2.LINE_AA)
-        cv2.putText(canvas, f"Net: {ms['cum_net_excavated_m3']:,.0f} m3", (18, y0 + 124), cv2.FONT_HERSHEY_SIMPLEX, 0.52, (235, 240, 246), 1, cv2.LINE_AA)
-        cv2.putText(canvas, f"Cut: +{ms['weekly_cut_analytical_m3']:,.0f} m3", (18, y0 + 150), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (110, 120, 245), 1, cv2.LINE_AA)
-        cv2.putText(canvas, f"Fill: +{ms['weekly_fill_analytical_m3']:,.0f} m3", (18, y0 + 174), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (115, 225, 140), 1, cv2.LINE_AA)
-        cv2.putText(canvas, f"MaxD: -{ms['max_pit_depth_m']:.2f} m", (18, y0 + 204), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (185, 195, 208), 1, cv2.LINE_AA)
-        cv2.putText(canvas, f"GLB: {ms['glb_size_kb']:.0f} KB", (18, y0 + 230), cv2.FONT_HERSHEY_SIMPLEX, 0.46, (150, 170, 195), 1, cv2.LINE_AA)
+        cv2.putText(canvas, f"{code}", (18, y0 + 44), cv2.FONT_HERSHEY_SIMPLEX, 0.92, (244, 208, 63), 2, cv2.LINE_AA)
+        cv2.putText(canvas, date, (18, y0 + 72), cv2.FONT_HERSHEY_SIMPLEX, 0.54, (215, 222, 232), 1, cv2.LINE_AA)
+        cv2.putText(canvas, f"Pit: {area_m2:,.0f} m2", (18, y0 + 102), cv2.FONT_HERSHEY_SIMPLEX, 0.50, (244, 208, 63), 1, cv2.LINE_AA)
+        cv2.putText(canvas, f"Net: {ms['cum_net_excavated_m3']:,.0f} m3", (18, y0 + 130), cv2.FONT_HERSHEY_SIMPLEX, 0.52, (235, 240, 246), 1, cv2.LINE_AA)
+        cv2.putText(canvas, f"Cut: +{ms['weekly_cut_analytical_m3']:,.0f} m3", (18, y0 + 156), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (110, 120, 245), 1, cv2.LINE_AA)
+        cv2.putText(canvas, f"Fill: +{ms['weekly_fill_analytical_m3']:,.0f} m3", (18, y0 + 180), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (115, 225, 140), 1, cv2.LINE_AA)
+        cv2.putText(canvas, f"MaxD: -{ms['max_pit_depth_m']:.2f} m", (18, y0 + 208), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (185, 195, 208), 1, cv2.LINE_AA)
+        cv2.putText(canvas, f"GLB: {ms['glb_size_kb']:.0f} KB", (18, y0 + 234), cv2.FONT_HERSHEY_SIMPLEX, 0.46, (150, 170, 195), 1, cv2.LINE_AA)
 
         t1 = fit_tile(CLEAN_DIR / f"{code}_cam1_clean.png", tw, th)
         t2 = fit_tile(RENDER_DIR / f"{code}_cam1_angle.png", tw, th)

@@ -82,8 +82,21 @@ def _pull_gcs_npy(gcs_key: str) -> np.ndarray:
 # Photogrammetry & Pure-NumPy DEM Engine (Used by Flow 1 ADK Agent)
 # ---------------------------------------------------------------------------
 def load_benchmark_leaderboard(zone_id: str) -> dict:
-    """Loads the Phase 1B 6-model benchmark JSON strictly from GCS."""
+    """Loads the non-circular depth benchmark JSON strictly from GCS."""
     zid = zone_id.strip().lower()
+    if zid == "civil":
+        data = _pull_gcs_json(f"volumetrics/{zid}/benchmark_dual_cam_report.json")
+        rows = data.get("leaderboard") or data.get("models") or []
+        top = rows[0] if rows else {}
+        return {
+            "zone_id": zid,
+            "winning_model_id": data.get("winner", top.get("model", "moge2_dual")),
+            "winning_label": data.get("winner_label", top.get("label", "MoGe-2 ViT-L [Dual-View]")),
+            "winning_composite_score": data.get("winner_score", top.get("score", 61.5)),
+            "dual_vs_single_gain_pct": data.get("dual_vs_single_gain_pct", 30.4),
+            "methodology": "Dual-camera vs single-camera non-circular blind stereo checkpoint benchmark.",
+            "leaderboard": rows,
+        }
     data = _pull_gcs_json(f"volumetrics/{zid}/benchmark_2026_report.json")
     return {
         "zone_id": zid,
@@ -96,8 +109,28 @@ def load_benchmark_leaderboard(zone_id: str) -> dict:
 
 
 def inspect_wall_roi(zone_id: str, milestone: int, wall: str) -> dict:
-    """Verifies calibrated depth-ruler ROI crop in GCS and returns Gemini wall-toe summary."""
+    """Verifies calibrated depth-ruler ROI crop (huntington) or stereo calibration (civil) in GCS."""
     zid = zone_id.strip().lower()
+    if zid == "civil":
+        cal = _pull_gcs_json(f"volumetrics/{zid}/calibrated_cameras.json")
+        code = f"W{milestone:02d}"
+        bounds = cal.get("site_bounds_m", {})
+        stereo = cal.get("stereo_geometry", {})
+        scale = cal.get("scale_grounding", {})
+        return {
+            "zone_id": zid,
+            "milestone": milestone,
+            "code": code,
+            "wall": wall,
+            "available": True,
+            "note": "Zone 1 (civil) is a benched earthen pit (no concrete shoring walls); anchored via dual-camera H_floor stereo geometry + #5 SAM 2.1 Hybrid AI rim.",
+            "stereo_baseline_m": stereo.get("baseline_m", 88.01),
+            "convergence_angle_deg": stereo.get("convergence_angle_deg", 127.1),
+            "scale_uncertainty_pct": scale.get("scale_uncertainty_pct", 2.2),
+            "master_pit_area_m2": bounds.get("pit_area_m2", 912.7),
+            "active_pit_area_m2": bounds.get("weekly_pit_areas_m2", {}).get(code, 0.0),
+            "ai_boundary_method": cal.get("ai_boundary_method", "sam2.1_hiera_large_hybrid_robotics_er2_moge2_dual_cam_monotonic"),
+        }
     if milestone < 4 or milestone > 11:
         return {
             "zone_id": zid,
@@ -135,10 +168,23 @@ def inspect_wall_roi(zone_id: str, milestone: int, wall: str) -> dict:
 
 def raycast_wall_toe(zone_id: str, milestone: int, wall: str, uv_points: List[List[float]]) -> dict:
     """
-    Pure-Python 0.016 px solvePnP vertical ray-plane intersection on retaining-wall (u, v) picks.
-    Reads calibrated_camera.json strictly from GCS.
+    Pure-Python 0.016 px solvePnP vertical ray-plane intersection on retaining-wall (u, v) picks
+    (for huntington), or stereo ground-plane verification summary for civil.
     """
     zid = zone_id.strip().lower()
+    if zid == "civil":
+        cal = _pull_gcs_json(f"volumetrics/{zid}/calibrated_cameras.json")
+        stereo = cal.get("stereo_geometry", {})
+        return {
+            "zone_id": zid,
+            "milestone": milestone,
+            "wall": "earthen_bench",
+            "note": "Zone 1 (civil) uses dual-camera stereo triangulation (88.01m baseline) rather than vertical retaining-wall raycasting.",
+            "joint_reproj_rmse_px": stereo.get("joint_reproj_rmse_px", 5.884),
+            "valid_raycasts": 0,
+            "median_z_toe_m": None,
+            "points": [],
+        }
     cal = _pull_gcs_json(f"volumetrics/{zid}/calibrated_camera.json")
     K = np.array(cal["K"], dtype=np.float64)
     R = np.array(cal["R"], dtype=np.float64)
@@ -314,6 +360,261 @@ def _render_dem_diff_heatmap(
     return out_png
 
 
+def _render_civil_dem_diff_heatmap(
+    clean_img_path: Path,
+    Z_cur: np.ndarray,
+    Z_prev: np.ndarray,
+    master_mask: np.ndarray,
+    week_mask: np.ndarray,
+    cal: dict,
+    m_meta: dict,
+    out_png: Path,
+) -> Path:
+    """
+    Renders a crisp 1680x540 3-panel 2D DEM Cut/Fill Heatmap PNG for Zone 1 (civil):
+      Panel 1: Cam1 Clean Plate + Master Site Block (grey) + Evolving #5 SAM 2.1 Hybrid AI Rim (yellow)
+      Panel 2: Top-Down MoGe-2 Dual-View Elevation DEM (0m Grade to -3.2m Pit, Turbo + colorbar)
+      Panel 3: Weekly Cut (Red) / Fill (Green) Heatmap + m3 & [Low..High] CI HUD
+    """
+    panel_w, panel_h = 560, 540
+    header_h = 54
+    plot_h = panel_h - header_h
+
+    clean = cv2.imread(str(clean_img_path))
+    if clean is None:
+        raise RuntimeError(f"Failed to decode clean plate {clean_img_path}")
+
+    cam1 = cal["cameras"]["cam1"]
+    K = np.array(cam1["K"], dtype=np.float64)
+    rv, _ = cv2.Rodrigues(np.array(cam1["R"], dtype=np.float64))
+    tv = np.array(cam1["t"], dtype=np.float64)
+
+    clean_ov = clean.copy()
+    master_xy = cal.get("pit_rim_world_xy_m", [])
+    if len(master_xy) >= 3:
+        m3 = np.column_stack([np.array(master_xy, dtype=np.float64), np.zeros(len(master_xy))])
+        pm, _ = cv2.projectPoints(m3, rv, tv, K, None)
+        cv2.polylines(clean_ov, [pm.reshape(-1, 1, 2).astype(np.int32)], True, (180, 190, 200), 2, cv2.LINE_AA)
+
+    w_xy = cal.get("weekly_pit_rims_world_xy_m", {}).get(m_meta["code"], [])
+    if len(w_xy) >= 3:
+        w3 = np.column_stack([np.array(w_xy, dtype=np.float64), np.zeros(len(w_xy))])
+        pw, _ = cv2.projectPoints(w3, rv, tv, K, None)
+        cv2.polylines(clean_ov, [pw.reshape(-1, 1, 2).astype(np.int32)], True, (0, 230, 255), 3, cv2.LINE_AA)
+    p1_body = cv2.resize(clean_ov, (panel_w, plot_h), interpolation=cv2.INTER_AREA)
+
+    # Panel 2: Top-Down Elevation DEM (0m to -3.2m, North +Y up)
+    z_norm = np.clip((Z_cur - (-3.2)) / (0.2 - (-3.2)), 0.0, 1.0)
+    z_u8 = (z_norm[::-1, :] * 255.0).astype(np.uint8)
+    z_cm = cv2.applyColorMap(z_u8, cv2.COLORMAP_TURBO)
+    m_flip = master_mask[::-1, :]
+    w_flip = week_mask[::-1, :]
+    z_cm[~m_flip] = (20, 22, 26)
+    z_cm[m_flip & (~w_flip)] = (52, 56, 64)
+    p2_map = cv2.resize(z_cm, (panel_w - 64, plot_h - 24), interpolation=cv2.INTER_NEAREST)
+    p2_body = np.full((plot_h, panel_w, 3), 20, dtype=np.uint8)
+    p2_body[12 : 12 + p2_map.shape[0], 12 : 12 + p2_map.shape[1]] = p2_map
+
+    cb_x = panel_w - 42
+    cb_h = plot_h - 44
+    grad = np.linspace(255, 0, cb_h, dtype=np.uint8)[:, None]
+    cb_col = cv2.applyColorMap(np.repeat(grad, 16, axis=1), cv2.COLORMAP_TURBO)
+    p2_body[22 : 22 + cb_h, cb_x : cb_x + 16] = cb_col
+    for val_z, frac in ((0.0, 0.06), (-1.0, 0.35), (-2.0, 0.65), (-3.0, 0.94)):
+        yy = int(22 + frac * (cb_h - 1))
+        lbl = "0m" if val_z == 0.0 else f"{val_z:+.0f}m"
+        cv2.putText(p2_body, lbl, (cb_x - 32 if val_z < 0 else cb_x - 24, yy + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.36, (220, 225, 235), 1, cv2.LINE_AA)
+
+    # Panel 3: Weekly Cut (Red) / Fill (Green) Heatmap
+    ny_c, nx_c = Z_cur.shape
+    dz = (Z_prev - Z_cur)[::-1, :]
+    heat = np.full((ny_c, nx_c, 3), 22, dtype=np.uint8)
+    heat[m_flip] = (34, 38, 44)
+    cut_px = (dz > 0.03) & m_flip
+    fill_px = (dz < -0.03) & m_flip
+    cut_mag = np.clip(dz / 1.5, 0.0, 1.0)
+    fill_mag = np.clip(-dz / 1.2, 0.0, 1.0)
+    heat[cut_px, 2] = np.clip(115 + 140 * cut_mag[cut_px], 0, 255).astype(np.uint8)
+    heat[cut_px, 1] = np.clip(40 + 40 * (1.0 - cut_mag[cut_px]), 0, 255).astype(np.uint8)
+    heat[cut_px, 0] = 28
+    heat[fill_px, 1] = np.clip(115 + 125 * fill_mag[fill_px], 0, 255).astype(np.uint8)
+    heat[fill_px, 2] = 35
+    heat[fill_px, 0] = 45
+
+    p3_map = cv2.resize(heat, (panel_w - 24, plot_h - 54), interpolation=cv2.INTER_NEAREST)
+    p3_body = np.full((plot_h, panel_w, 3), 20, dtype=np.uint8)
+    p3_body[10 : 10 + p3_map.shape[0], 12 : 12 + p3_map.shape[1]] = p3_map
+    hud_y = plot_h - 36
+    cv2.rectangle(p3_body, (12, hud_y), (panel_w - 12, plot_h - 8), (32, 36, 44), -1)
+    cv2.putText(
+        p3_body,
+        f"Cut: {m_meta['weekly_cut_m3']:,.0f} m3 (Red) | Fill: {m_meta['weekly_fill_m3']:,.0f} m3 (Green) | Net: {m_meta['cum_net_excavated_m3']:,.0f} m3",
+        (20, hud_y + 19),
+        cv2.FONT_HERSHEY_SIMPLEX,
+        0.38,
+        (235, 240, 248),
+        1,
+        cv2.LINE_AA,
+    )
+
+    canvas = np.full((panel_h, panel_w * 3, 3), 16, dtype=np.uint8)
+    titles = [
+        (f"{m_meta['code']} ({m_meta['date']}) - Cam1 + SAM 2.1 Hybrid AI Rim", m_meta["phase"][:54]),
+        (f"Top-Down MoGe-2 Dual-View DEM ({m_meta['active_pit_area_m2']:.0f} m2 Active)", f"Max Pit Depth: -{m_meta['max_depth_below_datum_m']:.2f}m | Avg: -{m_meta['avg_depth_below_datum_m']:.2f}m"),
+        ("Weekly Cut / Fill Heatmap (Pure-NumPy DEM Diff)", f"Cum. Net: {m_meta['cum_net_excavated_m3']:,.1f} m3 (CI [{m_meta['ci_low_m3']:,.0f}..{m_meta['ci_high_m3']:,.0f}] | No LiDAR)"),
+    ]
+    for idx, ((t1, t2), body) in enumerate(zip(titles, (p1_body, p2_body, p3_body))):
+        x0 = idx * panel_w
+        cv2.rectangle(canvas, (x0, 0), (x0 + panel_w - 1, header_h - 1), (22, 26, 34), -1)
+        cv2.putText(canvas, t1, (x0 + 12, 21), cv2.FONT_HERSHEY_SIMPLEX, 0.44, (245, 248, 252), 1, cv2.LINE_AA)
+        cv2.putText(canvas, t2, (x0 + 12, 42), cv2.FONT_HERSHEY_SIMPLEX, 0.37, (140, 205, 250), 1, cv2.LINE_AA)
+        canvas[header_h:, x0 : x0 + panel_w] = body
+        if idx > 0:
+            cv2.line(canvas, (x0, 0), (x0, panel_h - 1), (45, 52, 64), 2)
+
+    out_png.parent.mkdir(parents=True, exist_ok=True)
+    if not cv2.imwrite(str(out_png), canvas):
+        raise RuntimeError(f"Failed to write heatmap PNG to {out_png}")
+    return out_png
+
+
+def _run_civil_dem_differencing_from_gcs(
+    zid: str,
+    primary_model: str = "fused",
+    secondary_model: str = "mapanything",
+) -> dict:
+    """Zone 1 (civil) dual-cam evolving-mask pure-NumPy DEM differencing strictly from GCS."""
+    cal = _pull_gcs_json(f"volumetrics/{zid}/calibrated_cameras.json")
+    manifest = _pull_gcs_json(f"volumetrics/{zid}/milestones_manifest.json")
+    bm = _pull_gcs_json(f"volumetrics/{zid}/benchmark_dual_cam_report.json")
+
+    bounds = cal["site_bounds_m"]
+    gs = cal["grid_spec"]
+    dx, dy = float(gs["dx_m"]), float(gs["dy_m"])
+    scale_uncert_pct = float(cal.get("scale_grounding", {}).get("scale_uncertainty_pct", 2.2))
+
+    master_mask = _pull_gcs_npy(f"volumetrics/{zid}/heightfields/pit_mask.npy") > 0.5
+    z_pri_all: Dict[str, np.ndarray] = {}
+    z_sec_all: Dict[str, np.ndarray] = {}
+    w_masks: Dict[str, np.ndarray] = {}
+    clean_paths: Dict[str, Path] = {}
+
+    pri_tag = "fused" if primary_model in ("moge2", "fused", "moge2_dual") else primary_model
+    sec_tag = "mapanything" if secondary_model in ("mapanything", "mapanything_mv", "depthpro") else secondary_model
+
+    for w_idx in range(1, 10):
+        code = f"W{w_idx:02d}"
+        z_pri_all[code] = _pull_gcs_npy(f"volumetrics/{zid}/heightfields/{code}_{pri_tag}_heightfield.npy")
+        z_sec_all[code] = _pull_gcs_npy(f"volumetrics/{zid}/heightfields/{code}_{sec_tag}_heightfield.npy")
+        w_masks[code] = _pull_gcs_npy(f"volumetrics/{zid}/heightfields/pit_mask_{code}.npy") > 0.5
+        clean_paths[code] = _ensure_gcs_scratch(f"volumetrics/{zid}/clean_plates/{code}_cam1_clean.png")
+
+    milestones_out: List[dict] = []
+    heatmap_paths: List[Tuple[str, Path]] = []
+
+    for m_entry in manifest["milestones"]:
+        m_idx = int(m_entry["milestone_index"])
+        code = m_entry["code"]
+        prev_code = f"W{max(1, m_idx - 1):02d}"
+
+        Z_cur = z_pri_all[code]
+        Z_prev = z_pri_all[prev_code]
+        Z_w01 = z_pri_all["W01"]
+        wm = w_masks[code]
+
+        an_pri = _quad_prism_metrics(Z_cur, Z_prev, Z_w01, dx, dy)
+        an_sec = _quad_prism_metrics(z_sec_all[code], z_sec_all[prev_code], z_sec_all["W01"], dx, dy)
+
+        in_pit = Z_cur[wm] if np.any(wm) else np.zeros(1, dtype=np.float32)
+        an_pri["avg_depth_below_datum_m"] = round(float(np.mean(np.maximum(-in_pit, 0.0))), 3)
+        an_pri["max_depth_below_datum_m"] = round(float(np.max(np.maximum(-in_pit, 0.0))), 3)
+
+        pit_diff = np.abs(Z_cur[wm] - z_sec_all[code][wm]) if np.any(wm) else np.zeros(1, dtype=np.float32)
+        inter_mae = round(float(np.mean(pit_diff)), 3)
+
+        mid_v = an_pri["cum_net_excavated_m3"]
+        floor_pct = max(15.0, scale_uncert_pct)
+        spread_half = max(abs(mid_v - an_sec["cum_net_excavated_m3"]), abs(mid_v) * (floor_pct / 100.0))
+        ci_lo = round(max(0.0, mid_v - spread_half), 1)
+        ci_hi = round(mid_v + spread_half, 1)
+        ci_pct = round((spread_half / max(abs(mid_v), 1.0)) * 100.0, 1) if m_idx > 1 else 0.0
+
+        if m_idx > 1:
+            prev_cum = milestones_out[-1]["cum_net_excavated_m3"]
+            d_cum = mid_v - prev_cum
+            d_wk = an_pri["weekly_cut_m3"] - an_pri["weekly_fill_m3"]
+            assert abs(d_cum - d_wk) < 0.5, f"Mass conservation failed on {code}: {d_cum} vs {d_wk}"
+
+        active_area = round(float(wm.sum()) * dx * dy, 1)
+        heatmap_gcs_key = f"frames/{zid}/milestone_{m_idx:02d}_dem_diff.png"
+        heatmap_media_url = f"/media/{heatmap_gcs_key}"
+        scratch_png = Path(settings.SCRATCH_DIR) / heatmap_gcs_key
+
+        row_obj = {
+            "zone_id": zid,
+            "milestone_index": m_idx,
+            "code": code,
+            "date": m_entry["date"],
+            "phase": m_entry["phase"],
+            "active_pit_area_m2": active_area,
+            **an_pri,
+            "ci_low_m3": ci_lo,
+            "ci_high_m3": ci_hi,
+            "ci_pct": ci_pct,
+            "mapanything_cum_net_m3": an_sec["cum_net_excavated_m3"],
+            "inter_model_pit_mae_m": inter_mae,
+            "heatmap_gcs_key": heatmap_gcs_key,
+            "heatmap_media_url": heatmap_media_url,
+            "calibration_mode": cal.get("calibration_mode", "dual_cam_hfloor_decomp_multicue_no_lidar"),
+        }
+        _render_civil_dem_diff_heatmap(clean_paths[code], Z_cur, Z_prev, master_mask, wm, cal, row_obj, scratch_png)
+        heatmap_paths.append((heatmap_gcs_key, scratch_png))
+        milestones_out.append(row_obj)
+
+    bm_rows = bm.get("leaderboard") or bm.get("models") or []
+    top_bm = bm_rows[0] if bm_rows else {}
+    run_payload = {
+        "zone_id": zid,
+        "calibration_mode": cal.get("calibration_mode", "dual_cam_hfloor_decomp_multicue_no_lidar"),
+        "calibration_disclosure": (
+            f"Dual-Camera Optical DEM Estimate grounded to {cal.get('stereo_geometry', {}).get('baseline_m', 88.01)} m "
+            f"stereo geometry (±{scale_uncert_pct:.1f}% scale IQR) with #5 SAM 2.1 Hybrid AI rim (No site LiDAR or CAD survey)."
+        ),
+        "ai_boundary_method": cal.get("ai_boundary_method", "sam2.1_hiera_large_hybrid_robotics_er2_moge2_dual_cam_monotonic"),
+        "primary_depth_model": manifest.get("primary_depth_model", "Ruicheng/moge-2-vitl-normal (Dual-View)"),
+        "secondary_ci_model": manifest.get("secondary_ci_model", "facebook/map-anything-apache (Multi-View Posed)"),
+        "site_width_x_m": float(bounds["width_x_m"]),
+        "site_length_y_m": float(bounds["length_y_m"]),
+        "site_area_m2": float(bounds["pit_area_m2"]),
+        "base_datum_z_m": -4.5,
+        "stereo_baseline_m": float(cal.get("stereo_geometry", {}).get("baseline_m", 88.01)),
+        "convergence_angle_deg": float(cal.get("stereo_geometry", {}).get("convergence_angle_deg", 127.1)),
+        "camera_reproj_rmse_px": float(cal.get("stereo_geometry", {}).get("joint_reproj_rmse_px", 5.884)),
+        "benchmark_summary": {
+            "winning_model_id": bm.get("winner", top_bm.get("model", "moge2_dual")),
+            "winning_label": bm.get("winner_label", top_bm.get("label", "MoGe-2 ViT-L [Dual-View]")),
+            "winning_composite_score": bm.get("winner_score", top_bm.get("score", 61.5)),
+            "leaderboard": bm_rows,
+        },
+        "updated_at": _now_iso(),
+    }
+
+    _STAGED_RUNS[zid] = {
+        "run": run_payload,
+        "milestones": milestones_out,
+        "heatmap_paths": heatmap_paths,
+    }
+    return {
+        "zone_id": zid,
+        "milestones_computed": len(milestones_out),
+        "peak_cum_net_m3": max(m["cum_net_excavated_m3"] for m in milestones_out),
+        "final_cum_net_m3": milestones_out[-1]["cum_net_excavated_m3"],
+        "final_ci_m3": [milestones_out[-1]["ci_low_m3"], milestones_out[-1]["ci_high_m3"]],
+        "heatmaps_rendered": len(heatmap_paths),
+        "mass_conservation_passed": True,
+    }
+
+
 def run_dem_differencing_from_gcs(
     zone_id: str,
     primary_model: str = "moge2",
@@ -321,9 +622,11 @@ def run_dem_differencing_from_gcs(
 ) -> dict:
     """
     Pulls all DEM inputs strictly from GCS, runs pure-NumPy quad-prism differencing,
-    renders 11 2D DEM Cut/Fill Heatmap PNGs into SCRATCH_DIR, and stages the run in memory.
+    renders 2D DEM Cut/Fill Heatmap PNGs into SCRATCH_DIR, and stages the run in memory.
     """
     zid = zone_id.strip().lower()
+    if zid == "civil":
+        return _run_civil_dem_differencing_from_gcs(zid, primary_model=primary_model, secondary_model=secondary_model)
     cal = _pull_gcs_json(f"volumetrics/{zid}/calibrated_camera.json")
     anchors = _pull_gcs_json(f"volumetrics/{zid}/gemini_wall_toe_anchors.json")
     manifest = _pull_gcs_json(f"volumetrics/{zid}/milestones_manifest.json")
@@ -451,7 +754,7 @@ def audit_staged_milestone(zone_id: str, milestone: int) -> dict:
     rows = staged["milestones"]
     cur = next((r for r in rows if r["milestone_index"] == milestone), None)
     if cur is None:
-        return {"error": f"Milestone {milestone} not found (expected 1..11)."}
+        return {"error": f"Milestone {milestone} not found (expected 1..{len(rows)})."}
 
     warnings = []
     if milestone > 1:
@@ -460,7 +763,8 @@ def audit_staged_milestone(zone_id: str, milestone: int) -> dict:
         d_wk = cur["weekly_cut_m3"] - cur["weekly_fill_m3"]
         if abs(d_cum - d_wk) >= 0.5:
             warnings.append(f"Mass conservation delta {d_cum:.2f} vs {d_wk:.2f}")
-        if milestone <= 9 and d_cum < -50.0:
+        active_cap = 9 if zid == "huntington" else 6
+        if milestone <= active_cap and d_cum < -50.0:
             warnings.append(f"Unexpected excavation inversion during active dig phase: {d_cum:.1f} m3")
     if cur["ci_pct"] > 35.0:
         warnings.append(f"High inter-model spread: ±{cur['ci_pct']:.1f}%")
@@ -475,9 +779,11 @@ def audit_staged_milestone(zone_id: str, milestone: int) -> dict:
         "weekly_fill_m3": cur["weekly_fill_m3"],
         "cum_net_excavated_m3": cur["cum_net_excavated_m3"],
         "ci_band_m3": [cur["ci_low_m3"], cur["ci_high_m3"]],
-        "concrete_deck_visible": cur["concrete_deck_visible"],
-        "wall_toe_north_z_m": cur["wall_toe_north_z_m"],
-        "wall_toe_west_south_z_m": cur["wall_toe_west_south_z_m"],
+        "active_pit_area_m2": cur.get("active_pit_area_m2"),
+        "max_depth_below_datum_m": cur.get("max_depth_below_datum_m"),
+        "concrete_deck_visible": cur.get("concrete_deck_visible"),
+        "wall_toe_north_z_m": cur.get("wall_toe_north_z_m"),
+        "wall_toe_west_south_z_m": cur.get("wall_toe_west_south_z_m"),
     }
 
 
