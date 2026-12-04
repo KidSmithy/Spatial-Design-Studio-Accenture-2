@@ -19,7 +19,7 @@ Tracks civil construction site-clearance and structural demolition progress acro
 - **Interactive Site Map**: CAD-style drafting blueprint with clickable demolition footprints, CCTV camera mast cones, and route navigation.
 - **Dedicated Site Consoles**: Direct deep-linking via React Router (`/site/:siteId`, `/site/:siteId/insights`, `/site/:siteId/daily-inspection`, `/site/:siteId/baseline`, `/site/:siteId/flags`). The older `/site/:siteId/cameras` link redirects to Daily Inspection.
 - **Clearance page**: `/clearance` lists every site's zones on one page, reached from the Site Map | Clearance toggle on the site map.
-- **3D model viewer** (Spidle Hall and Cambridge Hall): on the Insights page, a rotatable model of the building for the selected week, showing the part still standing, the part removed and, where modelled, the rubble. Cambridge has one model per week. Spidle has 8 dated stage models, so the stage closest to the week's date is shown with a caption giving the model's date; its "estimated demolished" figure is a visual estimate, not a measurement.
+- **3D model viewer** (Spidle Hall and Cambridge Hall): on the Insights page, a rotatable model of the building for the selected week, showing the part still standing, the part removed and, where modelled, the rubble. Cambridge has one model per week. Spidle has 8 dated stage models, so the stage closest to the week's date is shown with a caption giving the model's date; its "estimated demolished" figure is a visual estimate, not a measurement. Spidle weeks 1 to 4 also show the rubble on site, with an estimate of how much of the debris made so far is still there.
 - **Model-render slider**: for the same two sites, the before/after slider compares renders of the models (first week or stage against the selected one).
 - **Weekly timeline**: stored milestones with progress %, surface scraping %, boxed trees/debris clearance, and per-camera breakdowns.
 - **Progress since baseline**: each camera is measured against its initial baseline frame (0% is how it first saw the site, 100% means fully cleared/demolished). Each week includes comparison commentary against previous weeks and previous months.
@@ -165,8 +165,15 @@ The model viewer loads `.glb` files from the same bucket through `/media`, so th
 |---|---|---|
 | Cambridge Hall | `models/cambridge/v3/week{N}.glb` | one per dashboard week |
 | Spidle Hall | `models/spidle/stage{N}.glb` | 8 stages, dated in `frontend/src/constants/spidleStages.js` |
+| Spidle Hall, weeks 1 to 4 | `models/spidle/v2/week{N}.glb` | 4, with photoreal surfaces and rubble; figures in `SPIDLE_WEEK_MODELS` in the same file |
 
 Inside each model, objects are picked out by the end of their name (`remaining`, `removed`, `rubble`).
+
+Spidle weeks 1 to 4 use their own files: the stage model shown that week plus the rubble measured on that week's
+stored frame. The viewer adds a line with how much rubble is on site, as a share of the debris made so far
+(0.33 m3 of loose debris per m3 of building removed). It is an estimate, good to about a third either way. Later
+weeks still use the stage models, which have no rubble. The slider images for Spidle are still the earlier
+stage renders.
 The slider images are not in the bucket: they are static files in `frontend/public/model-renders/<site>/`
 (`weekNN.jpg` for Cambridge, `stageNN.jpg` for Spidle). Sites with models are listed in
 `frontend/src/constants/siteModels.js`.

@@ -29,3 +29,16 @@ export function nearestSpidleStage(date) {
   }
   return best.stage;
 }
+
+// Weeks 1 to 4 have their own model file (models/spidle/v2/weekN.glb): the stage model shown that week with
+// photoreal surfaces and, where there is rubble, a rubble part measured on that week's stored frame.
+// Source: 4_spidle_hall2/glb_v3/manifest_rubble_v1.csv. rubbleM3 is in model size. debrisPercent is the rubble
+// still on site as a share of the debris made so far (0.33 m3 of loose debris per m3 of building removed);
+// null when nothing has been demolished yet. All are estimates, good to about a third either way.
+export const SPIDLE_WEEK_MODELS = {
+  1: { rubbleM3: 0, debrisPercent: null, rubbleNote: 'Rubble on site: none' },
+  2: { rubbleM3: 9, debrisPercent: null, rubbleNote: 'Rubble on site: broken yard paving only (approx. 9 m³)' },
+  3: { rubbleM3: 325, debrisPercent: 39, rubbleNote: 'Rubble on site: approx. 39% of the debris so far' },
+  4: { rubbleM3: 873, debrisPercent: 42, rubbleNote: 'Rubble on site: approx. 42% of the debris so far' },
+};
+export const spidleWeekModelUrl = (week) => `/media/models/spidle/v2/week${week}.glb`;

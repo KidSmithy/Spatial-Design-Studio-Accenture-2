@@ -4,7 +4,13 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { Box } from 'lucide-react';
-import { SPIDLE_STAGES, nearestSpidleStage, spidleClearedAfterLastStage } from '../constants/spidleStages';
+import {
+  SPIDLE_STAGES,
+  SPIDLE_WEEK_MODELS,
+  nearestSpidleStage,
+  spidleClearedAfterLastStage,
+  spidleWeekModelUrl,
+} from '../constants/spidleStages';
 
 // Which model to show for a site and week. Models live in the media bucket, served by the backend under /media.
 // - Cambridge has one model per dashboard week.
@@ -13,10 +19,12 @@ import { SPIDLE_STAGES, nearestSpidleStage, spidleClearedAfterLastStage } from '
 //   see-through faces that hide the standing building at the files' own opacity (0.35), so it is lowered.
 //   The last stage is 93% demolished. Later weeks measured at 100% reuse that model with its standing
 //   part drawn as removed, because no model of the cleared site exists.
+//   Weeks 1 to 4 load their own file: the same stage model with photoreal surfaces and the week's rubble.
 const SITE_MODELS = {
   cambridge: ({ week }) => ({ url: `/media/models/cambridge/v3/week${week}.glb` }),
-  spidle: ({ date, clearedPercent }) => {
+  spidle: ({ week, date, clearedPercent }) => {
     const stage = SPIDLE_STAGES.find((s) => s.stage === nearestSpidleStage(date)) || SPIDLE_STAGES[0];
+    const weekModel = SPIDLE_WEEK_MODELS[week];
     if (spidleClearedAfterLastStage(date, clearedPercent)) {
       return {
         url: stage.url,
@@ -27,9 +35,10 @@ const SITE_MODELS = {
       };
     }
     return {
-      url: stage.url,
+      url: weekModel ? spidleWeekModelUrl(week) : stage.url,
       caption: `Model from approx. ${stage.date}`,
       chip: `Estimated demolished: ${stage.percent}%`,
+      note: weekModel?.rubbleNote,
       removedOpacity: 0.12,
     };
   },
@@ -305,6 +314,11 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
         {model?.chip && (
           <span className="absolute top-2 right-2 bg-accent/90 text-white text-[10px] font-mono px-2 py-0.5 rounded font-bold pointer-events-none">
             {model.chip}
+          </span>
+        )}
+        {model?.note && (
+          <span className="absolute bottom-2 left-2 bg-ink/80 text-white text-[10px] font-mono px-2 py-0.5 rounded pointer-events-none">
+            {model.note}
           </span>
         )}
         {status !== 'ready' && (
