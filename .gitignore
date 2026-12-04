@@ -64,4 +64,12 @@ artifacts/**/*.jpg
 artifacts/**/*.jpeg
 artifacts/**/*.png
 artifacts/**/*.webp
+
+# Regenerable Blender build assets (uploaded to GCS by scripts/seed_*_cloud_assets.py).
+# Blend files, exported GLBs, ortho textures, heightfields and renders are all reproducible
+# from the pipeline scripts; reports, _build_state and README stay tracked.
+blender_soilworks/**/*.blend
+blender_soilworks/**/glb/
+blender_soilworks/**/textures/
+blender_soilworks/**/heightfields/
 blender_soilworks/**/renders/
