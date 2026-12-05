@@ -1,17 +1,28 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { MapPin, Camera } from 'lucide-react';
 import logo from './logo.jpg';
 import { SITE_ZONES } from '../constants/zones';
 import PageToggle from './PageToggle';
+import HeaderClock from './HeaderClock';
+import useSiteStatus from '../useSiteStatus';
+import Hint from './Hint';
 
 export { SITE_ZONES };
 
 const INK = '#1F1E1B';
-const ACCENT = '#C85A32';
+const ACCENT = '#C85A32'; // drawing markings (exclusion zones, buffers)
+const HOVER = '#5B4A9E'; // highlight for the zone or camera under the pointer
 const GREEN = '#4A7C59';
 const WATER = '#3F6E9A';
 const POWER = '#B93829';
+
+// Zone number colours on the map, matching the Site Overview (amber / purple / green)
+const STATUS_COLOUR = { need: '#E39B2D', clearing: '#5B4A9E', verified: '#3F7A55' };
+const STATUS_KEY = [
+  { id: 'need', label: 'Needs an RTO' },
+  { id: 'clearing', label: 'Clearing' },
+  { id: 'verified', label: 'Verified' },
+];
 
 // Camera markers on the drawing. Each opens its site's Insights tab.
 const CAMERA_STATIONS = [
@@ -32,8 +43,8 @@ const T = ({ children, ...p }) => (
 
 function Hit({ zone, active }) {
   const common = {
-    fill: active ? 'rgba(200,90,50,0.16)' : 'rgba(255,255,255,0)',
-    stroke: active ? ACCENT : 'rgba(255,255,255,0)',
+    fill: active ? 'rgba(91,74,158,0.14)' : 'rgba(255,255,255,0)',
+    stroke: active ? HOVER : 'rgba(255,255,255,0)',
     strokeWidth: 2.5,
     strokeLinejoin: 'round',
   };
@@ -43,21 +54,21 @@ function Hit({ zone, active }) {
 }
 
 // Numbered drafting callout with camera count badge
-function Tag({ zone, index, active }) {
+function Tag({ zone, index, active, status }) {
   const [x, y] = zone.label;
   const nameW = zone.name.length * 6.4 + 34;
   const camCount = zone.cameraCount || (zone.id === 'civil' ? 2 : 1);
   const camText = camCount === 1 ? '1 CAM' : `${camCount} CAMS`;
   const badgeW = 56;
-  const col = active ? ACCENT : INK;
-  const camBg = active ? ACCENT : '#EDE8D8';
+  const col = active ? HOVER : INK;
+  const camBg = active ? HOVER : '#EDE8D8';
   const camTextCol = active ? '#FFFFFF' : INK;
 
   return (
     <g transform={`translate(${x} ${y})`} pointerEvents="none">
       {/* Zone Title Box */}
       <rect width={nameW} height="20" fill="#FFFFFF" stroke={col} strokeWidth="1.2" />
-      <circle cx="10" cy="10" r="7.5" fill={col} />
+      <circle cx="10" cy="10" r="7.5" fill={STATUS_COLOUR[status] || col} />
       <T x="10" y="13.4" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="#fff">
         {index + 1}
       </T>
@@ -92,22 +103,22 @@ function CameraStation({ x, y, angle = 0, label, active = false }) {
       <g transform={`rotate(${angle})`}>
         <path
           d="M 0 0 L -22 42 A 46 46 0 0 0 22 42 Z"
-          fill={active ? 'rgba(200,90,50,0.18)' : 'rgba(63,110,154,0.12)'}
-          stroke={active ? ACCENT : WATER}
+          fill={active ? 'rgba(91,74,158,0.18)' : 'rgba(63,110,154,0.12)'}
+          stroke={active ? HOVER : WATER}
           strokeWidth="0.8"
           strokeDasharray="3 2"
         />
       </g>
       {/* Camera mast & mount */}
-      <circle cx="0" cy="0" r="5" fill="#FFFFFF" stroke={active ? ACCENT : INK} strokeWidth="1.2" />
-      <circle cx="0" cy="0" r="2.2" fill={active ? ACCENT : WATER} />
+      <circle cx="0" cy="0" r="5" fill="#FFFFFF" stroke={active ? HOVER : INK} strokeWidth="1.2" />
+      <circle cx="0" cy="0" r="2.2" fill={active ? HOVER : WATER} />
       {/* Direction indicator */}
       <g transform={`rotate(${angle})`}>
-        <polygon points="0,-6 2.5,-2.5 -2.5,-2.5" fill={active ? ACCENT : INK} />
+        <polygon points="0,-6 2.5,-2.5 -2.5,-2.5" fill={active ? HOVER : INK} />
       </g>
       {/* Callout pill */}
-      <rect x="-18" y="-16" width="36" height="10" fill="#FFFFFF" stroke={active ? ACCENT : INK} strokeWidth="0.8" rx="1" />
-      <T x="0" y="-8.5" fontSize="6" textAnchor="middle" fontWeight="700" fill={active ? ACCENT : INK}>
+      <rect x="-18" y="-16" width="36" height="10" fill="#FFFFFF" stroke={active ? HOVER : INK} strokeWidth="0.8" rx="1" />
+      <T x="0" y="-8.5" fontSize="6" textAnchor="middle" fontWeight="700" fill={active ? HOVER : INK}>
         {label}
       </T>
     </g>
@@ -694,14 +705,8 @@ function SheetFrame() {
 export default function SiteMap({ onSelectZone }) {
   const navigate = useNavigate();
   const [hovered, setHovered] = useState(null);
-  // The site last pointed at stays in the bar below the map
-  const [lastSite, setLastSite] = useState(null);
-  const active = SITE_ZONES.find((z) => z.id === lastSite);
-
-  const point = (id) => {
-    setHovered(id);
-    if (id) setLastSite(id);
-  };
+  const statuses = useSiteStatus();
+  const point = (id) => setHovered(id);
 
   const handleSelect = (z) => {
     if (onSelectZone) {
@@ -715,26 +720,37 @@ export default function SiteMap({ onSelectZone }) {
 
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col font-sans">
-      <header className="border-b border-line bg-panel px-6 py-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <img src={logo} alt="Accenture Logo" className="h-10 w-auto object-contain flex-shrink-0 rounded" />
-          <div>
-            <h1 className="text-xl font-bold tracking-tight">Emilio</h1>
-            <p className="text-xs text-muted font-mono">Select any project zone to open its Overview console</p>
+      <header>
+        <div className="max-w-[1600px] mx-auto px-10 py-4 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+          <div className="flex items-center gap-3">
+            <img src={logo} alt="Accenture Logo" className="h-9 w-auto object-contain flex-shrink-0 rounded-lg" />
+            <h1 className="text-[17px] font-bold leading-tight">Emilio</h1>
           </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
           <PageToggle current="map" />
-          <span className="px-2.5 py-1 bg-emerald-500/10 text-emerald-600 border border-emerald-500/30 rounded-md font-semibold flex items-center gap-1.5">
-            <Camera className="w-3.5 h-3.5" />
-            4 Sites Online • 5 Synchronized Cameras
-          </span>
+          <HeaderClock />
+        </div>
+        {/* Page hint: always in this spot, directly under the top bar */}
+        <div className="max-w-[1600px] mx-auto px-10 pb-3">
+          <Hint>Click a zone to open its overview, or a camera to see its insights</Hint>
         </div>
       </header>
 
-      <main className="flex-1 p-6 max-w-6xl mx-auto w-full space-y-4">
+      <main className="flex-1 px-10 pt-2 pb-6 max-w-[1600px] mx-auto w-full space-y-4">
+        {/* Colour key sits above the map, outside the drawing */}
+        <div className="w-fit max-w-full mx-auto">
+        <div className="flex justify-end pb-2">
+          <div className="flex gap-4 pr-1 text-xs font-semibold text-muted">
+            {STATUS_KEY.map((k) => (
+              <span key={k.id} className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full" style={{ background: STATUS_COLOUR[k.id] }} />
+                {k.label}
+              </span>
+            ))}
+          </div>
+        </div>
         <div className="bg-panel border border-line rounded-xl p-3 shadow-sm">
-          <svg viewBox="0 0 1000 680" className="w-full h-auto" role="group" aria-label="Construction site layout plan">
+          {/* Width = (screen height - header and hint - colour key - padding) x drawing ratio 1000:680, so the whole drawing fits without scrolling */}
+          <svg viewBox="0 0 1000 680" className="block w-[calc((100vh-226px)*1000/680)] min-w-[600px] max-w-full h-auto" role="group" aria-label="Construction site layout plan">
             <defs>
               <clipPath id="sheet">
                 <rect x="16" y="16" width="968" height="568" />
@@ -804,7 +820,7 @@ export default function SiteMap({ onSelectZone }) {
                       onBlur={() => point(null)}
                     >
                       <Hit zone={z} active={isActive} />
-                      <Tag zone={z} index={i} active={isActive} />
+                      <Tag zone={z} index={i} active={isActive} status={statuses[z.id]} />
                     </g>
                   );
                 })}
@@ -841,33 +857,6 @@ export default function SiteMap({ onSelectZone }) {
             <SheetFrame />
           </svg>
         </div>
-
-        <div className="min-h-14 py-3 flex items-center justify-between px-4 bg-panel border border-line rounded-xl text-sm font-mono">
-          <div className="flex items-center gap-2">
-            <MapPin className="w-4 h-4 text-accent" />
-            {active ? (
-              <span>
-                <span className="text-ink font-bold">
-                  {active.name}
-                </span>{' '}
-                — <span className="text-muted">{active.note}</span>
-              </span>
-            ) : (
-              <span className="text-muted">Hover over a project zone, then click to open its daily forensic console. Click a camera (CAM 01–05) to jump to its site's insights.</span>
-            )}
-          </div>
-          {active && (
-            <div className="flex items-center gap-3">
-              <span className="px-2.5 py-1 bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/30 font-semibold text-xs rounded flex items-center gap-1.5 font-mono">
-                <Camera className="w-3.5 h-3.5" />
-                {active.cameraCount === 1 ? '1 Camera Feed' : `${active.cameraCount} Camera Feeds`}
-                <span className="text-muted font-normal">({active.cameras})</span>
-              </span>
-              <span className="px-2.5 py-1 bg-accent/10 text-accent font-semibold text-xs rounded border border-accent/30">
-                {active.period}
-              </span>
-            </div>
-          )}
         </div>
       </main>
     </div>

@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import Header from '../components/Header';
-import MonthlyClaimCard from '../components/MonthlyClaimCard';
+import MonthlyClaimPanel from '../components/MonthlyClaimPanel';
+import ZoneOverviewCards from '../components/ZoneOverviewCards';
 import KpiRibbon from '../components/KpiRibbon';
 import VelocityCurve from '../components/VelocityCurve';
 import DualViewport from '../components/DualViewport';
@@ -18,7 +19,10 @@ export default function SiteConsole({ tab = 'overview' }) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // Validate siteId against known zones
+  // Zones whose Overview shows the monthly payment claim
+const CLAIM_ZONES = ['spidle', 'cambridge'];
+
+// Validate siteId against known zones
   const currentZone = useMemo(
     () => SITE_ZONES.find((z) => z.id === siteId),
     [siteId]
@@ -107,23 +111,38 @@ export default function SiteConsole({ tab = 'overview' }) {
         onRefresh={loadOverview}
         refreshing={kpi.loading || timeline.loading}
         projectRange={projectRange}
+        hint={tab === 'overview' && siteId !== 'huntington' ? 'Click a week on the progress curve to open it in Insights' : null}
       />
 
-      <main className="flex-1 p-6 space-y-6 max-w-7xl mx-auto w-full">
+      <main className="flex-1 px-10 pt-2 pb-10 space-y-6 max-w-[1600px] mx-auto w-full">
         {tab === 'overview' && (
           <>
-            {siteId !== 'civil' && siteId !== 'huntington' && <MonthlyClaimCard />}
-
-            <KpiRibbon state={kpi} zone={siteId} />
-
-            <VelocityCurve
-              state={timeline}
-              selectedDate={selectedDate}
-              onSelectDate={(date) => {
-                handleSelectDate(date);
-                navigate(`/site/${siteId}/insights?date=${encodeURIComponent(date)}`);
-              }}
-            />
+            {/* Huntington keeps its soil-strata layout; the other zones use the new cards */}
+            {siteId === 'huntington' ? (
+              <>
+                <KpiRibbon state={kpi} zone={siteId} />
+                <VelocityCurve
+                  state={timeline}
+                  selectedDate={selectedDate}
+                  onSelectDate={(date) => {
+                    handleSelectDate(date);
+                    navigate(`/site/${siteId}/insights?date=${encodeURIComponent(date)}`);
+                  }}
+                />
+              </>
+            ) : (
+              <ZoneOverviewCards
+                kpi={kpi}
+                timeline={timeline}
+                selectedDate={selectedDate}
+                onOpenWeek={(date) => {
+                  handleSelectDate(date);
+                  navigate(`/site/${siteId}/insights?date=${encodeURIComponent(date)}`);
+                }}
+              >
+                {CLAIM_ZONES.includes(siteId) && <MonthlyClaimPanel />}
+              </ZoneOverviewCards>
+            )}
 
             {siteId === 'huntington' && timeline.data?.milestones && (
               <section

@@ -6,22 +6,27 @@ export default {
   ],
   theme: {
     extend: {
-      // "Concrete & Warm Wood" palette
+      // Redesign palette (muted violet + black + amber). Same token names as before, so every page picks it up.
       colors: {
-        canvas: '#F7F6F2',   // page background (warm alabaster)
+        canvas: '#E9E8EC',   // page background (soft grey)
         panel: '#FFFFFF',    // cards / panels
-        line: '#E2E0D8',     // hairline borders
-        ink: '#1F1E1B',      // primary text (deep charcoal)
-        muted: '#78756E',    // secondary text (warm gray)
-        accent: '#C85A32',   // primary accent: data / KPIs (burnt ochre)
-        concrete: '#9E9B93', // secondary accent (raw concrete)
-        positive: '#4A7C59', // muted sage
-        warn: '#D99B26',     // amber
+        line: '#E4E2E8',     // hairline borders
+        ink: '#1E1D24',      // primary text, black cards and the top bar
+        muted: '#6D6B76',    // secondary text
+        accent: '#5B4A9E',   // brand: muted violet
+        lavender: '#C7BEF0', // light violet: buttons on black, logo mark
+        concrete: '#9E9B93', // neutral accent
+        positive: '#3F7A55', // verified (green)
+        warn: '#E39B2D',     // needs an RTO (amber)
         critical: '#B93829', // rust
-        // Darker text shades: 4.5:1 or better on panel, canvas and their own /10 tints
-        'accent-ink': '#AD4E2B',
-        'warn-ink': '#8F6619',
-        'muted-ink': '#6D6B64',
+        // Darker text shades: 4.5:1 or better on panel and canvas
+        'accent-ink': '#3E3270',
+        'warn-ink': '#8A5A10',
+        'positive-ink': '#2F6A47',
+        'muted-ink': '#5E5C66',
+      },
+      fontFamily: {
+        sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
       },
       // Grey hatching for "unsure" statuses. Use ink text on it: muted text falls below 4.5:1 on the darker stripe.
       backgroundImage: ({ theme }) => ({
