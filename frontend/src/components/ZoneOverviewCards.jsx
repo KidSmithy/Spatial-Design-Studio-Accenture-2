@@ -4,6 +4,7 @@ import ErrorBox from './ErrorBox';
 import InfoTip from './InfoTip';
 import { FOCUS } from './ZoneCard';
 import { CFG } from '../clearanceConfig';
+import { HUNTINGTON_STRATA_METRICS } from './SoilStrataViewer';
 
 // Zone Overview (Option 4 layout: top row from option A, progress card from option B). Reads the same /api/kpi and /api/timeline data as KpiRibbon + VelocityCurve.
 //   Row 1: latest camera frame | Overall (dark focus card) | Change this week + Surface scraped
@@ -95,7 +96,7 @@ function CardTitle({ title, info }) {
 }
 
 // The focus card: Overall % as a big gauge on black
-function OverallCard({ pct, startDate }) {
+function OverallCard({ pct, startDate, footprint }) {
   const value = Math.max(0, Math.min(100, pct ?? 0));
   const ARC = 282.7; // length of the half circle path below
   return (
@@ -120,6 +121,7 @@ function OverallCard({ pct, startDate }) {
           <div className="absolute inset-x-0 bottom-0 text-center text-[52px] leading-none font-extrabold tracking-tight tabular-nums">{pct ?? '—'}%</div>
         </div>
         <p className="mt-2 text-center text-[13px] text-white/60">of the zone cleared since the {dayMonth(startDate)} baseline</p>
+        {footprint != null && <p className="mt-1 text-center text-xs text-white/50">Worked footprint {footprint.toFixed(1)}%</p>}
       </div>
     </section>
   );
@@ -144,6 +146,24 @@ function ChangeCard({ usable }) {
           const colour = c === 0 ? 'bg-line' : c < 0 ? 'bg-warn' : isLatest ? 'bg-accent' : 'bg-accent/55';
           return <span key={i} className={`flex-1 rounded-[3px] ${colour}`} style={{ height: `${Math.max(3, (Math.abs(c) / biggest) * 30)}px` }} />;
         })}
+      </div>
+    </section>
+  );
+}
+
+// Zone 4 (Huntington): cured concrete slab, and how much it grew since Week 1
+function SlabCard({ latest, first, week }) {
+  const delta = Number((latest.slab - first.slab).toFixed(1));
+  return (
+    <section className={CARD}>
+      <CardTitle title="Cured concrete slab" info={`Foundation slab and blinding coverage across the site fence (${first.slab}% in Week 1 → ${latest.slab}% in Week ${week}).`} />
+      <p className="mt-1.5 text-[34px] leading-none font-extrabold tracking-tight tabular-nums">{latest.slab.toFixed(1)}%</p>
+      <p className="mt-1.5 text-xs text-muted">
+        of the foundation bays · {delta >= 0 ? '+' : ''}
+        {delta}% since Week 1
+      </p>
+      <div className="mt-3 h-2 rounded-full bg-line">
+        <div className="h-2 rounded-full bg-accent" style={{ width: `${Math.min(100, latest.slab)}%` }} />
       </div>
     </section>
   );
@@ -334,7 +354,7 @@ function FootageStrip({ k, milestones }) {
 
 // ---------- page section ----------
 
-export default function ZoneOverviewCards({ kpi, timeline, selectedDate, onOpenWeek, children }) {
+export default function ZoneOverviewCards({ kpi, timeline, selectedDate, onOpenWeek, zone, children }) {
   if (kpi.loading || timeline.loading) {
     return <section className={`${CARD} text-sm text-muted`}>Loading zone overview…</section>;
   }
@@ -351,6 +371,8 @@ export default function ZoneOverviewCards({ kpi, timeline, selectedDate, onOpenW
   const { start_date: startDate } = timeline.data;
   const milestones = [...timeline.data.milestones].sort((a, b) => a.week - b.week);
   const usable = milestones.filter((m) => m.clearance_percent != null);
+  // Zone 4 (Huntington): soil-layer figures for the latest week (slab card, footprint under the gauge)
+  const strata = zone === 'huntington' ? HUNTINGTON_STRATA_METRICS[k.weeks_measured] || HUNTINGTON_STRATA_METRICS[11] : null;
 
   return (
     <div className="grid grid-cols-12 gap-4">
@@ -358,11 +380,15 @@ export default function ZoneOverviewCards({ kpi, timeline, selectedDate, onOpenW
         <FrameTile milestones={milestones} />
       </div>
       <div className="col-span-12 md:col-span-6 lg:col-span-3">
-        <OverallCard pct={k.overall_clearance_percent} startDate={startDate} />
+        <OverallCard pct={k.overall_clearance_percent} startDate={startDate} footprint={strata ? strata.footprint : null} />
       </div>
       <div className="col-span-12 md:col-span-6 lg:col-span-3 flex flex-col gap-4">
         <ChangeCard usable={usable} />
-        <ScrapedCard pct={k.surface_scraping_pct} week={k.weeks_measured} />
+        {strata ? (
+          <SlabCard latest={strata} first={HUNTINGTON_STRATA_METRICS[1]} week={k.weeks_measured} />
+        ) : (
+          <ScrapedCard pct={k.surface_scraping_pct} week={k.weeks_measured} />
+        )}
       </div>
       <div className="col-span-12">
         <ProgressCurve
@@ -373,7 +399,12 @@ export default function ZoneOverviewCards({ kpi, timeline, selectedDate, onOpenW
           footer={<FootageStrip k={k} milestones={milestones} />}
         />
       </div>
-      {children && <div className="col-span-12">{children}</div>}
+      {/* Extra sections for some zones (monthly claim, soil layers); nothing is drawn when there are none */}
+      {React.Children.toArray(children).map((child) => (
+        <div key={child.key} className="col-span-12">
+          {child}
+        </div>
+      ))}
     </div>
   );
 }

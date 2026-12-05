@@ -8,7 +8,6 @@ import {
   TrendingUp,
   Layers,
   Camera,
-  TreePine,
   Shovel,
   Building2,
 } from 'lucide-react';
@@ -83,7 +82,6 @@ export default function BeforeAfterSlider({
   const deltaClearance = Math.max(0, currentClearance - baselineClearance);
 
   const scrapingPct = activeCamera?.surface_scraped_pct ?? milestone?.surface_scraped_pct ?? 0;
-  const treesBoxed = activeCamera?.boxed_trees_visible ?? milestone?.trees_boxed ?? 0;
 
   // Handle drag for split wipe
   const handleMove = useCallback((clientX) => {
@@ -144,7 +142,7 @@ export default function BeforeAfterSlider({
   return (
     <section
       aria-label="RTO Visual Progress Verification"
-      className={`bg-panel border border-line rounded-xl p-4 md:p-5 space-y-3.5 shadow-sm ${className}`}
+      className={`bg-panel rounded-[20px] p-[22px] space-y-3.5 ${className}`}
     >
       {/* Header bar: Title, Camera Selector, Size & Mode Switch */}
       <div className="flex flex-wrap items-center justify-between gap-2.5 pb-2.5 border-b border-line">
@@ -155,13 +153,9 @@ export default function BeforeAfterSlider({
             <Layers className="w-4 h-4 text-accent" />
           )}
           <div>
-            <h3 className="text-sm font-semibold text-ink uppercase tracking-wide">
-              {isDemolition ? 'Demolition Teardown Verification' : 'Physical Clearance Verification'}
-            </h3>
+            <h3 className="text-[13px] font-semibold text-muted">Before and after</h3>
             <p className="text-xs text-muted">
-              {isDemolition
-                ? `Milestone ${milestone?.week ? `Week ${milestone.week}` : ''} (${milestone?.date || ''}) · Pre-Demolition vs. Current Footprint`
-                : `Interactive Baseline vs. Milestone ${milestone?.week ? `Week ${milestone.week}` : ''} (${milestone?.date || ''})`}
+              Drag the line to compare Day 1 with {milestone?.week ? `Week ${milestone.week}` : 'this week'} ({milestone?.date || ''})
             </p>
           </div>
         </div>
@@ -240,20 +234,20 @@ export default function BeforeAfterSlider({
       {/* Quantitative Delta Ribbon */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 bg-canvas/60 p-2.5 rounded-lg border border-line/70 text-xs">
         <div>
-          <span className="text-[10px] uppercase font-mono text-muted tracking-wider block">
-            {isDemolition ? 'Superstructure Cleared' : 'Total Cleared'}
+          <span className="text-xs text-muted block">
+            {isDemolition ? 'Building torn down' : 'Cleared since Day 1'}
           </span>
           <div className="flex items-baseline gap-1.5 mt-0.5">
             <span className="text-base font-bold text-ink">{currentClearance.toFixed(1)}%</span>
             <span className="text-[11px] font-semibold text-accent font-mono">
-              (+{deltaClearance.toFixed(1)} pts)
+              (+{deltaClearance.toFixed(1)}% since Day 1)
             </span>
           </div>
         </div>
 
         <div>
-          <span className="text-[10px] uppercase font-mono text-muted tracking-wider block">
-            {isDemolition ? 'Debris & Scraping' : 'Surface Scraped'}
+          <span className="text-xs text-muted block">
+            {isDemolition ? 'Debris cleared & scraped' : 'Surface scraped'}
           </span>
           <div className="flex items-baseline gap-1.5 mt-0.5">
             <span className="text-base font-bold text-ink">{scrapingPct.toFixed(1)}%</span>
@@ -261,29 +255,28 @@ export default function BeforeAfterSlider({
           </div>
         </div>
 
-        <div>
-          <span className="text-[10px] uppercase font-mono text-muted tracking-wider block">
-            {isDemolition ? 'Site Demolition State' : 'Trees Protected'}
-          </span>
-          <div className="flex items-baseline gap-1.5 mt-0.5">
-            <span className="text-base font-bold text-ink">
-              {isDemolition ? (currentClearance >= 90 ? 'Razed' : 'In Progress') : treesBoxed}
+        {/* Site state (demolition sites only; the trees figure was dropped) */}
+        {isDemolition && (
+          <div>
+            <span className="text-xs text-muted block">
+              Site state
             </span>
-            {isDemolition ? (
+            <div className="flex items-baseline gap-1.5 mt-0.5">
+              <span className="text-base font-bold text-ink">
+                {currentClearance >= 90 ? 'Razed (fully torn down)' : 'In progress'}
+              </span>
               <Building2 className="w-3 h-3 text-accent" />
-            ) : (
-              <TreePine className="w-3 h-3 text-forest" />
-            )}
+            </div>
           </div>
-        </div>
+        )}
 
         <div>
-          <span className="text-[10px] uppercase font-mono text-muted tracking-wider block">
-            Arbiter Ground Truth
+          <span className="text-xs text-muted block">
+            Camera check
           </span>
           <div className="mt-0.5">
             <span
-              className={`inline-flex items-center gap-1 text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border uppercase ${
+              className={`inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full border ${
                 milestone?.verdict === 'CONCURRENT_AGREEMENT'
                   ? 'bg-forest/10 text-forest border-forest/30'
                   : milestone?.verdict === 'DISPUTE'
@@ -292,7 +285,7 @@ export default function BeforeAfterSlider({
               }`}
             >
               <ShieldCheck className="w-3 h-3" />
-              {milestone?.verdict ? milestone.verdict.replace(/_/g, ' ') : 'VERIFIED'}
+              {{ CONCURRENT_AGREEMENT: 'Cameras agree', DISPUTE: 'Cameras disagree', SINGLE_SOURCE: '1 camera' }[milestone?.verdict] || 'Verified'}
             </span>
           </div>
         </div>

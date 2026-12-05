@@ -3,12 +3,11 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import Header from '../components/Header';
 import MonthlyClaimPanel from '../components/MonthlyClaimPanel';
 import ZoneOverviewCards from '../components/ZoneOverviewCards';
-import KpiRibbon from '../components/KpiRibbon';
-import VelocityCurve from '../components/VelocityCurve';
+import SoilLayersCard from '../components/SoilLayersCard';
 import DualViewport from '../components/DualViewport';
-import InsightsPage from '../components/InsightsPage';
+import InsightsView from '../components/InsightsView';
+import { zoneProgress } from '../components/ZoneStatus';
 import BaselinePage from '../components/BaselinePage';
-import { HUNTINGTON_STRATA_METRICS } from '../components/SoilStrataViewer';
 import { SITE_ZONES } from '../constants/zones';
 import { api } from '../api';
 
@@ -19,7 +18,15 @@ export default function SiteConsole({ tab = 'overview' }) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // Zones whose Overview shows the monthly payment claim
+  // One-line hint under the top bar for each tab (same spot on every page)
+const PAGE_HINTS = {
+  overview: 'Click a week on the progress curve to open it in Insights',
+  insights: "Pick a week or month, then press play to watch that day's site video",
+  'daily-inspection': 'Pick a day, then press play on a camera to watch its video',
+  baseline: 'Upload a different starting photo if needed, then re-measure every week',
+};
+
+// Zones whose Overview shows the monthly payment claim
 const CLAIM_ZONES = ['spidle', 'cambridge'];
 
 // Validate siteId against known zones
@@ -111,101 +118,42 @@ const CLAIM_ZONES = ['spidle', 'cambridge'];
         onRefresh={loadOverview}
         refreshing={kpi.loading || timeline.loading}
         projectRange={projectRange}
-        hint={tab === 'overview' && siteId !== 'huntington' ? 'Click a week on the progress curve to open it in Insights' : null}
+        hint={PAGE_HINTS[tab === 'cameras' ? 'daily-inspection' : tab] || null}
+        progress={zoneProgress(timeline.data)}
       />
 
       <main className="flex-1 px-10 pt-2 pb-10 space-y-6 max-w-[1600px] mx-auto w-full">
         {tab === 'overview' && (
           <>
-            {/* Huntington keeps its soil-strata layout; the other zones use the new cards */}
-            {siteId === 'huntington' ? (
-              <>
-                <KpiRibbon state={kpi} zone={siteId} />
-                <VelocityCurve
-                  state={timeline}
-                  selectedDate={selectedDate}
-                  onSelectDate={(date) => {
+            {/* All zones use the new cards; Zone 4 adds its soil layers, Zones 2 and 3 their monthly claim */}
+            <ZoneOverviewCards
+              zone={siteId}
+              kpi={kpi}
+              timeline={timeline}
+              selectedDate={selectedDate}
+              onOpenWeek={(date) => {
+                handleSelectDate(date);
+                navigate(`/site/${siteId}/insights?date=${encodeURIComponent(date)}`);
+              }}
+            >
+              {CLAIM_ZONES.includes(siteId) && <MonthlyClaimPanel />}
+              {siteId === 'huntington' && timeline.data?.milestones && (
+                <SoilLayersCard
+                  milestones={timeline.data.milestones}
+                  latestWeek={kpi.data?.weeks_measured}
+                  onOpenWeek={(date) => {
                     handleSelectDate(date);
                     navigate(`/site/${siteId}/insights?date=${encodeURIComponent(date)}`);
                   }}
                 />
-              </>
-            ) : (
-              <ZoneOverviewCards
-                kpi={kpi}
-                timeline={timeline}
-                selectedDate={selectedDate}
-                onOpenWeek={(date) => {
-                  handleSelectDate(date);
-                  navigate(`/site/${siteId}/insights?date=${encodeURIComponent(date)}`);
-                }}
-              >
-                {CLAIM_ZONES.includes(siteId) && <MonthlyClaimPanel />}
-              </ZoneOverviewCards>
-            )}
-
-            {siteId === 'huntington' && timeline.data?.milestones && (
-              <section
-                aria-label="Soil Strata Progression Matrix"
-                className="bg-panel border border-line rounded-xl p-5 shadow-sm space-y-4"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
-                  <div>
-                    <h3 className="text-sm font-bold text-ink tracking-tight">
-                      Multi-Color Soil Strata & Foundation Progression (11 Milestones)
-                    </h3>
-                    <p className="text-xs text-muted">
-                      Click any milestone to open its colorized shift video, 3-panel composite, and period comparison in Insights.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-muted">
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-[#2980B9]"></span>Concrete Slab</span>
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-[#F4D03F]"></span>Yellow Sand</span>
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-[#D35400]"></span>Cut Clay</span>
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-[#5D4037]"></span>Dark Earth</span>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  {timeline.data.milestones.map((m) => {
-                    const sm = HUNTINGTON_STRATA_METRICS[m.week];
-                    if (!sm) return null;
-                    return (
-                      <button
-                        key={m.week}
-                        type="button"
-                        onClick={() => {
-                          handleSelectDate(m.date);
-                          navigate(`/site/${siteId}/insights?date=${encodeURIComponent(m.date)}`);
-                        }}
-                        className="w-full text-left grid grid-cols-1 md:grid-cols-12 items-center gap-2 md:gap-4 p-2.5 rounded-lg bg-canvas border border-line hover:border-accent/60 hover:bg-panel transition"
-                      >
-                        <div className="md:col-span-4 flex items-center gap-2 text-xs font-mono">
-                          <span className="font-bold text-accent">M{String(m.week).padStart(2, '0')}</span>
-                          <span className="text-muted">{m.date}</span>
-                          <span className="text-ink truncate">{sm.phase}</span>
-                        </div>
-                        <div className="md:col-span-6 w-full h-3.5 rounded-full overflow-hidden flex border border-line bg-panel">
-                          <div style={{ width: `${sm.slab}%` }} className="bg-[#2980B9]" title={`Slab ${sm.slab}%`} />
-                          <div style={{ width: `${sm.yellowSand}%` }} className="bg-[#F4D03F]" title={`Sand ${sm.yellowSand}%`} />
-                          <div style={{ width: `${sm.terracottaClay}%` }} className="bg-[#D35400]" title={`Clay ${sm.terracottaClay}%`} />
-                          <div style={{ width: `${sm.darkEarth}%` }} className="bg-[#5D4037]" title={`Dark Earth ${sm.darkEarth}%`} />
-                        </div>
-                        <div className="md:col-span-2 flex items-center justify-end gap-3 text-xs font-mono">
-                          <span className="text-ink font-semibold">{sm.slab.toFixed(1)}% slab</span>
-                          <span className="text-accent font-bold">{sm.progress.toFixed(0)}%</span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-            )}
+              )}
+            </ZoneOverviewCards>
           </>
         )}
 
+        {/* All zones use the new Insights layout (Huntington's soil layers and colour overlay are included) */}
         {tab === 'insights' && (
-          <InsightsPage
+          <InsightsView
             zone={siteId}
             timeline={timeline}
             selectedDate={selectedDate}

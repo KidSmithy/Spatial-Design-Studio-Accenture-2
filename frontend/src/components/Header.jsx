@@ -5,6 +5,7 @@ import { RefreshCw, ChevronDown, ChevronLeft } from 'lucide-react';
 import { SITE_ZONES } from '../constants/zones';
 import Hint from './Hint';
 import useScrollProgress from '../useScrollProgress';
+import ZoneStatusChip from './ZoneStatus';
 
 export default function Header({
   siteId,
@@ -16,9 +17,10 @@ export default function Header({
   refreshing,
   projectRange,
   hint,
+  progress,
 }) {
   const navigate = useNavigate();
-  const { tint, progress } = useScrollProgress();
+  const { tint, progress: scrollProgress } = useScrollProgress(); // how far down the page (0–1)
   // Top bar colour: page grey (233,232,236) at the top, fading to light purple (221,214,243) as the page scrolls
   const mix = (from, to) => Math.round(from + (to - from) * tint);
   const barColour = `rgba(${mix(233, 221)}, ${mix(232, 214)}, ${mix(236, 243)}, 0.94)`;
@@ -65,7 +67,7 @@ export default function Header({
       className="sticky top-0 z-50 backdrop-blur transition-[background-color,box-shadow] duration-300"
       style={{ backgroundColor: barColour, boxShadow: tint > 0 ? `0 6px 20px rgba(62, 50, 112, ${0.08 * tint})` : 'none' }}
     >
-      <div className="max-w-[1600px] mx-auto px-10 py-4 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+      <div className="max-w-[1600px] mx-auto px-10 py-4 flex flex-wrap items-center justify-between gap-3 xl:grid xl:grid-cols-[1fr_auto_1fr]">
         {/* Left: logo, then one pill holding "← Site Map | Zone N ▾" (back to the map, or switch zone) */}
         <div className="flex items-center gap-3 min-w-0">
           <img src={logo} alt="Accenture Logo" className="h-9 w-auto object-contain flex-shrink-0 rounded-lg" />
@@ -119,6 +121,14 @@ export default function Header({
 
         {/* Right: reload, and whether the dashboard can reach the backend server (not the cameras) */}
         <div className="justify-self-end flex items-center gap-2">
+          {/* Current week of this zone (its latest stored check): same white pill style as the clock on the main pages */}
+          {progress?.latest && (
+            <span className="flex items-center gap-2 rounded-full bg-panel border border-line pl-4 pr-1.5 py-1.5 text-sm whitespace-nowrap">
+              <span className="text-muted">Current:</span>
+              <b className="text-ink">Week {progress.latest.week}</b>
+              <ZoneStatusChip status={progress.status} />
+            </span>
+          )}
           <button
             onClick={onRefresh}
             disabled={refreshing}
@@ -138,7 +148,7 @@ export default function Header({
       <div
         aria-hidden="true"
         className="absolute left-0 bottom-0 h-[3px] bg-accent transition-[width] duration-150 ease-out"
-        style={{ width: `${progress * 100}%` }}
+        style={{ width: `${scrollProgress * 100}%` }}
       />
     </header>
     {/* Page hint: always in this spot under the top bar. It scrolls away with the page so the fixed bar stays slim. */}
