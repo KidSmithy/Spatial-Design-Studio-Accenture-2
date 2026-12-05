@@ -1,87 +1,100 @@
 /**
- * Monthly claim maths: cross-checks a contractor's payment claim against
- * camera-verified progress. Pure functions, no hardcoded results.
+ * Monthly payment maths, calculated from the weekly scans the dashboard already
+ * loads (GET /api/timeline → milestones[]: week, date, clearance_percent,
+ * surface_scraped_pct). Pure functions: no data or results live here.
  *
- * Earned per task  = (camera % end − camera % start) × task price
- * Recommended      = verified work − retention
- * On hold          = (claimed work − verified work) × (1 − retention rate)
+ * For a calendar month:
+ *   End   = last scan in the month
+ *   Start = last scan before the month; if there is none, the first scan of the month
+ *   Progress per task = End % − Start %   (percentages capped to 0–100)
+ *   Value per task    = Progress / 100 × task price   (0 when progress is negative)
+ *   Pay               = sum of task values
  */
 
-const valueOfGain = (gainPts, price) => Math.round((gainPts * price) / 100);
+const monthKey = (iso) => iso.slice(0, 7); // 'YYYY-MM'
 
-export function computeMonthlyClaim(contract, claim) {
-  const { tasks, retentionRate, matchTolerancePts, responseDays } = contract;
-  const { startOfMonth, weeks, claimedEndPct } = claim;
-  const endOfMonth = weeks[weeks.length - 1];
+/** Months that have scans, oldest first, as 'YYYY-MM'. */
+export function listScanMonths(scans = []) {
+  return [...new Set(validScans(scans).map((s) => monthKey(s.date)))].sort();
+}
 
-  // Verified value earned in each week, across all tasks
-  const weekly = weeks.map((w, i) => {
-    const prev = i === 0 ? startOfMonth : weeks[i - 1];
-    const value = tasks.reduce(
-      (sum, t) => sum + valueOfGain(w.pct[t.id] - prev.pct[t.id], t.price),
-      0
-    );
-    return { week: w.week, date: w.date, value };
-  });
+export function computeMonthlyPayment(scans = [], tasks = [], month) {
+  const sorted = validScans(scans).sort((a, b) => a.date.localeCompare(b.date));
+  const months = listScanMonths(sorted);
+  if (months.length === 0) return null;
 
-  // Claimed vs camera, per task
-  const taskRows = tasks.map((t) => {
-    const startPct = startOfMonth.pct[t.id];
-    const endPct = endOfMonth.pct[t.id];
-    const cameraGain = endPct - startPct;
-    const claimedGain = claimedEndPct[t.id] - startPct;
-    const gap = claimedGain - cameraGain;
-    return {
+  const selected = months.includes(month) ? month : months[months.length - 1];
+  const inMonth = sorted.filter((s) => monthKey(s.date) === selected);
+  const before = sorted.filter((s) => s.date < inMonth[0].date);
+
+  const end = inMonth[inMonth.length - 1];
+  const hasPrevious = before.length > 0;
+  const start = hasPrevious ? before[before.length - 1] : inMonth[0];
+
+  const rows = [];
+  const skipped = [];
+  for (const t of tasks) {
+    const startPct = readPct(start, t.field);
+    const endPct = readPct(end, t.field);
+    if (startPct == null || endPct == null) {
+      const missingIn = [startPct == null && start, endPct == null && end].filter(Boolean);
+      skipped.push({ ...t, missingIn: [...new Set(missingIn)] });
+      continue;
+    }
+    const progress = endPct - startPct;
+    const dipped = progress < 0;
+    rows.push({
       ...t,
       startPct,
       endPct,
-      claimedEndPct: claimedEndPct[t.id],
-      cameraGain,
-      claimedGain,
-      gap,
-      flagged: Math.abs(gap) > matchTolerancePts,
-      earned: valueOfGain(cameraGain, t.price),
-      claimedValue: valueOfGain(claimedGain, t.price),
-    };
-  });
+      progress: round1(progress),
+      dipped,
+      value: dipped ? 0 : Math.round((progress / 100) * t.price),
+    });
+  }
 
-  const verified = taskRows.reduce((s, r) => s + r.earned, 0);
-  const claimedWork = taskRows.reduce((s, r) => s + r.claimedValue, 0);
-  const retention = Math.round(verified * retentionRate);
-  const recommended = verified - retention;
-  const contractorClaims = Math.round(claimedWork * (1 - retentionRate));
-  const onHold = Math.round(Math.max(0, claimedWork - verified) * (1 - retentionRate));
-
-  const responseDue = addDays(claim.submittedOn, responseDays);
+  const total = rows.reduce((sum, r) => sum + r.value, 0);
+  const isLatest = selected === months[months.length - 1];
+  // The latest month may still be in progress unless its last scan is on the month's last day.
+  const inProgress = isLatest && end.date < lastDayOfMonth(selected);
 
   return {
-    weekly,
-    taskRows,
-    verified,
-    retention,
-    recommended,
-    claimedWork,
-    contractorClaims,
-    onHold,
-    flaggedTasks: taskRows.filter((r) => r.flagged),
-    responseDue,
-    firstWeek: weeks[0].week,
-    lastWeek: endOfMonth.week,
-    nextWeek: endOfMonth.week + 1,
+    month: selected,
+    months,
+    start,
+    end,
+    startIsPreviousMonth: hasPrevious,
+    scansInMonth: inMonth.length,
+    rows,
+    skipped,
+    total,
+    inProgress,
   };
 }
 
-// --- Date & money helpers (UTC so ISO dates never shift a day) ---
+function validScans(scans) {
+  return (scans || []).filter((s) => s && typeof s.date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(s.date));
+}
+
+/** A scan's metric as a number capped to 0–100, or null when it is missing. */
+function readPct(scan, field) {
+  const v = scan?.[field];
+  if (v == null || v === '' || !Number.isFinite(Number(v))) return null;
+  return Math.min(100, Math.max(0, Number(v)));
+}
+
+const round1 = (n) => Math.round(n * 10) / 10;
+
+function lastDayOfMonth(yyyyMm) {
+  const [y, m] = yyyyMm.split('-').map(Number);
+  return new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
+}
+
+// --- Formatting helpers (UTC so ISO dates never shift a day) ---
 
 function toUtcDate(iso) {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d || 1));
-}
-
-export function addDays(iso, days) {
-  const d = toUtcDate(iso);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
 }
 
 export function formatDayMonth(iso) {
@@ -92,16 +105,15 @@ export function formatMonthYear(yyyyMm) {
   return toUtcDate(yyyyMm).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' });
 }
 
-export function nextMonthName(yyyyMm) {
-  const d = toUtcDate(yyyyMm);
-  d.setUTCMonth(d.getUTCMonth() + 1);
-  return d.toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' });
-}
-
 export function formatSgd(n) {
   return `S$${Math.round(n).toLocaleString('en-US')}`;
 }
 
-export function formatSgdCompact(n) {
-  return n >= 1000 ? `S$${(n / 1000).toFixed(1)}K` : formatSgd(n);
+export function formatPct(n) {
+  return `${Number.isInteger(n) ? n : n.toFixed(1)}%`;
+}
+
+export function formatPts(n) {
+  const s = Number.isInteger(n) ? String(n) : n.toFixed(1);
+  return `${n > 0 ? '+' : ''}${s} pts`;
 }
