@@ -3,8 +3,8 @@ import InfoTip from './InfoTip';
 import { FOCUS } from './ZoneCard';
 import { HUNTINGTON_STRATA_METRICS } from './SoilStrataViewer';
 
-// Zone 4 (Huntington) Overview: the soil layers seen each week, plus the latest ground mix.
-// Same data as the old "Soil Strata Progression Matrix" and the "Latest Ground Strata Mix" card; clicking a week opens it in Insights.
+// Zone 4 (Huntington) Insights: the soil layers seen each week, plus the latest ground mix.
+// Same data as the old "Soil Strata Progression Matrix" and the "Latest Ground Strata Mix" card; clicking a week selects it.
 
 const LAYERS = [
   { key: 'slab', label: 'Concrete slab', colour: '#2980B9' },
@@ -35,7 +35,7 @@ export default function SoilLayersCard({ milestones, latestWeek, onOpenWeek }) {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-[13px] font-semibold text-muted">Soil layers by week</h2>
-          <p className="mt-1 text-xs text-muted">Share of the site in each colour, from the camera's colour classification. Click a week to open it in Insights.</p>
+          <p className="mt-1 text-xs text-muted">Share of the site in each colour, from the camera's colour classification. Click a week to view it above.</p>
         </div>
         <InfoTip text="Each colour is the share of the site fence area classified as that layer in the week's footage (concrete slab, yellow sand, cut clay, dark earth)." />
       </div>

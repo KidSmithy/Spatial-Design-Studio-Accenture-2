@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Box } from 'lucide-react';
+import CompareToggle from './CompareToggle';
 
 // Cambridge has one 3D model per dashboard week (1..14), served from the bucket at models/cambridge/v3/weekN.glb.
 const WEEKS = 14;
@@ -55,7 +56,11 @@ function StagePane({ week, label, date }) {
 }
 
 // Side-by-side demolition models: the week 1 baseline (intact building) next to the week selected above.
-export default function CambridgeStageViewer({ milestoneDate, milestoneWeek, baselineDate }) {
+export default function CambridgeStageViewer({ milestoneDate, milestoneWeek, milestones = [] }) {
+  const [leftMode, setLeftMode] = useState('first'); // left pane: first week or the previous week
+  const dateOfWeek = (w) => milestones.find((m) => m.week === w)?.date;
+  const current = Math.min(Math.max(Number(milestoneWeek) || 1, 1), WEEKS);
+  const leftWeek = leftMode === 'previous' ? Math.max(1, current - 1) : 1;
   useEffect(() => {
     import('@google/model-viewer');
   }, []);
@@ -72,8 +77,10 @@ export default function CambridgeStageViewer({ milestoneDate, milestoneWeek, bas
         </span>
       </div>
 
+      <CompareToggle value={leftMode} onChange={setLeftMode} previousDisabled={current <= 1} />
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <StagePane week={1} label="Week 1 (baseline)" date={baselineDate} />
+        <StagePane week={leftWeek} label={leftMode === 'previous' ? `Week ${leftWeek} (previous)` : 'Week 1 (baseline)'} date={dateOfWeek(leftWeek)} />
         <StagePane week={milestoneWeek} label={`Week ${milestoneWeek ?? '?'}`} date={milestoneDate} />
       </div>
 

@@ -12,7 +12,6 @@ export default function Header({
   tab = 'overview',
   selectedDate,
   onTabChange,
-  backendReachable,
   onRefresh,
   refreshing,
   projectRange,
@@ -24,13 +23,6 @@ export default function Header({
   // Top bar colour: page grey (233,232,236) at the top, fading to light purple (221,214,243) as the page scrolls
   const mix = (from, to) => Math.round(from + (to - from) * tint);
   const barColour = `rgba(${mix(233, 221)}, ${mix(232, 214)}, ${mix(236, 243)}, 0.94)`;
-
-  const status =
-    backendReachable === null
-      ? { text: 'Backend: CHECKING', short: 'CHECKING', dot: 'bg-concrete' }
-      : backendReachable
-        ? { text: 'Backend: CONNECTED', short: 'CONNECTED', dot: 'bg-positive' }
-        : { text: 'Backend: UNREACHABLE', short: 'DISCONNECTED', dot: 'bg-critical' };
 
   const handleSiteChange = (newSiteId) => {
     if (newSiteId === siteId) return;
@@ -56,7 +48,7 @@ export default function Header({
 
   const navItems = [
     { id: 'overview', label: 'Overview' },
-    { id: 'insights', label: siteId === 'huntington' ? 'Soil Strata & Slab' : 'Insights' },
+    { id: 'insights', label: 'Insights' },
     { id: 'daily-inspection', label: 'Daily Inspection' },
     { id: 'baseline', label: 'Baseline' },
   ];
@@ -119,7 +111,7 @@ export default function Header({
           })}
         </nav>
 
-        {/* Right: reload, and whether the dashboard can reach the backend server (not the cameras) */}
+        {/* Right: current week and reload */}
         <div className="justify-self-end flex items-center gap-2">
           {/* Current week of this zone (its latest stored check): same white pill style as the clock on the main pages */}
           {progress?.latest && (
@@ -138,10 +130,6 @@ export default function Header({
           >
             <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin text-accent' : ''}`} />
           </button>
-          <div className="flex items-center gap-2 rounded-full bg-panel border border-line px-3.5 py-2 text-xs font-semibold whitespace-nowrap" title={status.text}>
-            <span className={`inline-flex rounded-full h-2 w-2 flex-shrink-0 ${status.dot}`}></span>
-            {status.short === 'CONNECTED' ? 'Server online' : status.short === 'CHECKING' ? 'Checking server…' : 'Server offline'}
-          </div>
         </div>
       </div>
       {/* How far down the page you are: a thin purple line along the bottom edge */}

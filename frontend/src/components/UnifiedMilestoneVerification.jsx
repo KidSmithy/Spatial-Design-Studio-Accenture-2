@@ -26,6 +26,7 @@ import SpidleStageViewer from './SpidleStageViewer';
 import { lazy, Suspense } from 'react';
 import { SITES_WITH_MODELS } from '../constants/siteModels';
 import CivilVolumetricsPanel from './CivilVolumetricsPanel';
+import HuntingtonVolumetricsPanel from './HuntingtonVolumetricsPanel';
 
 /**
  * UnifiedMilestoneVerification
@@ -419,9 +420,12 @@ export default function UnifiedMilestoneVerification({
         </Suspense>
       )}
 
-      {/* 2c. Zone 1 (civil) dual-camera optical DEM volumetrics & 2D Cut/Fill Map */}
+      {/* 2c. Optical DEM volumetrics & 2D Cut/Fill Map (Zone 1 Civil & Zone 4 Huntington) */}
       {zone === 'civil' && milestone?.week && (
         <CivilVolumetricsPanel week={milestone.week} />
+      )}
+      {zone === 'huntington' && milestone?.week && (
+        <HuntingtonVolumetricsPanel week={milestone.week} />
       )}
 
       {/* 3. Executive Headline */}
@@ -562,13 +566,15 @@ export default function UnifiedMilestoneVerification({
       </section>
 
       {/* 5. Visual Evidence: Before vs Now Comparison Slider */}
-      <section aria-label="Visual Progress Comparison Slider" className="space-y-2 pt-2 border-t border-line">
-        <BeforeAfterSlider
-          milestone={milestone}
-          baselineCameras={baselineCameras}
-          zone={zone}
-        />
-      </section>
+      {Number(milestone.week) > 1 && (
+        <section aria-label="Visual Progress Comparison Slider" className="space-y-2 pt-2 border-t border-line">
+          <BeforeAfterSlider
+            milestone={milestone}
+            baselineCameras={baselineCameras}
+            zone={zone}
+          />
+        </section>
+      )}
 
       {/* 6. Action Footer: Daily Forensic Seek */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line">

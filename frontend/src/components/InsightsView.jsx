@@ -10,7 +10,9 @@ import BeforeAfterSlider from './BeforeAfterSlider';
 import SpidleStageViewer from './SpidleStageViewer';
 import CambridgeStageViewer from './CambridgeStageViewer';
 import HuntingtonStageViewer from './HuntingtonStageViewer';
+import CivilStageViewer from './CivilStageViewer';
 import SoilStrataViewer, { HUNTINGTON_STRATA_METRICS } from './SoilStrataViewer';
+import SoilLayersCard from './SoilLayersCard';
 import CivilVolumetricsPanel from './CivilVolumetricsPanel';
 import { FOCUS } from './ZoneCard';
 import { SITES_WITH_MODELS } from '../constants/siteModels';
@@ -431,7 +433,8 @@ function FootageCard({ milestone, cameras, offlineCameras, isDemolition, onOpenC
 }
 
 function ModelsCard({ zone, milestone, timelineMilestones }) {
-  const hasStages = zone === 'spidle' || zone === 'cambridge' || zone === 'huntington';
+  // Week 1 is the baseline, so a side-by-side against itself adds nothing: the comparison starts from week 2
+  const hasStages = (zone === 'spidle' || zone === 'cambridge' || zone === 'huntington' || zone === 'civil') && Number(milestone?.week) > 1;
   const hasModel = SITES_WITH_MODELS.includes(zone) && milestone?.week;
   const hasVolumes = zone === 'civil' && milestone?.week;
   if (!hasStages && !hasModel && !hasVolumes) return null;
@@ -441,9 +444,10 @@ function ModelsCard({ zone, milestone, timelineMilestones }) {
         title={hasVolumes && !hasStages && !hasModel ? 'Ground volumes (estimates)' : '3D models (estimates)'}
         sub="Fitted to the site video. Hidden sides and rubble volumes are estimates, so use them as a guide, not a measurement."
       />
-      {zone === 'cambridge' && <CambridgeStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} baselineDate={timelineMilestones[0]?.date} />}
-      {zone === 'spidle' && <SpidleStageViewer milestoneDate={milestone.date} />}
-      {zone === 'huntington' && <HuntingtonStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} baselineDate={timelineMilestones[0]?.date} />}
+      {hasStages && zone === 'cambridge' && <CambridgeStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} milestones={timelineMilestones} />}
+      {hasStages && zone === 'spidle' && <SpidleStageViewer milestoneDate={milestone.date} />}
+      {hasStages && zone === 'huntington' && <HuntingtonStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} milestones={timelineMilestones} />}
+      {hasStages && zone === 'civil' && <CivilStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} milestones={timelineMilestones} />}
       {hasModel && (
         <Suspense fallback={null}>
           <ModelViewer zone={zone} week={milestone.week} date={milestone.date} />
@@ -679,7 +683,8 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
 
           {/* 2. The evidence: video, before/after, 3D */}
           <FootageCard milestone={milestone} cameras={footageCameras} offlineCameras={offlineCameras} isDemolition={isDemolition} onOpenCameras={onOpenCameras} zone={zone} />
-          <BeforeAfterSlider milestone={milestone} baselineCameras={baselines.data?.cameras || []} zone={zone} />
+          {/* Week 1 is the baseline, so there is nothing to compare it with yet */}
+          {Number(milestone.week) > 1 && <BeforeAfterSlider milestone={milestone} baselineCameras={baselines.data?.cameras || []} zone={zone} />}
           <ModelsCard zone={zone} milestone={milestone} timelineMilestones={milestones} />
 
           {/* Huntington only: soil layers for this week */}
@@ -688,6 +693,9 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
               <CardHead title="Soil layers" sub="What each layer of the pit looked like this week" />
               <SoilStrataViewer embedded={true} timeline={timeline} selectedDate={weekDate} mode={mode} onSelectDate={onSelectDate} />
             </section>
+          )}
+          {zone === 'huntington' && milestones.length > 0 && (
+            <SoilLayersCard milestones={milestones} latestWeek={milestones[milestones.length - 1].week} onOpenWeek={onSelectDate} />
           )}
 
           {/* 3. Trend and how reliable the reading is */}

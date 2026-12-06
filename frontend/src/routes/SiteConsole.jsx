@@ -1,9 +1,8 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import Header from '../components/Header';
 import MonthlyClaimPanel from '../components/MonthlyClaimPanel';
 import ZoneOverviewCards from '../components/ZoneOverviewCards';
-import SoilLayersCard from '../components/SoilLayersCard';
 import DualViewport from '../components/DualViewport';
 import InsightsView from '../components/InsightsView';
 import { zoneProgress } from '../components/ZoneStatus';
@@ -27,7 +26,7 @@ const PAGE_HINTS = {
 };
 
 // Zones whose Overview shows the monthly payment claim
-const CLAIM_ZONES = ['spidle', 'cambridge'];
+const CLAIM_ZONES = ['civil', 'spidle', 'cambridge'];
 
 // Validate siteId against known zones
   const currentZone = useMemo(
@@ -35,30 +34,36 @@ const CLAIM_ZONES = ['spidle', 'cambridge'];
     [siteId]
   );
 
-  const [kpi, setKpi] = useState(loadingState);
-  const [timeline, setTimeline] = useState(loadingState);
-  const [backendReachable, setBackendReachable] = useState(null);
+  // Each result is tagged with the zone it was loaded for. Data from another zone is treated as
+  // "still loading", so a zone switch never shows (or queries with) the previous zone's dates.
+  const [kpiRaw, setKpi] = useState(loadingState);
+  const [timelineRaw, setTimeline] = useState(loadingState);
+  const kpi = kpiRaw.zone === siteId ? kpiRaw : loadingState;
+  const timeline = timelineRaw.zone === siteId ? timelineRaw : loadingState;
 
-  const request = useCallback(async (path, options, setState) => {
-    setState({ data: null, error: null, loading: true });
+  // Latest requested zone, so a slow response for a zone we already left is dropped
+  const activeZone = useRef(siteId);
+  useEffect(() => {
+    activeZone.current = siteId;
+  }, [siteId]);
+
+  const request = useCallback(async (path, options, setState, zone) => {
+    setState({ data: null, error: null, loading: true, zone });
     try {
       const data = await api(path, options);
-      setBackendReachable(true);
-      setState({ data, error: null, loading: false });
+      if (activeZone.current === zone) setState({ data, error: null, loading: false, zone });
       return data;
     } catch (error) {
-      setBackendReachable(error.backendResponded);
-      setState({ data: null, error, loading: false });
+      if (activeZone.current === zone) setState({ data: null, error, loading: false, zone });
       throw error;
     }
   }, []);
-
   const loadOverview = useCallback(() => {
     if (!siteId) return Promise.resolve();
     const q = `?zone=${encodeURIComponent(siteId)}`;
     return Promise.all([
-      request(`/api/kpi${q}`, undefined, setKpi),
-      request(`/api/timeline${q}`, undefined, setTimeline),
+      request(`/api/kpi${q}`, undefined, setKpi, siteId),
+      request(`/api/timeline${q}`, undefined, setTimeline, siteId),
     ]);
   }, [request, siteId]);
 
@@ -114,7 +119,6 @@ const CLAIM_ZONES = ['spidle', 'cambridge'];
         siteId={siteId}
         tab={tab}
         selectedDate={selectedDate}
-        backendReachable={backendReachable}
         onRefresh={loadOverview}
         refreshing={kpi.loading || timeline.loading}
         projectRange={projectRange}
@@ -125,7 +129,7 @@ const CLAIM_ZONES = ['spidle', 'cambridge'];
       <main className="flex-1 px-10 pt-2 pb-10 space-y-6 max-w-[1600px] mx-auto w-full">
         {tab === 'overview' && (
           <>
-            {/* All zones use the new cards; Zone 4 adds its soil layers, Zones 2 and 3 their monthly claim */}
+            {/* All zones use the new cards; Zones 1, 2 and 3 add their monthly claim */}
             <ZoneOverviewCards
               zone={siteId}
               kpi={kpi}
@@ -136,14 +140,12 @@ const CLAIM_ZONES = ['spidle', 'cambridge'];
                 navigate(`/site/${siteId}/insights?date=${encodeURIComponent(date)}`);
               }}
             >
-              {CLAIM_ZONES.includes(siteId) && <MonthlyClaimPanel />}
-              {siteId === 'huntington' && timeline.data?.milestones && (
-                <SoilLayersCard
-                  milestones={timeline.data.milestones}
-                  latestWeek={kpi.data?.weeks_measured}
-                  onOpenWeek={(date) => {
-                    handleSelectDate(date);
-                    navigate(`/site/${siteId}/insights?date=${encodeURIComponent(date)}`);
+              {CLAIM_ZONES.includes(siteId) && (
+                <MonthlyClaimPanel
+                  scans={timeline.data?.milestones}
+                  onViewEvidence={(scan) => {
+                    handleSelectDate(scan.date);
+                    navigate(`/site/${siteId}/insights?date=${encodeURIComponent(scan.date)}#progress-comparison`);
                   }}
                 />
               )}

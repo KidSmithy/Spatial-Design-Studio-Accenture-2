@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Box } from 'lucide-react';
+import CompareToggle from './CompareToggle';
 import { api } from '../api';
 
 // Huntington has one Blender earthworks model per dashboard week (M01..M11), served from the bucket at
@@ -189,7 +190,9 @@ function StagePane({ week, label, date, depth }) {
 }
 
 // Side-by-side earthworks models: the week 1 baseline (bare site) next to the week selected above.
-export default function HuntingtonStageViewer({ milestoneDate, milestoneWeek, baselineDate }) {
+export default function HuntingtonStageViewer({ milestoneDate, milestoneWeek, milestones = [] }) {
+  const [leftMode, setLeftMode] = useState('first'); // left pane: first week or the previous week
+  const dateOfWeek = (w) => milestones.find((m) => m.week === w)?.date;
   const [weekDepths, setWeekDepths] = useState(DEFAULT_WEEK_DEPTHS);
 
   useEffect(() => {
@@ -222,6 +225,8 @@ export default function HuntingtonStageViewer({ milestoneDate, milestoneWeek, ba
   }, []);
 
   const activeWeek = Math.min(Math.max(Number(milestoneWeek) || 1, 1), WEEKS);
+  const current = activeWeek;
+  const leftWeek = leftMode === 'previous' ? Math.max(1, current - 1) : 1;
 
   return (
     <section aria-label="Earthworks stage 3D model comparison" className="space-y-2.5 pt-2 border-t border-line">
@@ -235,8 +240,10 @@ export default function HuntingtonStageViewer({ milestoneDate, milestoneWeek, ba
         </span>
       </div>
 
+      <CompareToggle value={leftMode} onChange={setLeftMode} previousDisabled={current <= 1} />
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <StagePane week={1} label="Week 1 (baseline)" date={baselineDate} depth={weekDepths[1]} />
+        <StagePane week={leftWeek} label={leftMode === 'previous' ? `Week ${leftWeek} (previous)` : 'Week 1 (baseline)'} date={dateOfWeek(leftWeek)} depth={weekDepths[leftWeek]} />
         <StagePane week={activeWeek} label={`Week ${milestoneWeek ?? '?'}`} date={milestoneDate} depth={weekDepths[activeWeek]} />
       </div>
 

@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, Eye, FileCheck2 } from 'lucide-react';
+import { ArrowDown, Eye, FileCheck2, AlertTriangle, Info } from 'lucide-react';
 import InfoTip from './InfoTip';
 import { FOCUS } from './ZoneCard';
-import { CONTRACT, MONTHLY_CLAIM } from '../paymentData';
-import { computeMonthlyClaim, formatSgd, formatSgdCompact, formatDayMonth, formatMonthYear, nextMonthName } from '../paymentModel';
+import { PAYMENT_TASKS } from './monthlyPaymentConfig';
+import { computeMonthlyPayment, listScanMonths, formatSgd, formatDayMonth, formatMonthYear, formatPct, formatPts } from '../paymentModel';
 
-// Monthly claim in the zone Overview style (Option 4). Same data and maths as MonthlyClaimCard:
-// the contractor's claim is checked against camera-verified progress. The RTO recommends; a QS certifies.
+// Monthly payment in the zone Overview style. Calculated from the weekly scans (see paymentModel.js);
+// task prices live in monthlyPaymentConfig.js. The RTO recommends; a QS certifies.
 
 function Stat({ label, value, tone = 'ink', info }) {
   const tones = { ink: 'text-ink', accent: 'text-accent', warn: 'text-warn-ink' };
@@ -35,16 +35,23 @@ function useStillBelow(ref) {
   return below;
 }
 
-export default function MonthlyClaimPanel({ contract = CONTRACT, claim = MONTHLY_CLAIM }) {
-  const r = useMemo(() => computeMonthlyClaim(contract, claim), [contract, claim]);
+export default function MonthlyClaimPanel({ scans = [], tasks = PAYMENT_TASKS, onViewEvidence }) {
+  const months = useMemo(() => listScanMonths(scans), [scans]);
+  const [month, setMonth] = useState(null); // null = latest month
+  const selectedMonth = month && months.includes(month) ? month : months[months.length - 1];
+  const r = useMemo(() => computeMonthlyPayment(scans, tasks, selectedMonth), [scans, tasks, selectedMonth]);
   const panel = useRef(null);
   const stillBelow = useStillBelow(panel);
-  const retentionPct = Math.round(contract.retentionRate * 100);
-  const monthName = formatMonthYear(claim.month).split(' ')[0];
-  const biggestWeek = Math.max(1, ...r.weekly.map((w) => w.value));
+
+  if (!r) return null;
+
+  const { start, end } = r;
+  const monthName = formatMonthYear(r.month).split(' ')[0];
+  const biggest = Math.max(1, ...r.rows.map((t) => t.value));
+  const dipped = r.rows.filter((t) => t.dipped);
 
   return (
-    <section ref={panel} aria-label="Monthly contractor payment claim" className="scroll-mt-28 bg-panel rounded-[20px] p-[22px] space-y-5">
+    <section ref={panel} aria-label="Monthly contractor payment" className="scroll-mt-28 bg-panel rounded-[20px] p-[22px] space-y-5">
       {/* Floating shortcut, shown only until the user reaches the claim */}
       {stillBelow && (
         <button
@@ -58,99 +65,129 @@ export default function MonthlyClaimPanel({ contract = CONTRACT, claim = MONTHLY
       {/* Title row */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[13px] font-semibold text-muted">Monthly claim</p>
-          <h2 className="mt-1 text-xl font-extrabold tracking-tight">{formatMonthYear(claim.month)}</h2>
+          <p className="text-[13px] font-semibold text-muted">Monthly payment</p>
+          <h2 className="mt-1 text-xl font-extrabold tracking-tight">{formatMonthYear(r.month)}</h2>
         </div>
         <div className="flex items-center gap-2">
-          <span className="rounded-full bg-canvas px-3 py-1.5 text-xs font-semibold text-muted">
-            Submitted {formatDayMonth(claim.submittedOn)} · Response due <span className="text-ink">{formatDayMonth(r.responseDue)}</span>
-          </span>
-          <InfoTip text="The contractor's claim is checked against camera-verified progress. The RTO recommends an amount; a QS certifies it. Nothing here releases money." />
+          <label className="flex items-center gap-2 rounded-full bg-canvas px-3 py-1.5 text-xs font-semibold text-muted">
+            Month
+            <select
+              value={r.month}
+              onChange={(e) => setMonth(e.target.value)}
+              className={`bg-transparent text-ink font-semibold ${FOCUS}`}
+            >
+              {[...months].reverse().map((m) => (
+                <option key={m} value={m}>{formatMonthYear(m)}</option>
+              ))}
+            </select>
+          </label>
+          <InfoTip text="Calculated from camera scans: progress per task between the last scan before the month and the last scan in it, times the task price. The RTO recommends; a QS certifies. Nothing here releases money." />
         </div>
       </div>
 
-      {/* The three numbers that matter */}
+      {/* The numbers that matter */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <Stat label="Contractor claims" value={formatSgd(r.contractorClaims)} />
         <Stat
-          label="Camera supports"
-          value={formatSgd(r.recommended)}
+          label={r.inProgress ? 'Pay to date' : 'Pay this month'}
+          value={formatSgd(r.total)}
           tone="accent"
-          info={`Work verified by camera in ${monthName} (${formatSgd(r.verified)}) minus ${retentionPct}% held back for defects (${formatSgd(r.retention)}).`}
+          info={`Sum of each task's progress between the two scans below, times its price.`}
         />
+        <Stat label="Period" value={`${formatDayMonth(start.date)} to ${formatDayMonth(end.date)}`} info={`Week ${start.week} to week ${end.week}.`} />
         <Stat
-          label="On hold"
-          value={formatSgd(r.onHold)}
-          tone={r.onHold > 0 ? 'warn' : 'ink'}
-          info={
-            r.onHold > 0
-              ? `Held until ${r.flaggedTasks.map((t) => t.label.toLowerCase()).join(' and ') || 'the claim'} is checked on site.`
-              : 'Nothing on hold: the claim matches the camera.'
-          }
+          label={`Scans in ${monthName}`}
+          value={String(r.scansInMonth)}
+          tone={dipped.length > 0 ? 'warn' : 'ink'}
+          info={dipped.length > 0 ? `${dipped.map((t) => t.label).join(' and ')} measured lower than last month. Check the scans.` : undefined}
         />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Week by week */}
+        {/* Value per task */}
         <div className="lg:col-span-4">
-          <p className="text-[13px] font-semibold text-muted">Camera-verified work, week by week</p>
-          <div className="mt-3 flex items-end gap-2 h-28">
-            {r.weekly.map((w) => (
-              <div key={w.week} className="flex-1 flex flex-col items-center justify-end gap-1.5 h-full" title={`Week ${w.week} · ${w.date} · ${formatSgd(w.value)}`}>
-                <span className="text-[11px] font-bold tabular-nums">{formatSgdCompact(w.value)}</span>
-                <span className="w-full rounded-md bg-accent/55" style={{ height: `${Math.max(4, (w.value / biggestWeek) * 64)}px` }} />
-                <span className="text-[11px] text-muted">W{w.week}</span>
+          <p className="text-[13px] font-semibold text-muted">Value earned per task</p>
+          <div className="mt-3 flex items-end gap-4 h-28">
+            {r.rows.map((t) => (
+              <div key={t.id} className="flex-1 flex flex-col items-center justify-end gap-1.5 h-full" title={`${t.label}: ${formatSgd(t.value)}`}>
+                <span className="text-[11px] font-bold tabular-nums">{formatSgd(t.value)}</span>
+                <span className="w-full rounded-md bg-accent/55" style={{ height: `${Math.max(4, (t.value / biggest) * 64)}px` }} />
+                <span className="text-[11px] text-muted text-center">{t.label}</span>
               </div>
             ))}
           </div>
         </div>
 
-        {/* Claimed vs camera per task */}
+        {/* Progress per task */}
         <div className="lg:col-span-8 overflow-x-auto">
           <table className="w-full text-sm">
-            <caption className="sr-only">Claimed versus camera-verified progress per task</caption>
+            <caption className="sr-only">Progress and value per task from {start.date} to {end.date}</caption>
             <thead>
               <tr className="text-left text-xs text-muted">
                 <th scope="col" className="font-semibold pb-2">Task</th>
-                <th scope="col" className="font-semibold pb-2 text-right">Claimed</th>
-                <th scope="col" className="font-semibold pb-2 text-right">Camera</th>
-                <th scope="col" className="font-semibold pb-2 text-right">Earned</th>
-                <th scope="col" className="font-semibold pb-2 text-right">Status</th>
+                <th scope="col" className="font-semibold pb-2 text-right">Start ({formatDayMonth(start.date)})</th>
+                <th scope="col" className="font-semibold pb-2 text-right">End ({formatDayMonth(end.date)})</th>
+                <th scope="col" className="font-semibold pb-2 text-right">Done</th>
+                <th scope="col" className="font-semibold pb-2 text-right">Value</th>
               </tr>
             </thead>
             <tbody>
-              {r.taskRows.map((t) => (
+              {r.rows.map((t) => (
                 <tr key={t.id} className="border-t border-line">
                   <th scope="row" className="py-3 text-left font-normal">
                     <span className="block font-bold">{t.label}</span>
-                    <span className="text-xs text-muted">
-                      {t.startPct}% → {t.endPct}%
-                    </span>
+                    <span className="text-xs text-muted">{formatSgd(t.price)}</span>
                   </th>
-                  <td className="py-3 text-right tabular-nums">+{t.claimedGain} pts</td>
-                  <td className={`py-3 text-right font-bold tabular-nums ${t.flagged ? 'text-warn-ink' : ''}`}>+{t.cameraGain} pts</td>
-                  <td className="py-3 text-right font-bold tabular-nums">{formatSgd(t.earned)}</td>
-                  <td className="py-3 text-right">
-                    <span
-                      className={`inline-block whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-bold ${
-                        t.flagged ? 'bg-warn/15 text-warn-ink' : 'bg-positive/10 text-positive-ink'
-                      }`}
-                    >
-                      {t.flagged ? 'Check site' : 'Match'}
-                    </span>
-                  </td>
+                  <td className="py-3 text-right tabular-nums">{formatPct(t.startPct)}</td>
+                  <td className="py-3 text-right tabular-nums">{formatPct(t.endPct)}</td>
+                  <td className={`py-3 text-right font-bold tabular-nums ${t.dipped ? 'text-warn-ink' : ''}`}>{formatPts(t.progress)}</td>
+                  <td className="py-3 text-right font-bold tabular-nums">{formatSgd(t.value)}</td>
                 </tr>
               ))}
+              {r.rows.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="py-3 text-center text-muted">No task can be valued this month.</td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
       </div>
 
+      {/* Notes: skipped tasks, start-point assumption, month still in progress */}
+      {(r.skipped.length > 0 || !r.startIsPreviousMonth || r.inProgress) && (
+        <ul className="space-y-1 text-xs text-muted">
+          {r.skipped.map((t) => (
+            <li key={t.id} className="flex items-start gap-1.5 text-warn-ink">
+              <AlertTriangle className="w-3.5 h-3.5 mt-px shrink-0" aria-hidden="true" />
+              <span>
+                {t.label} skipped: no {t.field} in {t.missingIn.map((s) => `Wk ${s.week} (${formatDayMonth(s.date)})`).join(' or ')}.
+              </span>
+            </li>
+          ))}
+          {!r.startIsPreviousMonth && (
+            <li className="flex items-start gap-1.5">
+              <Info className="w-3.5 h-3.5 mt-px shrink-0" aria-hidden="true" />
+              <span>No scan before this month, so progress is counted from the month's first scan.</span>
+            </li>
+          )}
+          {r.inProgress && (
+            <li className="flex items-start gap-1.5">
+              <Info className="w-3.5 h-3.5 mt-px shrink-0" aria-hidden="true" />
+              <span>Latest month: scans so far run to {formatDayMonth(end.date)}, so the month may not be finished.</span>
+            </li>
+          )}
+        </ul>
+      )}
+
       {/* Footer */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-        <p className="text-xs text-muted">Week {r.nextWeek} onwards counts toward {nextMonthName(claim.month)}</p>
+        <p className="text-xs text-muted">Week {start.week} to week {end.week}</p>
         <div className="flex items-center gap-2">
-          <button type="button" className={`flex items-center gap-1.5 rounded-full border border-line bg-panel px-4 py-2 text-sm font-semibold hover:bg-canvas transition ${FOCUS}`}>
+          <button
+            type="button"
+            onClick={() => onViewEvidence?.(end)}
+            className={`flex items-center gap-1.5 rounded-full border border-line bg-panel px-4 py-2 text-sm font-semibold hover:bg-canvas transition ${FOCUS}`}
+          >
             <Eye className="w-4 h-4" aria-hidden="true" /> View evidence
           </button>
           <button type="button" className={`flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white hover:opacity-90 transition ${FOCUS}`}>

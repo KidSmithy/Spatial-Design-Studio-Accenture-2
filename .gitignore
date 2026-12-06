@@ -73,3 +73,7 @@ blender_soilworks/**/glb/
 blender_soilworks/**/textures/
 blender_soilworks/**/heightfields/
 blender_soilworks/**/renders/
+
+
+# Local backups
+sites_names_backup.json

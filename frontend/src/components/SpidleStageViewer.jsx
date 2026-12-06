@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Box } from 'lucide-react';
+import CompareToggle from './CompareToggle';
 import { SPIDLE_STAGES, nearestSpidleStage } from '../constants/spidleStages';
 
 // Spidle has 8 stage models, served from the bucket at models/spidle/stageN.glb.
@@ -75,7 +76,11 @@ export default function SpidleStageViewer({ milestoneDate }) {
     import('@google/model-viewer');
   }, []);
 
+  const [leftMode, setLeftMode] = useState('first'); // left pane: first stage or the stage a week earlier
   const stage = nearestSpidleStage(milestoneDate);
+  const weekEarlier = Number.isNaN(Date.parse(milestoneDate)) ? null : new Date(Date.parse(milestoneDate) - 7 * 86400000).toISOString().slice(0, 10);
+  const previousStage = weekEarlier ? nearestSpidleStage(weekEarlier) : 1;
+  const leftStage = leftMode === 'previous' ? previousStage : 1;
 
   return (
     <section aria-label="Demolition stage 3D model comparison" className="space-y-2.5 pt-2 border-t border-line">
@@ -89,8 +94,10 @@ export default function SpidleStageViewer({ milestoneDate }) {
         </span>
       </div>
 
+      <CompareToggle value={leftMode} onChange={setLeftMode} previousDisabled={previousStage >= stage} firstLabel="First stage" previousLabel="Week earlier" />
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <StagePane stage={1} label="Stage 1 (baseline)" />
+        <StagePane stage={leftStage} label={leftMode === 'previous' ? `Stage ${leftStage} (week earlier)` : 'Stage 1 (baseline)'} />
         <StagePane stage={stage} label={`Stage ${stage}`} />
       </div>
 
