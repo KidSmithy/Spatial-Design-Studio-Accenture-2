@@ -19,7 +19,12 @@ import {
  * (monthlyPaymentConfig.js). The RTO recommends; a QS certifies. Nothing here
  * releases money.
  */
-export default function MonthlyClaimCard({ scans = [], tasks = PAYMENT_TASKS, onViewEvidence }) {
+export default function MonthlyClaimCard({
+  scans = [],
+  tasks = PAYMENT_TASKS,
+  simulatedPrices = false,
+  onViewEvidence,
+}) {
   const months = useMemo(() => listScanMonths(scans), [scans]);
   const [month, setMonth] = useState(null); // null = latest month
   const selectedMonth = month && months.includes(month) ? month : months[months.length - 1];
@@ -46,6 +51,11 @@ export default function MonthlyClaimCard({ scans = [], tasks = PAYMENT_TASKS, on
             <h3 className="text-xs font-mono font-semibold text-accent uppercase tracking-wider">
               Monthly payment · {formatMonthYear(r.month)}
             </h3>
+            {simulatedPrices && (
+              <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border uppercase bg-warn/10 text-warn-ink border-warn/30">
+                Simulated prices
+              </span>
+            )}
           </div>
           <p className="text-[11px] font-mono text-muted pl-6">
             {formatDayMonth(start.date)} → {formatDayMonth(end.date)} · Wk {start.week} → Wk {end.week}
@@ -134,8 +144,14 @@ export default function MonthlyClaimCard({ scans = [], tasks = PAYMENT_TASKS, on
       </div>
 
       {/* Notes: skipped tasks, start-point assumption, month still in progress */}
-      {(r.skipped.length > 0 || !r.startIsPreviousMonth || r.inProgress) && (
+      {(simulatedPrices || r.skipped.length > 0 || !r.startIsPreviousMonth || r.inProgress) && (
         <ul className="space-y-1 text-[11px] text-muted">
+          {simulatedPrices && (
+            <li className="flex items-start gap-1.5 text-warn-ink">
+              <AlertTriangle className="w-3.5 h-3.5 mt-px shrink-0" />
+              <span>Task prices are simulated placeholders until the contract figures are confirmed. Progress comes from real scans.</span>
+            </li>
+          )}
           {r.skipped.map((t) => (
             <li key={t.id} className="flex items-start gap-1.5 text-warn-ink">
               <AlertTriangle className="w-3.5 h-3.5 mt-px shrink-0" />

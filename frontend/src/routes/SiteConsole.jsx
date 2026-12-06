@@ -3,6 +3,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import Header from '../components/Header';
 import MonthlyClaimPanel from '../components/MonthlyClaimPanel';
 import ZoneOverviewCards from '../components/ZoneOverviewCards';
+import { PAYMENT_TASKS_BY_SITE } from '../components/monthlyPaymentConfig';
 import DualViewport from '../components/DualViewport';
 import InsightsView from '../components/InsightsView';
 import { zoneProgress } from '../components/ZoneStatus';
@@ -26,7 +27,7 @@ const PAGE_HINTS = {
 };
 
 // Zones whose Overview shows the monthly payment claim
-const CLAIM_ZONES = ['civil', 'spidle', 'cambridge'];
+const CLAIM_ZONES = ['civil', 'spidle', 'cambridge', 'huntington'];
 
 // Validate siteId against known zones
   const currentZone = useMemo(
@@ -143,6 +144,7 @@ const CLAIM_ZONES = ['civil', 'spidle', 'cambridge'];
               {CLAIM_ZONES.includes(siteId) && (
                 <MonthlyClaimPanel
                   scans={timeline.data?.milestones}
+                  tasks={PAYMENT_TASKS_BY_SITE[siteId]}
                   onViewEvidence={(scan) => {
                     handleSelectDate(scan.date);
                     navigate(`/site/${siteId}/insights?date=${encodeURIComponent(scan.date)}#progress-comparison`);
