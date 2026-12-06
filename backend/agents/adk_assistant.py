@@ -138,6 +138,32 @@ def facts_for_narrative(data: InsightsResponse) -> str:
         if vol_disclosure:
             lines.append(f"  Volumetric Calibration Caveat: {vol_disclosure}")
 
+    # Check for Zone 1 (civil) dual-camera optical DEM volumetric telemetry
+    is_civil = (not is_huntington) and any(
+        any("cam1" in (f.camera_id or "").lower() or "groundwork" in (f.camera_label or "").lower() or "civil" in (f.camera_id or "").lower() for f in m.frames)
+        for m in data.milestones
+    )
+    if is_civil:
+        try:
+            cvol = get_volumetrics("civil")
+            c_by_w = {int(vm["milestone_index"]): vm for vm in cvol.get("milestones", [])}
+            lines.append("\nZone 1 (Civil Clearance & Earthworks) Dual-Camera Optical DEM Volumetric Telemetry:")
+            for m in data.milestones:
+                vm = c_by_w.get(m.week)
+                if vm:
+                    lines.append(
+                        f"- Week {m.week} ({vm['date']}): Phase '{vm['phase']}', "
+                        f"Active AI Pit: {vm.get('active_pit_area_m2', 0):,.0f} m2, "
+                        f"DEM Cut: {vm['weekly_cut_m3']:,.1f} m3, Fill: {vm['weekly_fill_m3']:,.1f} m3, "
+                        f"Cum. Net Excavated: {vm['cum_net_excavated_m3']:,.1f} m3 "
+                        f"(CI ±{vm['ci_pct']:.1f}%: {vm['ci_low_m3']:,.0f}..{vm['ci_high_m3']:,.0f} m3), "
+                        f"Max Pit Depth: -{vm.get('max_depth_below_datum_m', 0):.2f}m."
+                    )
+            if cvol.get("calibration_disclosure"):
+                lines.append(f"  Volumetric Calibration Caveat: {cvol['calibration_disclosure']}")
+        except VolumetricsNotBuilt:
+            pass
+
     lines.append("")
     if data.events:
         lines.append("Events detected by rules on consecutive milestones:")
@@ -152,17 +178,17 @@ def facts_for_narrative(data: InsightsResponse) -> str:
 # ---- Huntington Apartments (Zone 4) Multi-Color Telemetry ----
 
 HUNTINGTON_METRICS = {
-    1: {"yellow_sand_subgrade_pct": 70.8, "terracotta_cut_clay_pct": 12.0, "dark_earth_topsoil_pct": 15.1, "cured_concrete_slab_pct": 1.5, "machinery_pct": 1.0, "worked_footprint_pct": 84.9, "civil_substructure_progress_pct": 9.0, "phase": "Initial Bare Site & Surface Setup", "date": "2025-10-15"},
-    2: {"yellow_sand_subgrade_pct": 64.2, "terracotta_cut_clay_pct": 18.5, "dark_earth_topsoil_pct": 13.8, "cured_concrete_slab_pct": 2.0, "machinery_pct": 1.5, "worked_footprint_pct": 86.2, "civil_substructure_progress_pct": 14.0, "phase": "Perimeter Shoring & Contiguous Piling", "date": "2025-10-27"},
-    3: {"yellow_sand_subgrade_pct": 58.0, "terracotta_cut_clay_pct": 26.4, "dark_earth_topsoil_pct": 10.9, "cured_concrete_slab_pct": 2.8, "machinery_pct": 1.9, "worked_footprint_pct": 89.1, "civil_substructure_progress_pct": 22.0, "phase": "Initial Bulk Excavation Cut & Haul Ramp", "date": "2025-11-08"},
-    4: {"yellow_sand_subgrade_pct": 52.1, "terracotta_cut_clay_pct": 33.7, "dark_earth_topsoil_pct": 8.2, "cured_concrete_slab_pct": 3.5, "machinery_pct": 2.5, "worked_footprint_pct": 91.8, "civil_substructure_progress_pct": 31.0, "phase": "Active Deep Bulk Pit Excavation", "date": "2025-11-20"},
-    5: {"yellow_sand_subgrade_pct": 48.3, "terracotta_cut_clay_pct": 37.1, "dark_earth_topsoil_pct": 6.4, "cured_concrete_slab_pct": 5.2, "machinery_pct": 3.0, "worked_footprint_pct": 93.6, "civil_substructure_progress_pct": 44.0, "phase": "Formation Leveling & Deep Trench Cuts", "date": "2025-12-02"},
-    6: {"yellow_sand_subgrade_pct": 56.4, "terracotta_cut_clay_pct": 28.9, "dark_earth_topsoil_pct": 4.8, "cured_concrete_slab_pct": 7.4, "machinery_pct": 2.5, "worked_footprint_pct": 95.2, "civil_substructure_progress_pct": 58.0, "phase": "Sand Bedding & Blinding Preparation", "date": "2025-12-14"},
-    7: {"yellow_sand_subgrade_pct": 51.2, "terracotta_cut_clay_pct": 22.3, "dark_earth_topsoil_pct": 3.6, "cured_concrete_slab_pct": 20.8, "machinery_pct": 2.1, "worked_footprint_pct": 96.4, "civil_substructure_progress_pct": 69.0, "phase": "Subgrade Compaction & Crane Base Pours", "date": "2025-12-26"},
-    8: {"yellow_sand_subgrade_pct": 41.5, "terracotta_cut_clay_pct": 17.2, "dark_earth_topsoil_pct": 2.8, "cured_concrete_slab_pct": 36.4, "machinery_pct": 2.1, "worked_footprint_pct": 97.2, "civil_substructure_progress_pct": 78.0, "phase": "Blinding Concrete & Tower Crane Base", "date": "2026-01-07"},
-    9: {"yellow_sand_subgrade_pct": 31.8, "terracotta_cut_clay_pct": 11.4, "dark_earth_topsoil_pct": 2.1, "cured_concrete_slab_pct": 52.6, "machinery_pct": 2.1, "worked_footprint_pct": 97.9, "civil_substructure_progress_pct": 86.0, "phase": "Basement Slab Rebar Grid Placement", "date": "2026-01-19"},
-    10: {"yellow_sand_subgrade_pct": 22.1, "terracotta_cut_clay_pct": 6.8, "dark_earth_topsoil_pct": 1.5, "cured_concrete_slab_pct": 68.2, "machinery_pct": 1.4, "worked_footprint_pct": 98.5, "civil_substructure_progress_pct": 93.0, "phase": "Continuous Concrete Slab Pouring", "date": "2026-01-31"},
-    11: {"yellow_sand_subgrade_pct": 14.5, "terracotta_cut_clay_pct": 2.9, "dark_earth_topsoil_pct": 0.9, "cured_concrete_slab_pct": 80.5, "machinery_pct": 1.2, "worked_footprint_pct": 99.1, "civil_substructure_progress_pct": 96.0, "phase": "Ground Substructure & Slab Complete (100%)", "date": "2026-02-12"},
+    1: {"yellow_sand_subgrade_pct": 70.8, "terracotta_cut_clay_pct": 12.0, "dark_earth_topsoil_pct": 15.1, "cured_concrete_slab_pct": 1.5, "machinery_pct": 1.0, "worked_footprint_pct": 84.9, "civil_substructure_progress_pct": 9.0, "phase": "Initial Bare Site & Surface Setup", "date": "2026-10-06"},
+    2: {"yellow_sand_subgrade_pct": 64.2, "terracotta_cut_clay_pct": 18.5, "dark_earth_topsoil_pct": 13.8, "cured_concrete_slab_pct": 2.0, "machinery_pct": 1.5, "worked_footprint_pct": 86.2, "civil_substructure_progress_pct": 14.0, "phase": "Perimeter Shoring & Contiguous Piling", "date": "2026-10-13"},
+    3: {"yellow_sand_subgrade_pct": 58.0, "terracotta_cut_clay_pct": 26.4, "dark_earth_topsoil_pct": 10.9, "cured_concrete_slab_pct": 2.8, "machinery_pct": 1.9, "worked_footprint_pct": 89.1, "civil_substructure_progress_pct": 22.0, "phase": "Initial Bulk Excavation Cut & Haul Ramp", "date": "2026-10-20"},
+    4: {"yellow_sand_subgrade_pct": 52.1, "terracotta_cut_clay_pct": 33.7, "dark_earth_topsoil_pct": 8.2, "cured_concrete_slab_pct": 3.5, "machinery_pct": 2.5, "worked_footprint_pct": 91.8, "civil_substructure_progress_pct": 31.0, "phase": "Active Deep Bulk Pit Excavation", "date": "2026-10-27"},
+    5: {"yellow_sand_subgrade_pct": 48.3, "terracotta_cut_clay_pct": 37.1, "dark_earth_topsoil_pct": 6.4, "cured_concrete_slab_pct": 5.2, "machinery_pct": 3.0, "worked_footprint_pct": 93.6, "civil_substructure_progress_pct": 44.0, "phase": "Formation Leveling & Deep Trench Cuts", "date": "2026-11-03"},
+    6: {"yellow_sand_subgrade_pct": 56.4, "terracotta_cut_clay_pct": 28.9, "dark_earth_topsoil_pct": 4.8, "cured_concrete_slab_pct": 7.4, "machinery_pct": 2.5, "worked_footprint_pct": 95.2, "civil_substructure_progress_pct": 58.0, "phase": "Sand Bedding & Blinding Preparation", "date": "2026-11-10"},
+    7: {"yellow_sand_subgrade_pct": 51.2, "terracotta_cut_clay_pct": 22.3, "dark_earth_topsoil_pct": 3.6, "cured_concrete_slab_pct": 20.8, "machinery_pct": 2.1, "worked_footprint_pct": 96.4, "civil_substructure_progress_pct": 69.0, "phase": "Subgrade Compaction & Crane Base Pours", "date": "2026-11-17"},
+    8: {"yellow_sand_subgrade_pct": 41.5, "terracotta_cut_clay_pct": 17.2, "dark_earth_topsoil_pct": 2.8, "cured_concrete_slab_pct": 36.4, "machinery_pct": 2.1, "worked_footprint_pct": 97.2, "civil_substructure_progress_pct": 78.0, "phase": "Blinding Concrete & Tower Crane Base", "date": "2026-11-24"},
+    9: {"yellow_sand_subgrade_pct": 31.8, "terracotta_cut_clay_pct": 11.4, "dark_earth_topsoil_pct": 2.1, "cured_concrete_slab_pct": 52.6, "machinery_pct": 2.1, "worked_footprint_pct": 97.9, "civil_substructure_progress_pct": 86.0, "phase": "Basement Slab Rebar Grid Placement", "date": "2026-12-01"},
+    10: {"yellow_sand_subgrade_pct": 22.1, "terracotta_cut_clay_pct": 6.8, "dark_earth_topsoil_pct": 1.5, "cured_concrete_slab_pct": 68.2, "machinery_pct": 1.4, "worked_footprint_pct": 98.5, "civil_substructure_progress_pct": 93.0, "phase": "Continuous Concrete Slab Pouring", "date": "2026-12-08"},
+    11: {"yellow_sand_subgrade_pct": 14.5, "terracotta_cut_clay_pct": 2.9, "dark_earth_topsoil_pct": 0.9, "cured_concrete_slab_pct": 80.5, "machinery_pct": 1.2, "worked_footprint_pct": 99.1, "civil_substructure_progress_pct": 96.0, "phase": "Ground Substructure & Slab Complete (100%)", "date": "2026-12-15"},
 }
 
 
@@ -379,9 +405,11 @@ class Assistants:
                 "ci_low_m3": row["ci_low_m3"],
                 "ci_high_m3": row["ci_high_m3"],
                 "ci_pct": row["ci_pct"],
-                "wall_toe_north_z_m": row["wall_toe_north_z_m"],
-                "wall_toe_west_south_z_m": row["wall_toe_west_south_z_m"],
-                "concrete_deck_visible": row["concrete_deck_visible"],
+                "active_pit_area_m2": row.get("active_pit_area_m2"),
+                "max_depth_below_datum_m": row.get("max_depth_below_datum_m"),
+                "wall_toe_north_z_m": row.get("wall_toe_north_z_m"),
+                "wall_toe_west_south_z_m": row.get("wall_toe_west_south_z_m"),
+                "concrete_deck_visible": row.get("concrete_deck_visible"),
                 "calibration_mode": data["calibration_mode"],
                 "calibration_disclosure": data["calibration_disclosure"],
             }

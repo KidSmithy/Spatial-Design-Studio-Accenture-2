@@ -195,7 +195,7 @@ def main() -> None:
     cam1_cal = cal["cameras"]["cam1"]
     cam2_cal = cal["cameras"]["cam2"]
 
-    pit_mask = np.load(HF_DIR / "pit_mask.npy").astype(np.float32)
+    pit_mask_master = np.load(HF_DIR / "pit_mask.npy").astype(np.float32)
 
     # Top-down pixel grid: col px -> x_min..x_max, row py -> y_max..y_min (top of PNG = +Y = v=1)
     xs_hi = np.linspace(x_min, x_max, TEX_SIZE, dtype=np.float64)
@@ -206,13 +206,20 @@ def main() -> None:
     map_c = ((Xw - x_min) / (x_max - x_min) * (nx - 1)).astype(np.float32)
     map_r = ((Yw - y_min) / (y_max - y_min) * (ny - 1)).astype(np.float32)
 
-    pit_hi = cv2.remap(pit_mask, map_c, map_r, interpolation=cv2.INTER_NEAREST) > 0.5
+    master_hi = cv2.remap(pit_mask_master, map_c, map_r, interpolation=cv2.INTER_NEAREST) > 0.5
 
-    print(f"Baking {len(manifest['milestones'])} dual-cam ortho & 4-tone strata textures ({TEX_SIZE}x{TEX_SIZE})...")
+    print(f"Baking {len(manifest['milestones'])} dual-cam ortho & 4-tone strata textures ({TEX_SIZE}x{TEX_SIZE}) on {nx}x{ny} grid...")
     for ms in manifest["milestones"]:
         code = ms["code"]
         Z = np.load(HF_DIR / f"{code}_fused_heightfield.npy").astype(np.float32)
         Z_hi = cv2.remap(Z, map_c, map_r, interpolation=cv2.INTER_LINEAR).astype(np.float64)
+
+        wm_path = HF_DIR / f"pit_mask_{code}.npy"
+        if wm_path.exists():
+            wm = np.load(wm_path).astype(np.float32)
+            pit_hi = cv2.remap(wm, map_c, map_r, interpolation=cv2.INTER_NEAREST) > 0.5
+        else:
+            pit_hi = master_hi
 
         img1 = cv2.imread(str(CLEAN_DIR / f"{code}_cam1_clean.png"))
         if img1 is None:
@@ -258,9 +265,9 @@ def main() -> None:
         cv2.imwrite(str(p_ortho), ortho_u8)
         cv2.imwrite(str(p_strata), strata_u8)
 
-        cov_pct = 100.0 * float(np.mean(valid_any[pit_hi]))
+        cov_pct = 100.0 * float(np.mean(valid_any[master_hi]))
         mode_str = "cam1+cam2" if used_dual else "cam1-only"
-        print(f"  {code}: {mode_str:<9s} | pit coverage={cov_pct:5.1f}% | saved {p_strata.name} + {p_ortho.name}")
+        print(f"  {code}: {mode_str:<9s} | master coverage={cov_pct:5.1f}% | saved {p_strata.name} + {p_ortho.name}")
 
     print("Stage 1 complete!")
 

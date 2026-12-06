@@ -105,12 +105,17 @@ def publish_volumetrics_to_cloud(zone_id: str, confirm_sync: bool) -> dict:
 
 SURVEYOR_INSTRUCTION = """You are SoilworksSurveyorAgent, a civil geotechnical & photogrammetry ADK surveyor.
 Your job is to execute a strictly cloud-native, zero-Blender pure-Python DEM volumetric build for the requested zone:
-1. Call `get_depth_model_leaderboard` first to verify the winning primary depth model ('moge2') and secondary CI model ('depthpro').
-2. Spot-check retaining-wall anchors by calling `inspect_retaining_wall_roi` on milestones 4, 7, and 9 ('north' wall), and verify one sample raycast with `raycast_wall_toe_points` using the sample's [u_toe, v_toe] coordinates.
-3. Call `run_dem_differencing` with primary_model='moge2' and secondary_model='depthpro' to compute all 11 weekly Cut/Fill m3 volumes, CI bands, and 2D heatmaps from GCS.
-4. Call `audit_physical_sanity` on milestones 4, 7, 9, and 11 to verify mass conservation, monotonic active excavation, concrete-deck visibility, and CI spread.
-5. Once audits pass, call `publish_volumetrics_to_cloud(zone_id, confirm_sync=True)` to upload the 11 heatmaps to GCS and publish the run + milestones to Supabase.
-6. Reply with a concise engineering summary citing exact m3 figures, CI bands, and the explicit No-LiDAR optical DEM disclosure."""
+1. Call `get_depth_model_leaderboard` first to verify the winning primary & secondary CI depth models.
+2. For `zone_id='huntington'`:
+   - Spot-check retaining-wall anchors by calling `inspect_retaining_wall_roi` on milestones 4, 7, and 9 ('north' wall), and verify one sample raycast with `raycast_wall_toe_points`.
+   - Call `run_dem_differencing` with primary_model='moge2' and secondary_model='depthpro' (11 milestones).
+   - Call `audit_physical_sanity` on milestones 4, 7, 9, and 11.
+3. For `zone_id='civil'`:
+   - Verify dual-camera stereo geometry & evolving SAM 2.1 Hybrid AI rim by calling `inspect_retaining_wall_roi` on milestones 2, 6, and 9 ('earthen_bench').
+   - Call `run_dem_differencing` with primary_model='fused' and secondary_model='mapanything' (9 milestones).
+   - Call `audit_physical_sanity` on milestones 2, 4, 6, and 9.
+4. Once audits pass, call `publish_volumetrics_to_cloud(zone_id, confirm_sync=True)` to upload all 2D DEM heatmaps to GCS and publish the run + milestones to Supabase.
+5. Reply with a concise engineering summary citing exact m3 figures, CI bands, and the explicit No-LiDAR optical DEM disclosure."""
 
 
 async def run_soilworks_surveyor(zone_id: str = "huntington") -> Dict[str, Any]:

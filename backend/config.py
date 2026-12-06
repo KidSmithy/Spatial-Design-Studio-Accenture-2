@@ -124,13 +124,13 @@ class Settings(BaseSettings):
         "huntington": ZoneConfig(
             id="huntington",
             name="Huntington Apartments Civil Substructure",
-            description="Huntington Apartments civil excavation, 3-tone soil strata progression, and concrete foundation slab (October 2025 – February 2026)",
+            description="Huntington Apartments civil excavation, 3-tone soil strata progression, and concrete foundation slab (October 6 – December 15, 2026)",
             video_filename="huntington.mp4",
-            start_date="2025-10-15",
-            end_date="2026-02-12",
+            start_date="2026-10-06",
+            end_date="2026-12-15",
             active_start_sec=10.0,
             active_end_sec=70.0,
-            milestone_interval_days=12,
+            milestone_interval_days=7,
             use_case="earthworks",
             payment_unit="m3",           # volume excavated: needs excavation_depth_m on the site row
             placeholder_area_m2=4_000.0,
