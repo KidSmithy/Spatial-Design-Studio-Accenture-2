@@ -33,7 +33,15 @@ const toDate = (iso) => new Date(`${iso.slice(0, 10)}T00:00:00Z`);
 const dayMonth = (iso) => (iso ? DAY_MONTH.format(toDate(iso)) : '');
 const dayMonthYear = (iso) => (iso ? DAY_MONTH_YEAR.format(toDate(iso)) : '');
 const round1 = (n) => Math.round(n * 10) / 10;
-const signedPct = (n) => `${n > 0 ? '+' : ''}${round1(n)}%`;
+const pct1 = (n) => `${Number(n ?? 0).toFixed(1)}%`;
+const signedPct = (n) => `${n > 0 ? '+' : ''}${Number(n ?? 0).toFixed(1)}%`;
+const fmtSgd = (n) => `S$${Math.round(Number(n) || 0).toLocaleString('en-US')}`;
+const fmtSgdShort = (n) => {
+  const v = Number(n) || 0;
+  if (v >= 1_000_000) return `S$${(v / 1_000_000).toFixed(1)}M`;
+  if (v >= 1_000) return `S$${Math.round(v / 1_000)}k`;
+  return `S$${Math.round(v)}`;
+};
 
 const monthLabel = (key) => {
   const [y, m] = key.split('-').map(Number);
@@ -65,6 +73,21 @@ function cleanPhysicalCondition(text = '') {
 }
 // Strips a "[Camera name]: " prefix from a camera comparison
 const cleanCameraComparison = (text = '') => text.replace(/^\[.*?\]:\s*/, '').trim();
+
+// Extract actual visual scene observations from a milestone's active cameras (never arbiter verdict boilerplate)
+function cameraObservations(milestone) {
+  return (milestone?.cameras || []).filter((c) => c.status === 'ACTIVE' && !isBaseline(c) && c.evidence);
+}
+
+function domainLabels(zone) {
+  if (zone === 'spidle' || zone === 'cambridge') {
+    return { verb: 'demolished', kpiTitle: 'Demolished (3D STL)', sourceLabel: 'Blender STL CAD', sourceNote: 'watertight mesh volume' };
+  }
+  if (zone === 'huntington') {
+    return { verb: 'complete', kpiTitle: 'Substructure progress', sourceLabel: 'MoGe-2 Optical DEM', sourceNote: 'wall-toe anchored, no LiDAR' };
+  }
+  return { verb: 'excavated', kpiTitle: 'Excavated (3D DEM)', sourceLabel: 'Dual-Cam Optical DEM', sourceNote: 'stereo grounded, no LiDAR' };
+}
 
 // Runs an API request whenever `url` changes and ignores answers that arrive after a newer request
 function useRequest(url) {
@@ -204,20 +227,58 @@ function PeriodBar({ mode, onMode, milestones, weekDate, weekIndex, onSelectDate
   );
 }
 
-function SummaryCard({ title, narrative, onRegenerate, stats, compareText, verdict, strata }) {
+function SummaryCard({ title, mode, narrative, onRegenerate, stats, compareText, verdict, strata, zone, geometry, monthlyFinancials }) {
   const v = verdictOf(verdict);
+  const labels = domainLabels(zone);
+  const isMonth = mode === 'month' && Boolean(monthlyFinancials);
+  const execChanges = narrative.data?.executive?.key_changes || [];
+  const headline = narrative.data?.executive?.headline || narrative.data?.headline;
+  const rubbleM3 = geometry?.rubble_m3;
+  const standingM3 = geometry?.standing_m3;
+
+  // Uniform Column 2 across all 4 sites (3-column KPI grid everywhere)
+  let col2Label = 'Active pit area';
+  let col2Value = pct1(geometry?.secondary_percent ?? stats.end_surface_scraped_pct);
+  let col2Sub =
+    geometry?.active_pit_area_m2 != null && geometry?.site_area_m2
+      ? `${Math.round(geometry.active_pit_area_m2).toLocaleString()} / ${Math.round(geometry.site_area_m2).toLocaleString()} m²`
+      : 'of master pit area';
+
+  if (zone === 'cambridge') {
+    col2Label = 'Rubble on site';
+    col2Value = rubbleM3 != null && rubbleM3 > 0 ? `${Math.round(rubbleM3).toLocaleString()} m³` : '0 m³';
+    col2Sub = rubbleM3 != null && rubbleM3 > 0 ? 'modelled in 3D STL' : 'site cleared of rubble';
+  } else if (zone === 'spidle') {
+    col2Label = 'Standing envelope';
+    col2Value = standingM3 != null && standingM3 > 0 ? `${Math.round(standingM3).toLocaleString()} m³` : '0 m³';
+    col2Sub = standingM3 != null && standingM3 > 0 ? 'remaining in 3D STL' : 'structure fully removed';
+  } else if (zone === 'huntington') {
+    const slab = geometry?.slab_pct ?? strata?.slab ?? stats.end_surface_scraped_pct;
+    const fp = geometry?.worked_footprint_pct ?? strata?.footprint;
+    col2Label = 'Cured concrete slab';
+    col2Value = pct1(slab);
+    col2Sub = fp != null ? `${Number(fp).toFixed(1)}% worked footprint` : 'of foundation bays';
+  }
+
   return (
     <section aria-label="Summary" className="bg-ink text-white rounded-[20px] p-[22px] h-full flex flex-col">
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-[13px] font-semibold text-white/60">{title}</h2>
-        <InfoTip dark text="Written by AI from the camera measurements for this period. Regenerate it if the measurements were updated." />
+        <InfoTip
+          dark
+          text={
+            isMonth
+              ? 'Structured by AI strictly from 3D measurements and the monthly contract claim model. The RTO recommends; a QS certifies.'
+              : 'Structured by AI strictly from deterministic 3D/Blender/DEM measurements and camera scene notes for this week.'
+          }
+        />
       </div>
 
       {narrative.loading && (
         <div role="status" className="mt-3 space-y-2 animate-pulse">
           <div className="h-5 rounded bg-white/15 w-11/12" />
           <div className="h-5 rounded bg-white/15 w-3/4" />
-          <p className="pt-1 text-xs text-white/50">Writing the summary from the measurements… about 15 s the first time.</p>
+          <p className="pt-1 text-xs text-white/50">Structuring summary from 3D measurements…</p>
         </div>
       )}
       {narrative.error && (
@@ -225,96 +286,175 @@ function SummaryCard({ title, narrative, onRegenerate, stats, compareText, verdi
           <ErrorBox title="The summary could not be written" error={narrative.error} />
         </div>
       )}
-      {narrative.data?.headline && <p className="mt-3 text-[22px] leading-snug font-bold">{narrative.data.headline}</p>}
+      {headline && <p className="mt-3 text-[19px] leading-snug font-bold">{headline}</p>}
+      {execChanges.length > 0 && (
+        <ul className="mt-3 space-y-1.5 text-xs text-white/85">
+          {execChanges.slice(0, 3).map((item, idx) => {
+            const isFin = item.category === 'FINANCIAL';
+            return (
+              <li key={idx} className="flex items-start gap-2 leading-snug">
+                <span
+                  className={`shrink-0 mt-0.5 rounded px-1.5 py-0.5 text-[10px] font-mono font-bold tracking-wide ${
+                    isFin ? 'bg-accent text-white' : 'bg-white/15 text-lavender'
+                  }`}
+                >
+                  {item.category}
+                </span>
+                <span>{item.text}</span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
       {narrative.data && (
-        <p className="mt-2 text-xs text-white/50">
-          Summary written by AI from the camera measurements ·{' '}
+        <p className="mt-2.5 text-xs text-white/50">
+          Structured from {labels.sourceLabel}{isMonth ? ' & contract claim' : ' & camera notes'} ·{' '}
           <button type="button" onClick={onRegenerate} className={`underline text-lavender hover:text-white ${FOCUS}`}>
             Regenerate summary
           </button>
         </p>
       )}
 
-      <div className={`mt-auto pt-5 grid gap-4 border-t border-white/15 ${strata ? 'grid-cols-4' : 'grid-cols-3'}`}>
+      <div className="mt-auto pt-5 grid grid-cols-3 gap-4 border-t border-white/15">
         <div>
-          <p className="text-xs text-white/60">Cleared since Day 1</p>
-          <p className="text-[30px] font-extrabold leading-tight tabular-nums">{stats.end_clearance_percent}%</p>
+          <p className="text-xs text-white/60">{labels.kpiTitle}</p>
+          <p className="text-[28px] font-extrabold leading-tight tabular-nums">{pct1(stats.end_clearance_percent)}</p>
           <p className={`text-xs ${stats.clearance_change < 0 ? 'text-warn' : 'text-white/60'}`}>
             {stats.clearance_change === 0 ? `no change vs ${compareText}` : `${signedPct(stats.clearance_change)} vs ${compareText}`}
           </p>
         </div>
-        {strata ? (
-          <>
-            <div>
-              <p className="text-xs text-white/60">Cured concrete slab</p>
-              <p className="text-[30px] font-extrabold leading-tight tabular-nums">{strata.slab.toFixed(1)}%</p>
-              <p className="text-xs text-white/60">of the foundation bays</p>
-            </div>
-            <div>
-              <p className="text-xs text-white/60">Worked footprint</p>
-              <p className="text-[30px] font-extrabold leading-tight tabular-nums">{strata.footprint.toFixed(1)}%</p>
-              <p className="text-xs text-white/60">stabilised pit floor</p>
-            </div>
-          </>
+        <div>
+          <p className="text-xs text-white/60">{col2Label}</p>
+          <p className="text-[28px] font-extrabold leading-tight tabular-nums">{col2Value}</p>
+          <p className="text-xs text-white/60">{col2Sub}</p>
+        </div>
+        {isMonth ? (
+          <div>
+            <p className="text-xs text-white/60">Earned this month</p>
+            <p className="text-[24px] font-extrabold leading-tight tabular-nums text-lavender mt-0.5">
+              {fmtSgd(monthlyFinancials.earned_this_month_sgd)}
+            </p>
+            <p className="text-xs text-white/60">
+              {fmtSgdShort(monthlyFinancials.cumulative_earned_sgd)} / {fmtSgdShort(monthlyFinancials.contract_total_sgd)} · {monthlyFinancials.cumulative_earned_pct.toFixed(1)}%
+              {monthlyFinancials.is_simulated ? ' (est.)' : ''}
+            </p>
+          </div>
         ) : (
           <div>
-            <p className="text-xs text-white/60">Surface scraped</p>
-            <p className="text-[30px] font-extrabold leading-tight tabular-nums">{stats.end_surface_scraped_pct}%</p>
-            <p className="text-xs text-white/60">of the ground's surface</p>
+            <p className="text-xs text-white/60">Camera check</p>
+            <p className={`mt-1.5 text-lg font-extrabold leading-tight ${v.tone}`}>{v.short}</p>
+            <p className="text-xs text-white/60">{v.long}</p>
           </div>
         )}
-        <div>
-          <p className="text-xs text-white/60">Camera check</p>
-          <p className={`mt-1.5 text-lg font-extrabold leading-tight ${v.tone}`}>{v.short}</p>
-          <p className="text-xs text-white/60">{v.long}</p>
-        </div>
       </div>
     </section>
   );
 }
 
-function WhatChangedCard({ mode, milestone, refMilestone, priorClearance, currentClearance, changeVsRef, scrapingPct, comparisons, multiCamera }) {
+function WhatChangedCard({ mode, zone, milestone, refMilestone, priorClearance, currentClearance, changeVsRef, scrapingPct, comparisons, multiCamera, geometry }) {
+  const [showSecondCam, setShowSecondCam] = useState(false);
   const isWeek = mode === 'week';
+  const labels = domainLabels(zone);
+  const priorObs = cameraObservations(refMilestone);
+  const curObs = cameraObservations(milestone);
+  const hasExtraPrior = priorObs.length > 1;
+  const hasExtraCur = comparisons.length > 1 || (comparisons.length === 0 && curObs.length > 1);
+  const visiblePrior = showSecondCam ? priorObs : priorObs.slice(0, 1);
+  const visibleComparisons = showSecondCam ? comparisons : comparisons.slice(0, 1);
+  const visibleCurObs = showSecondCam ? curObs : curObs.slice(0, 1);
+
   const badge =
     changeVsRef == null
       ? 'First week'
-      : `${changeVsRef === 0 ? 'No change' : signedPct(changeVsRef)} · ${priorClearance != null ? `${round1(priorClearance)}%` : '0%'} → ${round1(currentClearance)}%`;
+      : `${changeVsRef === 0 ? 'No change' : signedPct(changeVsRef)} · ${priorClearance != null ? pct1(priorClearance) : '0.0%'} → ${pct1(currentClearance)}`;
+
+  let secondarySub = '';
+  if (zone === 'cambridge') {
+    if (geometry?.rubble_m3 != null && geometry.rubble_m3 > 0) {
+      secondarySub = `· ${Math.round(geometry.rubble_m3).toLocaleString()} m³ rubble on site`;
+    } else if (currentClearance >= 99) {
+      secondarySub = '· site cleared of rubble';
+    }
+  } else if (zone === 'spidle') {
+    if (geometry?.standing_m3 != null && geometry.standing_m3 > 0) {
+      secondarySub = `· ${Math.round(geometry.standing_m3).toLocaleString()} m³ standing`;
+    } else if (currentClearance >= 99) {
+      secondarySub = '· structure removed';
+    }
+  } else if (zone === 'huntington') {
+    const slab = geometry?.slab_pct ?? scrapingPct;
+    secondarySub = `· ${pct1(slab)} cured slab`;
+    if (geometry?.cum_net_excavated_m3 != null) {
+      secondarySub += ` · ${Math.round(geometry.cum_net_excavated_m3).toLocaleString()} m³ cut`;
+    }
+  } else {
+    const pitPct = geometry?.secondary_percent ?? scrapingPct;
+    secondarySub = `· ${pct1(pitPct)} active pit`;
+    if (geometry?.weekly_cut_m3 != null && geometry.weekly_cut_m3 > 0) {
+      secondarySub += ` · +${Math.round(geometry.weekly_cut_m3).toLocaleString()} m³ cut`;
+    }
+  }
+
   return (
-    <section aria-label="What changed" className={`${CARD} h-full`}>
+    <section aria-label="What changed" className={`${CARD} h-full flex flex-col`}>
       <CardHead
         title={isWeek ? 'What changed since last week' : 'What changed since last month'}
-        info={`Change in % cleared between ${refMilestone ? `Week ${refMilestone.week}` : 'the previous check'} and Week ${milestone.week}. The written descriptions come from the camera footage.`}
+        info={`3D ${labels.sourceLabel} change between ${refMilestone ? `Week ${refMilestone.week}` : 'the previous check'} and Week ${milestone.week}. Scene notes come directly from the site cameras.`}
       >
+        {(hasExtraPrior || hasExtraCur) && (
+          <button
+            type="button"
+            onClick={() => setShowSecondCam((v) => !v)}
+            className={`rounded-full border border-line px-2.5 py-1 text-[11px] font-semibold text-muted hover:text-ink hover:bg-canvas transition ${FOCUS}`}
+          >
+            {showSecondCam ? 'Hide Cam 2 note' : 'Show Cam 2 note'}
+          </button>
+        )}
         <span className={`rounded-full px-3 py-1 text-xs font-bold ${changeVsRef < 0 ? 'bg-warn/15 text-warn-ink' : 'bg-canvas'}`}>{badge}</span>
       </CardHead>
-      <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4 flex-1">
         <div className="rounded-2xl bg-canvas p-4">
           <p className="text-xs font-semibold text-muted">
             {isWeek ? 'Last week' : 'Last month'}
             {refMilestone ? ` · Week ${refMilestone.week} · ${dayMonth(refMilestone.date)}` : ''}
           </p>
           <p className="text-[26px] font-extrabold tabular-nums">
-            {priorClearance != null ? `${round1(priorClearance)}%` : '—'} <span className="text-sm font-semibold text-muted">cleared</span>
+            {priorClearance != null ? pct1(priorClearance) : '—'} <span className="text-sm font-semibold text-muted">{labels.verb}</span>
           </p>
-          <p className="mt-2 text-xs font-semibold text-muted">What the camera saw</p>
-          <p className="mt-1 text-sm leading-relaxed">
-            {cleanPhysicalCondition(refMilestone?.notes) || 'No earlier check to compare with.'}
-          </p>
+          <p className="mt-2 text-xs font-semibold text-muted">Site condition</p>
+          <div className="mt-1 space-y-1.5 text-sm leading-relaxed">
+            {visiblePrior.length > 0 ? (
+              visiblePrior.map((c) => (
+                <p key={c.camera_id}>
+                  {showSecondCam && priorObs.length > 1 && (
+                    <span className="mr-1.5 rounded-full bg-line/70 px-2 py-0.5 text-[11px] font-bold text-ink">
+                      {c.camera_label?.replace(/\s*\([^)]*\)/g, '') || c.camera_id}
+                    </span>
+                  )}
+                  {cleanCameraComparison(c.evidence)}
+                </p>
+              ))
+            ) : (
+              <p>{cleanPhysicalCondition(refMilestone?.notes) || 'No earlier check to compare with.'}</p>
+            )}
+          </div>
         </div>
         <div className="rounded-2xl bg-accent/10 p-4">
           <p className="text-xs font-semibold text-accent-ink">
             {isWeek ? 'This week' : 'This month'} · Week {milestone.week} · {dayMonth(milestone.date)}
           </p>
           <p className="text-[26px] font-extrabold tabular-nums">
-            {round1(currentClearance)}%{' '}
-            <span className="text-sm font-semibold text-muted">cleared · {round1(scrapingPct)}% surface scraped</span>
+            {pct1(currentClearance)}{' '}
+            <span className="text-sm font-semibold text-muted">
+              {labels.verb} {secondarySub}
+            </span>
           </p>
-          <p className="mt-2 text-xs font-semibold text-accent-ink">What changed</p>
+          <p className="mt-2 text-xs font-semibold text-accent-ink">New work observed</p>
           <div className="mt-1 space-y-2 text-sm leading-relaxed">
-            {comparisons.length > 0 ? (
-              comparisons.map((c) => (
+            {visibleComparisons.length > 0 ? (
+              visibleComparisons.map((c) => (
                 <p key={c.camera_id}>
-                  {multiCamera && (
+                  {showSecondCam && multiCamera && (
                     <span className="mr-1.5 rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-bold text-accent-ink">
                       {c.camera_label?.replace(/\s*\([^)]*\)/g, '') || c.camera_id}
                     </span>
@@ -322,8 +462,10 @@ function WhatChangedCard({ mode, milestone, refMilestone, priorClearance, curren
                   {cleanCameraComparison(c.comparison)}
                 </p>
               ))
+            ) : visibleCurObs.length > 0 ? (
+              visibleCurObs.map((c) => <p key={c.camera_id}>{cleanCameraComparison(c.evidence)}</p>)
             ) : (
-              <p>{cleanPhysicalCondition(milestone.notes) || 'Measured and verified from active site cameras.'}</p>
+              <p>{cleanPhysicalCondition(milestone.notes) || 'Measured and verified from 3D site geometry.'}</p>
             )}
           </div>
         </div>
@@ -489,7 +631,7 @@ function TrendCard({ series, events }) {
           <g key={p.date}>
             <circle cx={x(i)} cy={y(p.clearance_percent)} r="6" fill={p.in_period ? '#5B4A9E' : '#FFFFFF'} stroke="#5B4A9E" strokeWidth="3" />
             <text x={x(i)} y={y(p.clearance_percent) - 12} textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'} fontSize="13" fontWeight="700" fill="#1E1D24">
-              {p.clearance_percent}%
+              {pct1(p.clearance_percent)}
             </text>
             <text x={x(i)} y={H - 6} textAnchor={i === 0 ? 'start' : i === n - 1 ? 'end' : 'middle'} fontSize="12" fill="#6D6B76">
               {dayMonth(p.date)}
@@ -507,15 +649,22 @@ function TrendCard({ series, events }) {
   );
 }
 
-function ReliabilityCard({ stats }) {
+function ReliabilityCard({ stats, zone, geometry }) {
+  const labels = domainLabels(zone);
+  const accuracyNote = geometry?.ci_pct
+    ? `±${geometry.ci_pct}% CI, no LiDAR`
+    : geometry?.silhouette_iou
+      ? `silhouette IoU ${geometry.silhouette_iou}`
+      : labels.sourceNote;
   const rows = [
+    ['3D measurement engine', labels.sourceLabel, accuracyNote, false],
     ['Cameras disagreed', stats.disputes, `avg gap ${stats.average_spread_pct}%`, stats.disputes > 0],
     ['Weeks with only one camera', `${stats.single_source_milestones} of ${stats.milestones}`, null, false],
     ['Views left out', stats.occluded_readings, 'blocked or site not in view', false],
   ];
   return (
     <section aria-label="How reliable is this reading" className={`${CARD} h-full`}>
-      <CardHead title="How reliable is this reading?" info="Checks on the camera readings behind the numbers above." />
+      <CardHead title="How reliable is this reading?" info="3D geometry provenance and camera health checks behind the numbers above." />
       <dl className="mt-3 divide-y divide-line text-sm">
         {rows.map(([label, value, note, alert]) => (
           <div key={label} className="flex items-baseline justify-between gap-3 py-2.5">
@@ -658,17 +807,22 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
             <div className="col-span-12 xl:col-span-5">
               <SummaryCard
                 title={mode === 'month' ? `${monthLabel(month)} at a glance` : `Week ${milestone.week} at a glance`}
+                mode={mode}
                 narrative={narrative}
                 onRegenerate={() => setRefresh({ query, n: refresh.n + 1 })}
                 stats={data.stats}
                 compareText={compareText}
                 verdict={milestone.verdict}
                 strata={strata}
+                zone={zone}
+                geometry={milestone.geometry || insightMilestone?.geometry}
+                monthlyFinancials={data.monthly_financials}
               />
             </div>
             <div className="col-span-12 xl:col-span-7">
               <WhatChangedCard
                 mode={mode}
+                zone={zone}
                 milestone={milestone}
                 refMilestone={refMilestone}
                 priorClearance={priorClearance}
@@ -677,6 +831,7 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
                 scrapingPct={milestone.surface_scraped_pct ?? 0}
                 comparisons={comparisons}
                 multiCamera={liveCameras.length > 1}
+                geometry={milestone.geometry || insightMilestone?.geometry}
               />
             </div>
           </div>
@@ -704,7 +859,7 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
               <TrendCard series={data.series} events={data.events} />
             </div>
             <div className="col-span-12 xl:col-span-4">
-              <ReliabilityCard stats={data.stats} />
+              <ReliabilityCard stats={data.stats} zone={zone} geometry={milestone.geometry || insightMilestone?.geometry} />
             </div>
           </div>
         </>

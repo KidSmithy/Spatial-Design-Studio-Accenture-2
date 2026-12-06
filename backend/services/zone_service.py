@@ -27,6 +27,7 @@ from backend.models.schemas import (
     VERDICT_SINGLE_SOURCE, WeekRecord,
 )
 from backend.services.baseline_store import baseline_store
+from backend.services.geometry_service import is_demolition_zone
 from backend.services.week_store import make_week_store
 
 log = logging.getLogger("zone_service")
@@ -205,7 +206,11 @@ class ZoneService:
                     surface_scraped_pct=0.0,
                     boxed_trees_visible=0,
                     occlusion_observed=False,
-                    evidence=f"Baseline pre-demolition condition of {zone.name} on {zone.start_date}.",
+                    evidence=(
+                        f"Baseline pre-demolition condition of {zone.name} on {zone.start_date}."
+                        if is_demolition_zone(zone.id)
+                        else f"Baseline initial site condition of {zone.name} on {zone.start_date}."
+                    ),
                     baseline_frame_url=base_url,
                     baseline_anchor_percent=base_anchor,
                     change_since_previous_week="Baseline reference.",
@@ -249,6 +254,7 @@ class ZoneService:
                     revised_after_discussion=False,
                     notes=arb.reasoning,
                     cameras=cameras,
+                    geometry=rec.geometry,
                 )
             )
 

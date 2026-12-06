@@ -1,12 +1,13 @@
 """
-Flow 1 CLI Entrypoint: Cloud-Native ADK SoilworksSurveyorAgent Pipeline
----------------------------------------------------------------------
+Flow 1 CLI Entrypoint: Cloud-Native Pure-Python Soilworks DEM Pipeline (Zero ADK)
+--------------------------------------------------------------------------------
 Clears ephemeral scratch storage upfront so the pipeline is proven 100% cloud-native
-(pulls DEM inputs strictly from GCS, runs pure-NumPy quad-prism differencing via
-Google ADK SoilworksSurveyorAgent, and publishes heatmaps + metrics to GCS & Supabase).
+(pulls DEM inputs strictly from GCS, runs pure-NumPy quad-prism differencing, audits
+physical sanity, and publishes heatmaps + metrics to GCS & Supabase).
 
 Usage:
-    .\venv\Scripts\python.exe scripts\run_adk_soilworks_pipeline.py
+    .\venv\Scripts\python.exe scripts\run_adk_soilworks_pipeline.py --zone huntington
+    .\venv\Scripts\python.exe scripts\run_adk_soilworks_pipeline.py --zone civil
 """
 from __future__ import annotations
 
@@ -20,30 +21,27 @@ if hasattr(sys.stdout, "reconfigure"):
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from backend.agents.adk_soilworks import run_soilworks_surveyor_sync
 from backend.services import media_store
-from backend.services.volumetric_service import get_volumetrics
+from backend.services.volumetric_service import get_volumetrics, run_soilworks_pipeline
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Run Flow 1 Cloud-Native ADK SoilworksSurveyorAgent")
+    parser = argparse.ArgumentParser(description="Run Cloud-Native Pure-Python Soilworks DEM Pipeline")
     parser.add_argument("--zone", default="huntington", choices=("huntington", "civil"), help="Zone ID to build")
     args = parser.parse_args()
     zone_id = args.zone
 
     print("=" * 76)
-    print(f"Flow 1: Cloud-Native ADK SoilworksSurveyorAgent (zone='{zone_id}', Zero Blender)")
+    print(f"Cloud-Native Pure-Python Soilworks DEM Pipeline (zone='{zone_id}', Zero ADK)")
     print("=" * 76)
 
-    # Clear ephemeral scratch first to prove zero reliance on pre-existing local temp files
     media_store.clear_scratch()
     print("[Scratch] Cleared ephemeral SCRATCH_DIR (videos/ preserved).", flush=True)
 
-    result = run_soilworks_surveyor_sync(zone_id)
-    print("\n[ADK Tools Executed]:", " -> ".join(result["tools_called"]), flush=True)
-    print("\n[Agent QA Summary]:\n", result["summary"], flush=True)
+    result = run_soilworks_pipeline(zone_id)
+    print("\n[Steps Executed]:", " -> ".join(result["steps_executed"]), flush=True)
+    print(f"[Published]: {result['publish']}", flush=True)
 
-    # Verify live Supabase read-back immediately
     cloud_data = get_volumetrics(zone_id)
     ms = cloud_data["milestones"]
     expected_n = 11 if zone_id == "huntington" else 9

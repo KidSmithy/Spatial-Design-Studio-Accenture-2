@@ -239,68 +239,13 @@ async def run_live_adk_for_frames(
     items: List[Dict[str, Any]],
 ) -> Dict[str, float]:
     """
-    Optional --live-adk mode: extracts the exact video frame at each CAD item's
-    `video_second` and runs our ADK `DemolitionMeasurer` sequentially.
-    Returns mapping {item_key: clearance_percent}.
+    Optional --live-adk mode was retired after migrating away from ADK visual percentage estimation
+    to deterministic Blender STL / Optical DEM geometry in backend/services/geometry_service.py.
     """
-    from backend.agents.adk_arbiter import site_agents
-    from backend.models.schemas import SITE_WORK_DEMOLITION
-    from backend.services import media_store
-    from backend.services.reference_frames import RefFrame, References
-    from backend.services.zone_service import zone_service
-    import subprocess
-
-    zone = settings.get_zone(site_id)
-    video_file = media_store.ensure_source_video(zone.gcs_video_key, zone.video_path)
-    ffmpeg_exe = zone_service._ffmpeg()
-    frames_dir = CACHE_DIR / "live_adk_frames" / site_id
-    frames_dir.mkdir(parents=True, exist_ok=True)
-
-    results: Dict[str, float] = {}
-    baseline_ref: Optional[RefFrame] = None
-    prev_ref: Optional[RefFrame] = None
-    last_share: Optional[float] = None
-    last_date: Optional[str] = None
-
-    for idx, it in enumerate(items):
-        key = it["key"]
-        sec = it["video_second"]
-        date_str = it["date"]
-        kf_path = frames_dir / f"{site_id}_{key}_{sec:.1f}s.jpg"
-        if not kf_path.exists() or kf_path.stat().st_size < 10 * 1024:
-            cmd = [ffmpeg_exe, "-y", "-ss", str(sec), "-i", str(video_file), "-frames:v", "1", "-q:v", "2", str(kf_path)]
-            res = subprocess.run(cmd, capture_output=True, text=True)
-            if res.returncode != 0 or not kf_path.exists():
-                raise RuntimeError(f"ffmpeg failed for {site_id} {key} at {sec}s: {res.stderr[-200:]}")
-
-        refs = None
-        if baseline_ref is not None:
-            refs = References(
-                baseline=baseline_ref,
-                week=prev_ref,
-                month=None,
-                anchor_percent=0.0,
-                last_share=last_share,
-                last_date=last_date,
-            )
-        meas = await site_agents.measure_frame(
-            kf_path,
-            f"{site_label} Camera",
-            f"{date_str}T12:00:00",
-            refs=refs,
-            anchor_percent=0.0,
-            site_work_type=SITE_WORK_DEMOLITION,
-        )
-        results[key] = round(meas.clearance_percent, 2)
-        cur_ref = RefFrame(url=str(kf_path), path=kf_path, timestamp=f"{date_str}T12:00:00", date=date_str)
-        if baseline_ref is None:
-            baseline_ref = cur_ref
-        prev_ref = cur_ref
-        last_share = meas.share_of_remaining_cleared_percent
-        last_date = date_str
-        print(f"  [live-adk] {site_id} {key} ({date_str} @ {sec}s) -> ADK {meas.clearance_percent:.1f}%")
-        await asyncio.sleep(2.5)
-    return results
+    raise RuntimeError(
+        "--live-adk has been retired: weekly progress percentages are now computed deterministically "
+        "from Blender STL / Optical DEM geometry in backend/services/geometry_service.py."
+    )
 
 
 # ---------------------------------------------------------------------------

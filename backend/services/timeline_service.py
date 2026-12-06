@@ -121,6 +121,7 @@ class TimelineService:
                 revised_after_discussion=arb.revised_after_discussion,
                 notes=arb.reasoning,
                 cameras=cameras,
+                geometry=rec.geometry,
             ))
         return items
 

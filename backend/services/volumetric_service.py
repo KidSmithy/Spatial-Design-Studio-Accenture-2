@@ -860,3 +860,46 @@ def get_volumetrics(zone_id: str = "huntington") -> dict:
     run_meta = dict(run_rows[0]["narrative"])
     run_meta["milestones"] = milestones
     return run_meta
+
+
+# ---------------------------------------------------------------------------
+# Pure-Python Deterministic Soilworks Pipeline (Zero ADK)
+# ---------------------------------------------------------------------------
+def run_soilworks_pipeline(zone_id: str = "huntington") -> dict:
+    """Runs the deterministic 5-step Optical DEM survey, audit, and cloud publish without ADK."""
+    zid = zone_id.strip().lower()
+    steps: List[str] = []
+
+    leaderboard = load_benchmark_leaderboard(zid)
+    steps.append("load_benchmark_leaderboard")
+
+    if zid == "huntington":
+        for m in (4, 7, 9):
+            inspect_wall_roi(zid, m, "north")
+        steps.append("inspect_wall_roi(4,7,9)")
+        diff_res = run_dem_differencing_from_gcs(zid, primary_model="moge2", secondary_model="depthpro")
+        steps.append("run_dem_differencing_from_gcs")
+        audits = [audit_staged_milestone(zid, m) for m in (4, 7, 9, 11)]
+        steps.append("audit_staged_milestone(4,7,9,11)")
+    elif zid == "civil":
+        for m in (2, 6, 9):
+            inspect_wall_roi(zid, m, "earthen_bench")
+        steps.append("inspect_wall_roi(2,6,9)")
+        diff_res = run_dem_differencing_from_gcs(zid, primary_model="fused", secondary_model="mapanything")
+        steps.append("run_dem_differencing_from_gcs")
+        audits = [audit_staged_milestone(zid, m) for m in (2, 4, 6, 9)]
+        steps.append("audit_staged_milestone(2,4,6,9)")
+    else:
+        raise ValueError(f"Unsupported volumetric zone: {zone_id!r}")
+
+    pub = publish_staged_to_cloud(zid, confirm_sync=True)
+    steps.append("publish_staged_to_cloud")
+
+    return {
+        "zone_id": zid,
+        "steps_executed": steps,
+        "winning_model": leaderboard.get("winning_label"),
+        "milestones_computed": diff_res.get("milestones_computed"),
+        "audits": audits,
+        "publish": pub,
+    }

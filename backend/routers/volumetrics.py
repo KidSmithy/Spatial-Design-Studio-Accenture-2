@@ -4,8 +4,10 @@ from typing import Optional
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
-from backend.agents.adk_arbiter import AdkRunError
-from backend.agents.adk_assistant import assistants
+from google.genai import errors as genai_errors
+
+from backend.services.llm_client import LlmCallError
+from backend.services.narrative_service import narrative_service
 from backend.services.volumetric_service import VolumetricsNotBuilt, get_volumetrics
 
 logger = logging.getLogger(__name__)
@@ -27,18 +29,18 @@ def read_volumetrics(zone: str = "huntington"):
     return get_volumetrics(zone)
 
 
-@router.post("/volumetrics/chat", summary="Ask ADK VolumetricAssistant about earthworks m3 & heatmaps")
+@router.post("/volumetrics/chat", summary="Ask direct Gemini Volumetric Q&A about earthworks m3 & heatmaps")
 async def chat_volumetrics(req: VolumetricChatRequest):
     """
-    Invokes Flow 3 ADK VolumetricAssistant with 3 read-only Supabase/GCS tools:
-    get_volumetric_breakdown, compare_volumetric_progress, show_volumetric_evidence.
+    Answers earthworks volumetric questions directly from Supabase Optical DEM telemetry
+    using google-genai (zero ADK) and attaches matching GCS 2D DEM heatmaps.
     """
     if not req.question.strip():
         raise HTTPException(status_code=400, detail="question must not be empty")
     try:
-        return await assistants.ask_volumetrics(req.question, zone_id=req.zone)
+        return await narrative_service.ask_volumetrics(req.question, zone_id=req.zone)
     except VolumetricsNotBuilt as exc:
         raise HTTPException(status_code=503, detail=str(exc))
-    except AdkRunError as exc:
-        logger.exception("VolumetricAssistant failed")
+    except (LlmCallError, genai_errors.APIError) as exc:
+        logger.exception("Volumetric Q&A failed")
         raise HTTPException(status_code=503, detail=f"Volumetric AI failed: {exc}")

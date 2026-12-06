@@ -66,6 +66,39 @@ const CIVIL_PARTS = [
 
 const PARTS_BY_SITE = { huntington: HUNTINGTON_PARTS, civil: CIVIL_PARTS };
 const partOf = (parts, o) => (o.name ? parts.find((p) => p.test(o.name)) : undefined);
+
+// Signed-tetrahedron volume (m³) directly from a Three.js BufferGeometry in world space
+function meshSignedVolume(mesh) {
+  const geom = mesh.geometry;
+  const pos = geom?.attributes?.position;
+  if (!pos || pos.count < 3) return 0;
+  mesh.updateWorldMatrix(true, false);
+  const mat = mesh.matrixWorld;
+  const v0 = new THREE.Vector3();
+  const v1 = new THREE.Vector3();
+  const v2 = new THREE.Vector3();
+  const cross = new THREE.Vector3();
+  const idx = geom.index;
+  let sum = 0;
+  if (idx) {
+    for (let i = 0; i < idx.count; i += 3) {
+      v0.fromBufferAttribute(pos, idx.getX(i)).applyMatrix4(mat);
+      v1.fromBufferAttribute(pos, idx.getX(i + 1)).applyMatrix4(mat);
+      v2.fromBufferAttribute(pos, idx.getX(i + 2)).applyMatrix4(mat);
+      cross.crossVectors(v1, v2);
+      sum += v0.dot(cross);
+    }
+  } else {
+    for (let i = 0; i < pos.count; i += 3) {
+      v0.fromBufferAttribute(pos, i).applyMatrix4(mat);
+      v1.fromBufferAttribute(pos, i + 1).applyMatrix4(mat);
+      v2.fromBufferAttribute(pos, i + 2).applyMatrix4(mat);
+      cross.crossVectors(v1, v2);
+      sum += v0.dot(cross);
+    }
+  }
+  return Math.abs(sum) / 6;
+}
 // Point the camera at the model from the front-right, at the distance where the whole model fits the
 // viewer with a small margin, and centred in the frame. A fixed distance cut off models whose corner
 // points at the camera (Spidle). The fit uses a sample of the model's own points, not its bounding box,
@@ -130,6 +163,7 @@ export default function ModelViewer({ zone, week, date }) {
   const three = useRef(null);
   const [status, setStatus] = useState('loading');
   const [present, setPresent] = useState({});
+  const [meshVolumes, setMeshVolumes] = useState(null);
   const [shown, setShown] = useState(zone === 'huntington' || zone === 'civil' ? { cut: false } : {}); // Earthworks weekly cut starts hidden
   const parts = PARTS_BY_SITE[zone] || DEMOLITION_PARTS;
   const isShown = (key) => shown[key] !== false;
@@ -207,10 +241,18 @@ export default function ModelViewer({ zone, week, date }) {
         t.model = gltf.scene;
         t.scene.add(gltf.scene);
         const found = {};
+        const vols = { remaining: 0, removed: 0, rubble: 0 };
+        gltf.scene.updateMatrixWorld(true);
         gltf.scene.traverse((o) => {
           const part = partOf(parts, o);
           if (part) found[part.key] = true;
           if (o.isMesh) {
+            if (zone === 'cambridge' || zone === 'spidle') {
+              const owner = part || partOf(parts, o.parent || {});
+              if (owner && owner.key in vols) {
+                vols[owner.key] += meshSignedVolume(o);
+              }
+            }
             const mats = Array.isArray(o.material) ? o.material : [o.material];
             // Only the removed parts use a see-through material
             if (removedOpacity) {
@@ -234,6 +276,17 @@ export default function ModelViewer({ zone, week, date }) {
           }
         });
         setPresent(found);
+        if ((zone === 'cambridge' || zone === 'spidle') && vols.remaining + vols.removed > 0) {
+          const total = vols.remaining + vols.removed;
+          setMeshVolumes({
+            pct: Math.round((1000 * vols.removed) / total) / 10,
+            remaining: Math.round(vols.remaining),
+            removed: Math.round(vols.removed),
+            rubble: Math.round(vols.rubble),
+          });
+        } else {
+          setMeshVolumes(null);
+        }
         // Frame the camera once per site, or put back the angle last used for it, so switching weeks does not move the view.
         if (t.framedZone !== zone) {
           const saved = savedViews[zone];
@@ -302,6 +355,12 @@ export default function ModelViewer({ zone, week, date }) {
         {model?.chip && (
           <span className="absolute top-2 right-2 bg-accent/90 text-white text-[10px] font-mono px-2 py-0.5 rounded font-bold pointer-events-none">
             {model.chip}
+          </span>
+        )}
+        {status === 'ready' && meshVolumes && (
+          <span className="absolute bottom-2 left-2 bg-ink/85 text-white text-[10px] font-mono px-2.5 py-1 rounded pointer-events-none">
+            Three.js Mesh: <b>{meshVolumes.pct}% demolished</b> · Standing {meshVolumes.remaining.toLocaleString()} m³ · Removed {meshVolumes.removed.toLocaleString()} m³
+            {meshVolumes.rubble > 0 ? ` · Rubble ${meshVolumes.rubble.toLocaleString()} m³` : ''}
           </span>
         )}
         {status !== 'ready' && (

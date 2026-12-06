@@ -1,53 +1,57 @@
 from __future__ import annotations
 
 """
-Build weekly timelines for all sites using Google ADK & Gemini multimodal vision:
-- Site 1: Civil Site Clearance & Earthworks (Dual-Camera: video1.mp4 & video2.mp4)
-- Site 2: Spidle Hall Demolition (Single-Camera: spidle_hall.mp4)
-- Site 3: Cambridge Hall Demolition (Single-Camera: cambridge_hall.mp4)
-- Site 4: Huntington Apartments Substructure (Single-Camera: huntington.mp4)
+Build weekly timelines for all 4 sites using deterministic 3D/Blender/DEM geometry
+and lightweight direct `google-genai` scene descriptions (Zero ADK):
+  - Zone 1 (`civil`): Groundworks — Dual-Camera Optical DEM volumetrics + video1/video2
+  - Zone 2 (`spidle`): Demolition — Blender watertight STL meshes + spidle_hall.mp4
+  - Zone 3 (`cambridge`): Demolition — Blender watertight STL meshes + cambridge_hall.mp4
+  - Zone 4 (`huntington`): Groundworks — MoGe-2 Optical DEM + strata + huntington.mp4
 
 Usage:
     python -m backend.build_timeline --site civil
     python -m backend.build_timeline --site spidle
     python -m backend.build_timeline --site cambridge
-    python -m backend.build_timeline --site all          # default: builds all configured sites
+    python -m backend.build_timeline --site huntington
+    python -m backend.build_timeline --site all
 """
 import argparse
 import asyncio
-import datetime
-import json
 import logging
-import os
 import random
 import re
-import shutil
 import time
-from pathlib import Path
 from typing import Any, Awaitable, Callable, List, Optional, TypeVar
 
 from google.genai import errors as genai_errors
 
-from backend.agents.adk_arbiter import AdkRunError, site_agents
-from backend.config import CameraConfig, ZoneConfig, settings
+from backend.config import ZoneConfig, settings
 from backend.models.schemas import (
-    Arbitration, CameraReading, EXCLUDED_NO_FOOTAGE, ExcludedCamera,
-    FrameMeasurement, FrameTimestamp, ManifestCamera, MilestoneCamera,
-    MilestoneItem, ProgressRead, TimelineManifest, VERDICT_SINGLE_SOURCE,
+    CameraReading,
+    EXCLUDED_NO_FOOTAGE,
+    ExcludedCamera,
+    FrameTimestamp,
+    ManifestCamera,
+    TimelineManifest,
     WeekRecord,
 )
-from backend.services.agent_service import agent_service
 from backend.services import media_store
+from backend.services.agent_service import agent_service
 from backend.services.baseline_store import baseline_store
 from backend.services.footage_service import FootageService
-from backend.services.progress_service import (
-    CameraFrame, UNEXPLAINED_DROP, _drop_question, _fell_without_reason, is_usable, measure_cameras,
+from backend.services.geometry_service import (
+    compute_zone_geometry,
+    deterministic_classification,
+    is_demolition_zone,
 )
+from backend.services.llm_client import LlmCallError
+from backend.services.progress_service import CameraFrame, is_usable, measure_cameras
 from backend.services.reference_frames import select_references
 from backend.services.timeline_service import TimelineService, timeline_service
 from backend.services.video_clock import NoFootageError
 from backend.services.video_service import video_service
-from backend.services.week_store import StagedWeekStore, TimelineCacheError
+from backend.services.vision_service import vision_service
+from backend.services.week_store import StagedWeekStore
 from backend.services.zone_service import zone_service
 
 log = logging.getLogger("build_timeline")
@@ -56,7 +60,7 @@ ALL_SITES = ["civil", "spidle", "cambridge", "huntington"]
 
 T = TypeVar("T")
 
-RETRYABLE_ADK_CODES = {"RESOURCE_EXHAUSTED", "UNAVAILABLE", "429", "503"}
+RETRYABLE_CODES = {"RESOURCE_EXHAUSTED", "UNAVAILABLE", "429", "503"}
 RETRYABLE_HTTP_CODES = {429, 503}
 _RETRY_DELAY = re.compile(r"retryDelay['\"]?\s*[:=]\s*['\"]?(\d+(?:\.\d+)?)s")
 
@@ -82,8 +86,8 @@ class Throttle:
 
 
 def _classify(exc: Exception) -> tuple[bool, Optional[float]]:
-    if isinstance(exc, AdkRunError):
-        retryable = exc.error_code in RETRYABLE_ADK_CODES
+    if isinstance(exc, LlmCallError):
+        retryable = exc.error_code in RETRYABLE_CODES
     elif isinstance(exc, genai_errors.APIError):
         retryable = exc.code in RETRYABLE_HTTP_CODES
     else:
@@ -97,7 +101,7 @@ async def call_with_retry(label: str, throttle: Throttle, make_call: Callable[[]
         await throttle.wait()
         try:
             return await make_call()
-        except (AdkRunError, genai_errors.APIError) as exc:
+        except (LlmCallError, genai_errors.APIError) as exc:
             retryable, hint = _classify(exc)
             if not retryable:
                 raise
@@ -119,7 +123,7 @@ async def call_with_retry(label: str, throttle: Throttle, make_call: Callable[[]
     raise AssertionError("unreachable")
 
 
-# ---------------- Dual-Camera Civil Site Builder ---------------- #
+# ---------------- Zone 1: Dual-Camera Civil Groundworks Builder ---------------- #
 
 async def build_civil(
     max_weeks: Optional[int] = None,
@@ -128,7 +132,6 @@ async def build_civil(
     on_start: Optional[Callable[[int], None]] = None,
     fresh: bool = False,
 ) -> None:
-    # A fresh rebuild is held in memory and written only when every week has succeeded.
     staged = StagedWeekStore(service.store) if fresh else None
     if staged is not None:
         service = TimelineService(staged)
@@ -136,13 +139,16 @@ async def build_civil(
 
     async def reader(jpeg: bytes, known_format: Optional[str]) -> FrameTimestamp:
         return await call_with_retry(
-            "timestamp read", throttle, lambda: site_agents.read_timestamp(jpeg, known_format)
+            "timestamp read", throttle, lambda: vision_service.read_timestamp(jpeg, known_format)
         )
 
     footage = FootageService(reader)
     spans = await footage.spans()
     dates = await footage.milestone_dates()
     start, end = await footage.timeline_range()
+    classification = deterministic_classification("civil")
+    site_work_type = classification.work_type
+
     manifest = TimelineManifest(
         start_date=start.isoformat(),
         end_date=end.isoformat(),
@@ -150,45 +156,29 @@ async def build_civil(
         total_weeks=len(dates),
         cameras=[
             ManifestCamera(
-                id=cam.id, label=cam.label,
-                first_timestamp=spans[cam.id][0].isoformat(), last_timestamp=spans[cam.id][1].isoformat(),
+                id=cam.id,
+                label=cam.label,
+                first_timestamp=spans[cam.id][0].isoformat(),
+                last_timestamp=spans[cam.id][1].isoformat(),
             )
             for cam in settings.CAMERAS
         ],
+        site_classification=classification,
     )
     stored_manifest, stored_weeks = service.load_checked()
-    classification = stored_manifest.site_classification if stored_manifest is not None else None
-    if classification is None:
-        samples = []
-        for label, day in (("START / BASELINE", dates[0]), ("MIDPOINT", dates[len(dates) // 2]), ("END", dates[-1])):
-            found, gone = await footage.locate_all(day)
-            if not found:
-                raise NoFootageError(f"Civil classification frame {label} ({day}): no camera has footage: {gone}")
-            cam = next(c for c in settings.CAMERAS if c.id in found)
-            path = await asyncio.to_thread(video_service.save_keyframe, cam, found[cam.id].frame, found[cam.id].timestamp)
-            await asyncio.to_thread(media_store.ensure_local, path)
-            samples.append((label, path))
-        classification = await call_with_retry(
-            "civil site classification", throttle,
-            lambda: site_agents.classify_site(samples, settings.get_zone("civil").name),
-        )
-        log.info("Civil classified as %s (%s): %s", classification.work_type, classification.confidence, classification.primary_subject)
-    manifest = manifest.model_copy(update={"site_classification": classification})
-    site_work_type = classification.work_type
-    if stored_manifest is None:
-        service.save_manifest(manifest)
-    elif stored_manifest != manifest:
-        log.warning("Stored civil manifest differs from current settings; updating.")
+    if stored_manifest is None or stored_manifest != manifest:
         service.save_manifest(manifest)
 
     target = dates if max_weeks is None else dates[:max_weeks]
+    geometry_by_week = compute_zone_geometry("civil", dates)
+
     stored_weeks = list(stored_weeks)
     done = {w.week for w in stored_weeks}
     if on_start is not None:
         on_start(len(target))
     log.info(
-        "Civil footage %s to %s: %d milestones every %d days; building %d; %d already stored",
-        start, end, len(dates), settings.MILESTONE_INTERVAL_DAYS, len(target), len(done & set(range(1, len(target) + 1))),
+        "Civil footage %s to %s: %d milestones; building %d; %d already stored",
+        start, end, len(dates), len(target), len(done & set(range(1, len(target) + 1))),
     )
 
     for week, day in enumerate(target, start=1):
@@ -210,28 +200,32 @@ async def build_civil(
             frame_path = await asyncio.to_thread(video_service.save_keyframe, cam, found.frame, found.timestamp)
             await asyncio.to_thread(media_store.ensure_local, frame_path)
             frames[cam.id] = CameraFrame(
-                camera=cam, path=frame_path, timestamp=found.timestamp.isoformat(),
+                camera=cam,
+                path=frame_path,
+                timestamp=found.timestamp.isoformat(),
                 url=f"/media/frames/{frame_path.name}",
             )
 
         async def run(label: str, make_call, week=week):
             return await call_with_retry(f"civil week {week} {label}", throttle, make_call)
 
-        readings, revised = await measure_cameras(iso, day, frames, stored_weeks, run, site_work_type)
+        geo = geometry_by_week[week]
+        prev_geo = geometry_by_week.get(week - 1) if week > 1 else None
+        readings, revised = await measure_cameras(
+            iso, day, frames, stored_weeks, run, site_work_type, geometry=geo, prev_geometry=prev_geo
+        )
         absent = [ExcludedCamera(camera_id=cid, code=EXCLUDED_NO_FOOTAGE, detail=why) for cid, why in missing.items()]
-        arbitration = await call_with_retry(
-            f"civil week {week} {iso} arbiter", throttle,
-            lambda: agent_service.adjudicate(iso, readings, absent, revised, site_work_type),
+        arbitration = await agent_service.adjudicate(
+            iso, readings, absent, revised, site_work_type, geometry=geo
         )
 
-        record = WeekRecord(week=week, date=iso, readings=readings, arbitration=arbitration)
+        record = WeekRecord(week=week, date=iso, readings=readings, arbitration=arbitration, geometry=geo)
         service.save_week(record)
         stored_weeks.append(record)
         log.info(
-            "Civil week %d (%s): saved in %.1fs | mean %.1f%% (range %.1f-%.1f) | %s",
+            "Civil week %d (%s): saved in %.1fs | DEM %.1f%% (pit %.1f%%) | %s",
             week, iso, time.monotonic() - started,
-            arbitration.clearance_percent, arbitration.clearance_min_pct, arbitration.clearance_max_pct,
-            arbitration.verdict,
+            geo.progress_percent, geo.secondary_percent, arbitration.verdict,
         )
         if on_week_done is not None:
             on_week_done(week, len(target), record)
@@ -241,7 +235,7 @@ async def build_civil(
         log.info("Fresh civil rebuild committed to %s.", staged.location)
 
 
-# ---------------- Single-Camera Zone Builder (spidle, cambridge, huntington) ---------------- #
+# ---------------- Zones 2, 3, 4: Single-Camera Zone Builder ---------------- #
 
 async def build_zone(
     zone: ZoneConfig,
@@ -251,7 +245,6 @@ async def build_zone(
     on_week_done: Optional[Any] = None,
 ) -> None:
     live_store = zone_service.get_store(zone.id)
-    # A fresh rebuild is held in memory and written only when every week has succeeded.
     store = StagedWeekStore(live_store) if fresh else live_store
     throttle = Throttle(settings.BUILD_MIN_CALL_INTERVAL_SECONDS)
 
@@ -267,31 +260,20 @@ async def build_zone(
     up = baseline_store.get(cam_id)
     baseline_anchor = up.anchor_percent if up is not None else 0.0
 
-    stored_manifest = store.load_manifest()
-    classification = stored_manifest.site_classification if stored_manifest is not None else None
+    classification = deterministic_classification(zone.id)
+    site_work_type = classification.work_type
+    geometry_by_week = compute_zone_geometry(zone.id, all_dates)
+    describer = (
+        vision_service.describe_demolition_frame
+        if is_demolition_zone(zone.id)
+        else vision_service.describe_groundworks_frame
+    )
 
-    # Keyframes for the milestones, plus the start / midpoint / end frames when the site must be classified
-    needed = list(dates)
-    if classification is None:
-        needed += [all_dates[0], all_dates[len(all_dates) // 2], all_dates[-1]]
     keyframes = {}
-    for d in needed:
+    for d in dates:
         if d not in keyframes:
             keyframes[d] = await asyncio.to_thread(zone_service.extract_keyframe, zone, d)
             await asyncio.to_thread(media_store.ensure_local, keyframes[d])
-
-    if classification is None:
-        start_path = baseline_store.path_of(up) if up is not None else keyframes[all_dates[0]]
-        samples = [
-            ("START / BASELINE", start_path),
-            ("MIDPOINT", keyframes[all_dates[len(all_dates) // 2]]),
-            ("END", keyframes[all_dates[-1]]),
-        ]
-        classification = await call_with_retry(
-            f"{zone.id} site classification", throttle, lambda: site_agents.classify_site(samples, zone.name)
-        )
-        log.info("%s classified as %s (%s): %s", zone.name, classification.work_type, classification.confidence, classification.primary_subject)
-    site_work_type = classification.work_type
 
     store.save_manifest(TimelineManifest(
         start_date=zone.start_date,
@@ -299,8 +281,10 @@ async def build_zone(
         interval_days=zone.milestone_interval_days,
         total_weeks=target_weeks,
         cameras=[ManifestCamera(
-            id=cam_id, label=cam_label,
-            first_timestamp=f"{zone.start_date}T12:00:00", last_timestamp=f"{zone.end_date}T12:00:00",
+            id=cam_id,
+            label=cam_label,
+            first_timestamp=f"{zone.start_date}T12:00:00",
+            last_timestamp=f"{zone.end_date}T12:00:00",
         )],
         site_classification=classification,
     ))
@@ -321,37 +305,44 @@ async def build_zone(
         has_baseline = refs.baseline is not None
         anchor = refs.anchor_percent if has_baseline else baseline_anchor
 
-        async def measure(drop_note=None, refs=refs, anchor=anchor, kf_path=kf_path, timestamp=timestamp, has_baseline=has_baseline, week_num=week_num):
-            return await call_with_retry(
-                f"{zone.id} week {week_num} measure", throttle,
-                lambda: site_agents.measure_frame(
-                    kf_path, cam_label, timestamp, refs if has_baseline else None, anchor,
-                    None, drop_note, site_work_type),
-            )
+        geo = geometry_by_week[week_num]
+        prev_geo = geometry_by_week.get(week_num - 1) if week_num > 1 else None
 
-        measurement = await measure()
-        if has_baseline and _fell_without_reason(measurement, refs):
-            log.info("%s week %d: share fell with no reason; asking once more", zone.id, week_num)
-            measurement = await measure(_drop_question(refs, measurement))
-            if _fell_without_reason(measurement, refs):
-                measurement = measurement.model_copy(update={"progress_dropped": True, "drop_explanation": UNEXPLAINED_DROP})
+        measurement = await call_with_retry(
+            f"{zone.id} week {week_num} describe",
+            throttle,
+            lambda kf_path=kf_path, timestamp=timestamp, refs=refs, has_baseline=has_baseline, geo=geo, prev_geo=prev_geo: describer(
+                kf_path,
+                cam_label,
+                timestamp,
+                geo=geo,
+                prev_geo=prev_geo,
+                refs=refs if has_baseline else None,
+            ),
+        )
 
         becomes_baseline = not has_baseline and is_usable(measurement)
         reading = CameraReading(
-            camera_id=cam_id, camera_label=cam_label, timestamp=timestamp, frame_url=frame_url,
+            camera_id=cam_id,
+            camera_label=cam_label,
+            timestamp=timestamp,
+            frame_url=frame_url,
             baseline_frame_url=refs.baseline.url if has_baseline else (frame_url if becomes_baseline else None),
             baseline_anchor_percent=anchor if (has_baseline or becomes_baseline) else 0.0,
-            measurement=measurement, original_measurement=None,
+            measurement=measurement,
+            original_measurement=None,
         )
-        arbitration = await call_with_retry(
-            f"{zone.id} week {week_num} arbiter", throttle,
-            lambda: agent_service.adjudicate(day_str, [reading], [], False, site_work_type),
+        arbitration = await agent_service.adjudicate(
+            day_str, [reading], [], False, site_work_type, geometry=geo
         )
-        record = WeekRecord(week=week_num, date=day_str, readings=[reading], arbitration=arbitration)
+        record = WeekRecord(week=week_num, date=day_str, readings=[reading], arbitration=arbitration, geometry=geo)
         store.save_week(record)
         stored_weeks.append(record)
-        log.info("Week %d/%d (%s): saved in %.1fs | %s %.1f%% | %s", week_num, target_weeks, day_str,
-                 time.monotonic() - t0, site_work_type, arbitration.clearance_percent, measurement.evidence[:90])
+        log.info(
+            "Week %d/%d (%s): saved in %.1fs | %s %.1f%% (%s) | %s",
+            week_num, target_weeks, day_str, time.monotonic() - t0,
+            site_work_type, geo.progress_percent, geo.source, measurement.evidence[:90],
+        )
         if on_week_done is not None:
             on_week_done(week_num, target_weeks, record)
 
@@ -370,11 +361,11 @@ async def build_all(
 ) -> None:
     for site in sites:
         if site == "civil":
-            log.info("--- Building Civil Clearance & Earthworks (Dual-Camera) ---")
+            log.info("--- Building Civil Clearance & Earthworks (Dual-Camera Optical DEM) ---")
             await build_civil(max_weeks=max_weeks, on_start=on_start, on_week_done=on_week_done, fresh=fresh)
         else:
             zone = settings.get_zone(site)
-            log.info(f"--- Building {zone.name} ---")
+            log.info("--- Building %s ---", zone.name)
             await build_zone(zone, max_weeks=max_weeks, fresh=fresh, on_start=on_start, on_week_done=on_week_done)
 
 

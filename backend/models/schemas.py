@@ -17,21 +17,60 @@ VERDICT_AGREEMENT = "CONCURRENT_AGREEMENT"
 VERDICT_DISPUTE = "DISPUTE"
 
 
-# --- Google ADK structured outputs. No defaults: a field the model omits is a validation error. ---
+# --- Direct google-genai structured outputs. No defaults: a field the model omits is a validation error. ---
 
 class FrameTimestamp(BaseModel):
-    """ADK TimestampReader output: the date-time overlay burned into one frame."""
+    """TimestampReader output: the date-time overlay burned into one frame."""
     visible: bool = Field(description="True only if a date-time overlay is visible in the frame")
     raw_text: str = Field(description="The overlay text exactly as shown, including separators. Empty if not visible.")
     strptime_format: str = Field(description="Python strptime format that parses raw_text, e.g. '%m/%d/%Y %H:%M:%S'. Empty if not visible.")
 
 
 class SiteTypeClassification(BaseModel):
-    """ADK SiteTypeClassifier output: whether the footage shows site demolition or ground works."""
+    """Site domain classification: whether the footage shows site demolition or ground works."""
     work_type: SiteWorkType = Field(description="'site_demolition' if the main work is tearing down existing buildings or structures; 'ground_works' if it is land/vegetation clearing, surface scraping, earthworks, excavation, piling or foundation/slab work; 'unclear' only if the work area is not visible in any sample frame.")
     confidence: Literal["high", "medium", "low"] = Field(description="Confidence based on visual clarity across the sample frames")
     primary_subject: str = Field(description="Short phrase naming the main physical subject changing across the frames")
-    evidence: str = Field(description="Two to three sentences citing visual changes across the START, MIDPOINT and END frames")
+    evidence: str = Field(description="Two to three sentences citing visual changes across the site")
+
+
+class SceneObservation(BaseModel):
+    """Lightweight vision output grounded in deterministic 3D/Blender/DEM numbers.
+    Never invents progress percentages; checks camera health and describes visible site changes."""
+    site_in_view: bool = Field(description="True if the construction or demolition area itself is visible in this frame.")
+    canopy_occlusion_observed: bool = Field(description="True only if foreground objects (foliage, fences, vehicles) hide roughly a quarter or more of the active work area.")
+    boxed_trees_visible: int = Field(ge=0, description="Count of trees with a protective containment or root box visible in THIS frame (0 for demolition sites or if none).")
+    evidence: str = Field(description="One to two sentences describing the current physical state visible in this camera frame, consistent with the supplied 3D measurements.")
+    change_since_previous_week: str = Field(description="One to two sentences on what physically changed on site between the PREVIOUS WEEK frame and the CURRENT frame.")
+    change_since_previous_month: str = Field(description="One to two sentences on what physically changed on site between the PREVIOUS MONTH frame and the CURRENT frame.")
+
+
+class GeometryMetrics(BaseModel):
+    """Deterministic 3D/Blender STL or Optical DEM measurement attached to a milestone."""
+    source: str = Field(description="blender_stl_cad | dual_cam_optical_dem | moge2_optical_dem_strata")
+    primary_label: str = Field(description="Human label for primary % metric, e.g. 'Demolished (3D STL)' or 'Excavated (3D DEM)'")
+    secondary_label: str = Field(description="Human label for secondary metric, e.g. 'Rubble clearance' or 'Active pit area'")
+    progress_percent: float = Field(ge=0, le=100)
+    secondary_percent: float = Field(default=0.0, ge=0, le=100)
+    # Demolition STL metrics (Zones 2 & 3)
+    standing_m3: Optional[float] = None
+    removed_m3: Optional[float] = None
+    rubble_m3: Optional[float] = None
+    silhouette_iou: Optional[float] = None
+    # Groundworks / Optical DEM metrics (Zones 1 & 4)
+    weekly_cut_m3: Optional[float] = None
+    weekly_fill_m3: Optional[float] = None
+    cum_net_excavated_m3: Optional[float] = None
+    active_pit_area_m2: Optional[float] = None
+    site_area_m2: Optional[float] = None
+    max_depth_below_datum_m: Optional[float] = None
+    ci_pct: Optional[float] = None
+    # Huntington strata extras (Zone 4)
+    slab_pct: Optional[float] = None
+    worked_footprint_pct: Optional[float] = None
+    wall_toe_north_z_m: Optional[float] = None
+    wall_toe_west_south_z_m: Optional[float] = None
+    disclosure: Optional[str] = None
 
 
 class ProgressRead(BaseModel):
@@ -89,11 +128,11 @@ class Arbitration(BaseModel):
     revised_after_discussion: bool = Field(description="True if the cameras disagreed and were asked to re-check once against each other's reading")
     included_cameras: List[str]
     excluded_cameras: List[ExcludedCamera]
-    clearance_percent: float = Field(description="Equal-weight mean of the included cameras")
+    clearance_percent: float = Field(description="Authoritative weekly progress % (from 3D geometry or equal-weight camera mean)")
     clearance_min_pct: float
     clearance_max_pct: float
     spread_pct: float = Field(description="max - min among included cameras")
-    reasoning: str = Field(description="Written by the ADK DisputeArbiter agent")
+    reasoning: str = Field(description="Deterministic summary of 3D geometry provenance and camera status")
 
 
 # --- Stored records: one per milestone week. Raw measurements only; milestones and KPIs are
@@ -105,6 +144,7 @@ class WeekRecord(BaseModel):
     date: str = Field(description="Milestone calendar date (YYYY-MM-DD)")
     readings: List[CameraReading]
     arbitration: Arbitration
+    geometry: Optional[GeometryMetrics] = None
 
 
 class ManifestCamera(BaseModel):
@@ -161,8 +201,9 @@ class MilestoneItem(BaseModel):
     trees_boxed: int = Field(description="Highest boxed-tree count seen in any included frame up to this week")
     verdict: str
     revised_after_discussion: bool = False
-    notes: str = Field(description="ADK DisputeArbiter written reasoning")
+    notes: str = Field(description="Deterministic provenance summary or legacy arbiter reasoning")
     cameras: List[MilestoneCamera]
+    geometry: Optional[GeometryMetrics] = None
 
 
 class TimelineResponse(BaseModel):
@@ -273,8 +314,37 @@ class InsightMilestone(BaseModel):
     change_vs_reference: Optional[float] = Field(None, description="Progress change versus that reference. Null if no milestone that far back exists.")
     revised_after_discussion: bool = False
     verdict: str
-    reasoning: str = Field(description="Arbiter reasoning stored with the milestone")
+    reasoning: str = Field(description="Provenance summary stored with the milestone")
     frames: List[InsightFrame]
+    geometry: Optional[GeometryMetrics] = None
+
+
+class MonthlyTaskValuation(BaseModel):
+    """One contract task's earned value for a calendar month (mirrors frontend/src/paymentModel.js)."""
+    id: str
+    label: str
+    field: str
+    contract_price_sgd: int
+    start_pct: float
+    end_pct: float
+    progress_pts: float
+    earned_sgd: int
+    cumulative_sgd: int
+    dipped: bool = False
+
+
+class MonthlyFinancials(BaseModel):
+    """Monthly contract claim summary matching Overview's MonthlyClaimPanel."""
+    month: str
+    month_label: str
+    currency: str = "SGD"
+    earned_this_month_sgd: int
+    cumulative_earned_sgd: int
+    contract_total_sgd: int
+    remaining_contract_sgd: int
+    cumulative_earned_pct: float
+    is_simulated: bool = False
+    tasks: List[MonthlyTaskValuation] = Field(default_factory=list)
 
 
 class InsightsResponse(BaseModel):
@@ -286,6 +356,9 @@ class InsightsResponse(BaseModel):
     events: List[InsightEvent]
     milestones: List[InsightMilestone]
     site_work_type: Optional[SiteWorkType] = None
+    zone: Optional[str] = None
+    compare: str = "week"
+    monthly_financials: Optional[MonthlyFinancials] = None
 
 
 class CategorizedChange(BaseModel):

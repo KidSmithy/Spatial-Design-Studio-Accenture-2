@@ -722,7 +722,7 @@ export default function SiteMap({ onSelectZone }) {
     <div className="min-h-screen bg-canvas text-ink flex flex-col font-sans">
       <header>
         <div className="max-w-[1600px] mx-auto px-10 py-4 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 w-fit rounded-full bg-panel border border-line pl-3 pr-5 py-1.5">
             <img src={logo} alt="Accenture Logo" className="h-9 w-auto object-contain flex-shrink-0 rounded-lg" />
             <h1 className="text-[17px] font-bold leading-tight">Emilio</h1>
           </div>
