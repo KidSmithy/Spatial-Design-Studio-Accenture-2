@@ -56,8 +56,10 @@ export default function HuntingtonVolumetricsPanel({ week }) {
     );
   }
 
-  const heatmapUrl =
+  const baseHeatmapUrl =
     current.heatmap_media_url || `/media/frames/huntington/milestone_${String(week).padStart(2, '0')}_dem_diff.png`;
+  const cacheBust = state.data?.updated_at ? `?v=${encodeURIComponent(state.data.updated_at)}` : '';
+  const heatmapUrl = `${baseHeatmapUrl}${cacheBust}`;
   const disclosure =
     state.data?.calibration_disclosure ||
     'Optical DEM Estimate anchored to 0.016 px solvePnP retaining-wall geometry (No site LiDAR or CAD survey).';
@@ -131,7 +133,7 @@ export default function HuntingtonVolumetricsPanel({ week }) {
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-mono text-muted">
-            2D DEM Cut/Fill Map (Clean Plate + 0.016 px Boundary | MoGe-2 Elevation DEM | Weekly Cut/Fill Heatmap)
+            Optical 3D Depth Map (Clean Plate + 0.016 px Boundary | 3D MoGe-2 Depth Surface)
           </span>
           <button
             type="button"
@@ -146,11 +148,11 @@ export default function HuntingtonVolumetricsPanel({ week }) {
           type="button"
           onClick={() => setLightboxOpen(true)}
           className="block w-full rounded-md overflow-hidden border border-line hover:border-accent/60 transition bg-slate-950"
-          title="Click to inspect full-resolution 2D DEM Cut/Fill Map"
+          title="Click to inspect full-resolution Optical 3D Depth Map"
         >
           <img
             src={heatmapUrl}
-            alt={`${current.code} MoGe-2 2D DEM Cut/Fill Heatmap`}
+            alt={`${current.code} MoGe-2 Optical 3D Depth Map`}
             className="w-full h-auto object-contain"
             loading="lazy"
           />
@@ -158,13 +160,14 @@ export default function HuntingtonVolumetricsPanel({ week }) {
         <p className="text-[10px] font-mono text-muted">{disclosure}</p>
       </div>
 
-      {lightboxOpen && (
-        <ImageLightboxModal
-          imageUrl={heatmapUrl}
-          title={`${current.code} (${current.date}) — Zone 4 MoGe-2 2D DEM Cut/Fill Map`}
-          onClose={() => setLightboxOpen(false)}
-        />
-      )}
+      <ImageLightboxModal
+        isOpen={lightboxOpen}
+        src={heatmapUrl}
+        title={`${current.code} (${current.date}) — Zone 4 MoGe-2 Optical 3D Depth Map`}
+        timestamp={current.date}
+        note={disclosure}
+        onClose={() => setLightboxOpen(false)}
+      />
     </section>
   );
 }

@@ -257,6 +257,80 @@ def _quad_prism_metrics(Z_cur: np.ndarray, Z_prev: np.ndarray, Z_m01: np.ndarray
     }
 
 
+def _render_3d_depth_panel(
+    Z_cur: np.ndarray,
+    site_w: float,
+    site_l: float,
+    width_px: int,
+    height_px: int,
+) -> np.ndarray:
+    """
+    Renders a crisp dark-studio 3D isometric Turbo-colored MoGe-2 depth surface
+    (matching M09_moge2_3d_depth_colormap.png) directly into a (height_px, width_px, 3)
+    BGR NumPy array via matplotlib Agg (lazy-imported, zero Blender).
+    """
+    import matplotlib
+    matplotlib.use("Agg")
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    from matplotlib.figure import Figure
+
+    ny, nx = Z_cur.shape
+    xs = np.linspace(-site_w / 2.0, site_w / 2.0, nx)
+    ys = np.linspace(-site_l / 2.0, site_l / 2.0, ny)
+    XX, YY = np.meshgrid(xs, ys)
+
+    dpi = 120
+    fig = Figure(figsize=(width_px / dpi, height_px / dpi), dpi=dpi, facecolor="#141414")
+    canvas = FigureCanvasAgg(fig)
+    ax = fig.add_axes([0.0, 0.03, 0.84, 0.94], projection="3d", facecolor="#141414")
+
+    surf = ax.plot_surface(
+        XX,
+        YY,
+        Z_cur,
+        cmap="turbo",
+        vmin=-6.5,
+        vmax=0.5,
+        rstride=1,
+        cstride=1,
+        linewidth=0,
+        antialiased=True,
+        shade=True,
+    )
+    # 1m contour lines (skip if completely flat M01 to avoid empty-level warnings)
+    if float(np.nanmax(Z_cur) - np.nanmin(Z_cur)) > 0.15:
+        ax.contour(XX, YY, Z_cur, levels=[-6, -5, -4, -3, -2, -1, 0], colors="white", linewidths=0.4, alpha=0.42)
+
+    ax.set_box_aspect((site_w, site_l, 15.0))
+    ax.set_xlim(-site_w / 2.0, site_w / 2.0)
+    ax.set_ylim(-site_l / 2.0, site_l / 2.0)
+    ax.set_zlim(-7.0, 1.0)
+    ax.view_init(elev=32, azim=-132)
+
+    ax.set_xlabel("W <-> E (m)", color="#cbd5e1", labelpad=4, fontsize=7)
+    ax.set_ylabel("S <-> N (m)", color="#cbd5e1", labelpad=4, fontsize=7)
+    ax.set_zlabel("Z (m)", color="#cbd5e1", labelpad=2, fontsize=7)
+    ax.tick_params(colors="#94a3b8", labelsize=6.5, pad=1)
+    for axis in (ax.xaxis, ax.yaxis, ax.zaxis):
+        axis.pane.set_facecolor((0.08, 0.10, 0.14, 0.92))
+        axis.pane.set_edgecolor((0.25, 0.30, 0.38, 0.55))
+        axis._axinfo["grid"]["color"] = (0.30, 0.36, 0.45, 0.35)
+
+    cax = fig.add_axes([0.855, 0.14, 0.028, 0.72])
+    cbar = fig.colorbar(surf, cax=cax)
+    cbar.set_ticks([0, -2, -4, -6])
+    cbar.set_ticklabels(["0m", "-2m", "-4m", "-6m"])
+    cbar.ax.yaxis.set_tick_params(color="#cbd5e1", labelcolor="#cbd5e1", labelsize=7, length=2.5, pad=2)
+    cbar.outline.set_edgecolor("#334155")
+
+    canvas.draw()
+    rgba = np.asarray(canvas.buffer_rgba())
+    bgr = cv2.cvtColor(rgba, cv2.COLOR_RGBA2BGR)
+    if bgr.shape[1] != width_px or bgr.shape[0] != height_px:
+        bgr = cv2.resize(bgr, (width_px, height_px), interpolation=cv2.INTER_AREA)
+    return bgr
+
+
 def _render_dem_diff_heatmap(
     clean_img_path: Path,
     Z_cur: np.ndarray,
@@ -266,12 +340,11 @@ def _render_dem_diff_heatmap(
     out_png: Path,
 ) -> Path:
     """
-    Renders a crisp 1680x540 3-panel 2D DEM Cut/Fill Heatmap PNG:
+    Renders a crisp 1600x540 2-panel Optical DEM PNG for Zone 4 (Huntington):
       Panel 1: Clean Plate (1920x1080) with calibrated 0.016px pit boundary
-      Panel 2: Top-Down MoGe-2 Elevation DEM (0m Grade to -6.5m Pit, Turbo + colorbar)
-      Panel 3: Weekly Cut (Red) / Fill (Green) Heatmap + m3 & [Low..High] CI HUD
+      Panel 2: 3D MoGe-2 Color-Coded Depth Surface (0m Grade to -6.5m Pit, Turbo + colorbar)
     """
-    panel_w, panel_h = 560, 540
+    panel_w, panel_h = 800, 540
     header_h = 54
     plot_h = panel_h - header_h
 
@@ -285,71 +358,26 @@ def _render_dem_diff_heatmap(
     cv2.polylines(clean_ov, [corners], isClosed=True, color=(0, 220, 255), thickness=3, lineType=cv2.LINE_AA)
     p1_body = cv2.resize(clean_ov, (panel_w, plot_h), interpolation=cv2.INTER_AREA)
 
-    # Panel 2: Top-Down Elevation DEM (flipped vertically so North +Y is up)
-    z_norm = np.clip((Z_cur - (-6.5)) / (0.5 - (-6.5)), 0.0, 1.0)
-    z_u8 = (z_norm[::-1, :] * 255.0).astype(np.uint8)
-    z_cm = cv2.applyColorMap(z_u8, cv2.COLORMAP_TURBO)
-    p2_map = cv2.resize(z_cm, (panel_w - 64, plot_h - 24), interpolation=cv2.INTER_NEAREST)
-    p2_body = np.full((plot_h, panel_w, 3), 20, dtype=np.uint8)
-    p2_body[12 : 12 + p2_map.shape[0], 12 : 12 + p2_map.shape[1]] = p2_map
+    # Panel 2: 3D Isometric MoGe-2 Color-Coded Depth Surface (0m -> -6.5m Turbo)
+    site_w = float(cal.get("site_width_x_m", 40.0))
+    site_l = float(cal.get("site_length_y_m", 42.19))
+    p2_body = _render_3d_depth_panel(Z_cur, site_w, site_l, panel_w, plot_h)
 
-    # Vertical elevation colorbar on right side of Panel 2
-    cb_x = panel_w - 42
-    cb_h = plot_h - 44
-    grad = np.linspace(255, 0, cb_h, dtype=np.uint8)[:, None]
-    cb_col = cv2.applyColorMap(np.repeat(grad, 16, axis=1), cv2.COLORMAP_TURBO)
-    p2_body[22 : 22 + cb_h, cb_x : cb_x + 16] = cb_col
-    for val_z, frac in ((0.5, 0.0), (-2.0, 0.36), (-4.0, 0.64), (-6.5, 1.0)):
-        yy = int(22 + frac * (cb_h - 1))
-        cv2.putText(p2_body, f"{val_z:+.0f}m" if val_z != 0.5 else "0m", (cb_x - 36 if val_z < 0 else cb_x - 24, yy + 4), cv2.FONT_HERSHEY_SIMPLEX, 0.36, (220, 225, 235), 1, cv2.LINE_AA)
-
-    # Panel 3: Weekly Cut (Red) / Fill (Green) Heatmap
-    dz = Z_prev - Z_cur  # >0 = Cut (Red), <0 = Fill (Green)
-    dz_flip = dz[::-1, :]
-    heat = np.full((NY, NX, 3), 26, dtype=np.uint8)
-    cut_mag = np.clip(dz_flip / 2.2, 0.0, 1.0)
-    fill_mag = np.clip(-dz_flip / 1.5, 0.0, 1.0)
-    # Cut -> Red/Orange (BGR: B=30, G=50..110, R=120..255)
-    cut_px = dz_flip > 0.03
-    heat[cut_px, 2] = np.clip(110 + 145 * cut_mag[cut_px], 0, 255).astype(np.uint8)
-    heat[cut_px, 1] = np.clip(40 + 45 * (1.0 - cut_mag[cut_px]), 0, 255).astype(np.uint8)
-    heat[cut_px, 0] = 28
-    # Fill -> Green (BGR: B=40, G=110..235, R=35)
-    fill_px = dz_flip < -0.03
-    heat[fill_px, 1] = np.clip(110 + 125 * fill_mag[fill_px], 0, 255).astype(np.uint8)
-    heat[fill_px, 2] = 35
-    heat[fill_px, 0] = 45
-
-    p3_map = cv2.resize(heat, (panel_w - 24, plot_h - 54), interpolation=cv2.INTER_NEAREST)
-    p3_body = np.full((plot_h, panel_w, 3), 20, dtype=np.uint8)
-    p3_body[10 : 10 + p3_map.shape[0], 12 : 12 + p3_map.shape[1]] = p3_map
-    # Bottom HUD bar in Panel 3
-    hud_y = plot_h - 36
-    cv2.rectangle(p3_body, (12, hud_y), (panel_w - 12, plot_h - 8), (32, 36, 44), -1)
-    cv2.putText(
-        p3_body,
-        f"Cut: {m_meta['weekly_cut_m3']:,.0f} m3 (Red) | Fill: {m_meta['weekly_fill_m3']:,.0f} m3 (Green) | Net: {m_meta['cum_net_excavated_m3']:,.0f} m3",
-        (20, hud_y + 19),
-        cv2.FONT_HERSHEY_SIMPLEX,
-        0.38,
-        (235, 240, 248),
-        1,
-        cv2.LINE_AA,
-    )
-
-    # Combine 3 panels with crisp headers
-    canvas = np.full((panel_h, panel_w * 3, 3), 16, dtype=np.uint8)
+    # Combine 2 panels with crisp headers
+    canvas = np.full((panel_h, panel_w * 2, 3), 16, dtype=np.uint8)
     titles = [
-        (f"{m_meta['code']} ({m_meta['date']}) - Clean Plate + 0.016px Boundary", m_meta["phase"][:54]),
-        ("Top-Down MoGe-2 Elevation DEM (40.0m x 42.19m)", f"Wall-Toe Proxy: N {m_meta['wall_toe_north_z_m']:+.2f}m / W {m_meta['wall_toe_west_south_z_m']:+.2f}m"),
-        ("Weekly Cut / Fill Heatmap (Pure-NumPy DEM Diff)", f"Cum. Net: {m_meta['cum_net_excavated_m3']:,.1f} m3 (CI [{m_meta['ci_low_m3']:,.0f}..{m_meta['ci_high_m3']:,.0f}] | No LiDAR)"),
+        (f"{m_meta['code']} ({m_meta['date']}) - Clean Plate + 0.016px Boundary", m_meta["phase"][:64]),
+        (
+            "3D MoGe-2 Depth Surface (40.0m x 42.19m)",
+            f"Wall-Toe Proxy: N {m_meta['wall_toe_north_z_m']:+.2f}m / W {m_meta['wall_toe_west_south_z_m']:+.2f}m | Cum. Net: {m_meta['cum_net_excavated_m3']:,.1f} m3",
+        ),
     ]
-    bodies = [p1_body, p2_body, p3_body]
+    bodies = [p1_body, p2_body]
     for idx, ((t1, t2), body) in enumerate(zip(titles, bodies)):
         x0 = idx * panel_w
         cv2.rectangle(canvas, (x0, 0), (x0 + panel_w - 1, header_h - 1), (22, 26, 34), -1)
-        cv2.putText(canvas, t1, (x0 + 12, 21), cv2.FONT_HERSHEY_SIMPLEX, 0.45, (245, 248, 252), 1, cv2.LINE_AA)
-        cv2.putText(canvas, t2, (x0 + 12, 42), cv2.FONT_HERSHEY_SIMPLEX, 0.37, (140, 205, 250), 1, cv2.LINE_AA)
+        cv2.putText(canvas, t1, (x0 + 14, 21), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (245, 248, 252), 1, cv2.LINE_AA)
+        cv2.putText(canvas, t2, (x0 + 14, 42), cv2.FONT_HERSHEY_SIMPLEX, 0.39, (140, 205, 250), 1, cv2.LINE_AA)
         canvas[header_h:, x0 : x0 + panel_w] = body
         if idx > 0:
             cv2.line(canvas, (x0, 0), (x0, panel_h - 1), (45, 52, 64), 2)

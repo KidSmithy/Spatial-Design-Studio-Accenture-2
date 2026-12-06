@@ -11,9 +11,10 @@ import SpidleStageViewer from './SpidleStageViewer';
 import CambridgeStageViewer from './CambridgeStageViewer';
 import HuntingtonStageViewer from './HuntingtonStageViewer';
 import CivilStageViewer from './CivilStageViewer';
-import SoilStrataViewer, { HUNTINGTON_STRATA_METRICS } from './SoilStrataViewer';
+import { HUNTINGTON_STRATA_METRICS } from './SoilStrataViewer';
 import SoilLayersCard from './SoilLayersCard';
 import CivilVolumetricsPanel from './CivilVolumetricsPanel';
+import HuntingtonVolumetricsPanel from './HuntingtonVolumetricsPanel';
 import { FOCUS } from './ZoneCard';
 import { SITES_WITH_MODELS } from '../constants/siteModels';
 
@@ -582,7 +583,7 @@ function ModelsCard({ zone, milestone, timelineMilestones }) {
   // Week 1 is the baseline, so a side-by-side against itself adds nothing: the comparison starts from week 2
   const hasStages = (zone === 'spidle' || zone === 'cambridge' || zone === 'huntington' || zone === 'civil') && Number(milestone?.week) > 1;
   const hasModel = SITES_WITH_MODELS.includes(zone) && milestone?.week;
-  const hasVolumes = zone === 'civil' && milestone?.week;
+  const hasVolumes = (zone === 'civil' || zone === 'huntington') && milestone?.week;
   if (!hasStages && !hasModel && !hasVolumes) return null;
   return (
     <section aria-label="3D models" className={`${CARD} space-y-4`}>
@@ -599,7 +600,8 @@ function ModelsCard({ zone, milestone, timelineMilestones }) {
           <ModelViewer zone={zone} week={milestone.week} date={milestone.date} />
         </Suspense>
       )}
-      {hasVolumes && <CivilVolumetricsPanel week={milestone.week} />}
+      {hasVolumes && zone === 'civil' && <CivilVolumetricsPanel week={milestone.week} />}
+      {hasVolumes && zone === 'huntington' && <HuntingtonVolumetricsPanel week={milestone.week} />}
     </section>
   );
 }
@@ -849,13 +851,7 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
           {Number(milestone.week) > 1 && <BeforeAfterSlider milestone={milestone} baselineCameras={baselines.data?.cameras || []} zone={zone} />}
           <ModelsCard zone={zone} milestone={milestone} timelineMilestones={milestones} />
 
-          {/* Huntington only: soil layers for this week */}
-          {zone === 'huntington' && (
-            <section aria-label="Soil layers" className={`${CARD} space-y-3`}>
-              <CardHead title="Soil layers" sub="What each layer of the pit looked like this week" />
-              <SoilStrataViewer embedded={true} timeline={timeline} selectedDate={weekDate} mode={mode} onSelectDate={onSelectDate} />
-            </section>
-          )}
+          {/* Huntington only: compact weekly soil layers breakdown */}
           {zone === 'huntington' && milestones.length > 0 && (
             <SoilLayersCard milestones={milestones} latestWeek={milestones[milestones.length - 1].week} onOpenWeek={onSelectDate} />
           )}

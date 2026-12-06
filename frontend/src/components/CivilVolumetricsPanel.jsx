@@ -151,13 +151,14 @@ export default function CivilVolumetricsPanel({ week }) {
         <p className="text-[10px] font-mono text-muted">{disclosure}</p>
       </div>
 
-      {lightboxOpen && (
-        <ImageLightboxModal
-          imageUrl={heatmapUrl}
-          title={`${current.code} (${current.date}) — Zone 1 Dual-Camera 2D DEM Cut/Fill Map`}
-          onClose={() => setLightboxOpen(false)}
-        />
-      )}
+      <ImageLightboxModal
+        isOpen={lightboxOpen}
+        src={heatmapUrl}
+        title={`${current.code} (${current.date}) — Zone 1 Dual-Camera 2D DEM Cut/Fill Map`}
+        timestamp={current.date}
+        note={disclosure}
+        onClose={() => setLightboxOpen(false)}
+      />
     </section>
   );
 }
