@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import Header from '../components/Header';
 import MonthlyClaimCard from '../components/MonthlyClaimCard';
+import { PAYMENT_TASKS_BY_SITE, SIMULATED_PRICE_SITES } from '../components/monthlyPaymentConfig';
 import KpiRibbon from '../components/KpiRibbon';
 import VelocityCurve from '../components/VelocityCurve';
 import DualViewport from '../components/DualViewport';
@@ -112,9 +113,11 @@ export default function SiteConsole({ tab = 'overview' }) {
       <main className="flex-1 p-6 space-y-6 max-w-7xl mx-auto w-full">
         {tab === 'overview' && (
           <>
-            {siteId !== 'civil' && siteId !== 'huntington' && (
+            {PAYMENT_TASKS_BY_SITE[siteId] && (
               <MonthlyClaimCard
                 scans={timeline.data?.milestones}
+                tasks={PAYMENT_TASKS_BY_SITE[siteId]}
+                simulatedPrices={SIMULATED_PRICE_SITES.has(siteId)}
                 onViewEvidence={(scan) => {
                   handleSelectDate(scan.date);
                   navigate(
