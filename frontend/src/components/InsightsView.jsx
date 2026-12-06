@@ -288,19 +288,22 @@ function SummaryCard({ title, mode, narrative, onRegenerate, stats, compareText,
       )}
       {headline && <p className="mt-3 text-[19px] leading-snug font-bold">{headline}</p>}
       {execChanges.length > 0 && (
-        <ul className="mt-3 space-y-1.5 text-xs text-white/85">
+        <ul className="mt-3 space-y-2.5 text-xs text-white/85">
           {execChanges.slice(0, 3).map((item, idx) => {
             const isFin = item.category === 'FINANCIAL';
             return (
-              <li key={idx} className="flex items-start gap-2 leading-snug">
+              <li
+                key={idx}
+                className="flex flex-col items-start gap-2 leading-snug rounded-[28px] border border-lavender bg-white text-accent px-5 py-4 shadow-lg shadow-black/20"
+              >
                 <span
-                  className={`shrink-0 mt-0.5 rounded px-1.5 py-0.5 text-[10px] font-mono font-bold tracking-wide ${
-                    isFin ? 'bg-accent text-white' : 'bg-white/15 text-lavender'
+                  className={`shrink-0 rounded-full px-3 py-0.5 text-[10px] font-mono font-bold tracking-wide ${
+                    isFin ? 'bg-accent text-white' : 'bg-lavender/20 text-accent'
                   }`}
                 >
                   {item.category}
                 </span>
-                <span>{item.text}</span>
+                <span className="text-accent">{item.text}</span>
               </li>
             );
           })}
@@ -354,6 +357,7 @@ function SummaryCard({ title, mode, narrative, onRegenerate, stats, compareText,
 function WhatChangedCard({ mode, zone, milestone, refMilestone, priorClearance, currentClearance, changeVsRef, scrapingPct, comparisons, multiCamera, geometry }) {
   const [showSecondCam, setShowSecondCam] = useState(false);
   const isWeek = mode === 'week';
+  const sameMonth = !isWeek && refMilestone?.date?.slice(0, 7) === milestone?.date?.slice(0, 7);
   const labels = domainLabels(zone);
   const priorObs = cameraObservations(refMilestone);
   const curObs = cameraObservations(milestone);
@@ -398,7 +402,7 @@ function WhatChangedCard({ mode, zone, milestone, refMilestone, priorClearance, 
   return (
     <section aria-label="What changed" className={`${CARD} h-full flex flex-col`}>
       <CardHead
-        title={isWeek ? 'What changed since last week' : 'What changed since last month'}
+        title={isWeek ? 'What changed since last week' : sameMonth ? 'What changed this month' : 'What changed since last month'}
         info={`3D ${labels.sourceLabel} change between ${refMilestone ? `Week ${refMilestone.week}` : 'the previous check'} and Week ${milestone.week}. Scene notes come directly from the site cameras.`}
       >
         {(hasExtraPrior || hasExtraCur) && (
@@ -415,7 +419,7 @@ function WhatChangedCard({ mode, zone, milestone, refMilestone, priorClearance, 
       <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4 flex-1">
         <div className="rounded-2xl bg-canvas p-4">
           <p className="text-xs font-semibold text-muted">
-            {isWeek ? 'Last week' : 'Last month'}
+            {isWeek ? 'Last week' : sameMonth ? 'Start of month' : 'Last month'}
             {refMilestone ? ` · Week ${refMilestone.week} · ${dayMonth(refMilestone.date)}` : ''}
           </p>
           <p className="text-[26px] font-extrabold tabular-nums">
@@ -441,7 +445,7 @@ function WhatChangedCard({ mode, zone, milestone, refMilestone, priorClearance, 
         </div>
         <div className="rounded-2xl bg-accent/10 p-4">
           <p className="text-xs font-semibold text-accent-ink">
-            {isWeek ? 'This week' : 'This month'} · Week {milestone.week} · {dayMonth(milestone.date)}
+            {isWeek ? 'This week' : sameMonth ? 'End of month' : 'This month'} · Week {milestone.week} · {dayMonth(milestone.date)}
           </p>
           <p className="text-[26px] font-extrabold tabular-nums">
             {pct1(currentClearance)}{' '}
@@ -764,7 +768,10 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
         }))
   ).filter((f) => {
     if (!f.comparison || isBaseline(f)) return false;
-    return !['baseline reference.', 'baseline reference', 'baseline.'].includes(f.comparison.toLowerCase().trim());
+    const low = f.comparison.toLowerCase().trim();
+    if (['baseline reference.', 'baseline reference', 'baseline.', 'baseline frame.'].includes(low)) return false;
+    if (low.startsWith('no frame from a ') || low.startsWith('no prior ')) return false;
+    return true;
   });
 
   if (timeline.loading) return <div className={`${CARD} text-sm text-muted`}>Loading timeline…</div>;
