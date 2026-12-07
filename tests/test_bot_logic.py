@@ -1,8 +1,10 @@
 """Bot command logic on the in-memory store: whitelist access, queries, zones, flags, on-site reports."""
 import datetime
+from types import SimpleNamespace
 
 import pytest
 
+from backend.services.claim_service import ClaimService
 from backend.services.summary_service import SummaryService
 from backend.telegram_bot import formatting as fmt
 from backend.telegram_bot.logic import BotLogic, Sender
@@ -10,6 +12,14 @@ from tests.fakes import demo_store
 
 LEAD, RTO, STRANGER = 111, 333, 444
 TODAY = datetime.date(2026, 12, 2)
+
+
+def scan(week, date, clearance, scraped):
+    """A weekly scan as /api/timeline gives it (what Emma's monthly claim is calculated from)."""
+    return SimpleNamespace(week=week, date=date, clearance_percent=clearance, surface_scraped_pct=scraped)
+
+
+SCANS = {"demo": [scan(1, "2026-11-24", 10, 5), scan(2, "2026-12-01", 30, 20), scan(3, "2026-12-08", 50, 25)]}
 
 
 def dm(uid, name="User"):
@@ -20,7 +30,8 @@ def dm(uid, name="User"):
 def env():
     store = demo_store()
     store.sites["other"] = {**store.sites["demo"], "id": "other", "name": "Other Site"}
-    bot = BotLogic(store, SummaryService(store), lead_ids=[LEAD], today=lambda: TODAY)
+    bot = BotLogic(store, SummaryService(store), lead_ids=[LEAD], today=lambda: TODAY,
+                   claims=ClaimService(store, scans=lambda site_id: SCANS.get(site_id, [])))
     bot.handle(dm(LEAD, "Lead"), "start", [])                    # env id: added to the whitelist on first use
     store.add_lead_rto(RTO, "Rita", site_ids=["demo"])           # whitelisted for one site only
     return bot, store, store.photos
@@ -264,38 +275,86 @@ def test_cannot_see_or_act_on_other_sites_flags(env):
     assert other["status"] == "open"
 
 
-# ---- site updates (photos and notes not tied to a flag) -------------------------------------
+# ---- photos only go on flags (no general site updates) ----------------------------------------
 
-def test_photo_starts_a_site_update_tagged_with_zone_and_drawing(env):
+def test_photo_without_a_flag_is_not_saved_and_explains_how(env):
     bot, store, photos = env
-    ask = bot.take_photo(dm(RTO, "Rita"), b"p1", "slab poured", "a1")
-    assert "Which zone?" in ask.reply and "upzone demo-z2" in str(ask.buttons) and "upzone -" in str(ask.buttons)
-    assert bot.take_photo(dm(RTO), b"p2", None, "a2").reply is None               # album: second photo added quietly
-    ref = bot.handle(dm(RTO), "upzone", ["demo-z2"])
-    assert "Drawing or item number?" in ref.reply
-    r = bot.take_text(dm(RTO, "Rita"), "dwg 204")
-    assert "Site update saved" in r.reply and "2 photos" in r.reply and "Zone 2" in r.reply and "DWG-204" in r.reply
-    assert [(u["zone_id"], u["drawing_ref"], u["note"], u["flag_id"]) for u in store.uploads] == \
-        [("demo-z2", "DWG-204", "slab poured", None)] * 2
-    assert len(photos) == 2 and [n.chat_id for n in r.notify] == [LEAD]
+    r = bot.take_photo(dm(RTO, "Rita"), b"p1", "slab poured", "a1")
+    assert "open a flag" in r.reply and "/flag" in r.reply
+    assert not store.uploads and not photos
+    assert "Unknown command" in bot.handle(dm(RTO), "update", ["z1", "hoarding"]).reply
 
 
-def test_lead_with_two_sites_picks_the_site_first(env):
+# ---- progress summary: sites still in progress only -----------------------------------------
+
+def test_finished_sites_are_left_out_of_the_site_list(env):
     bot, store, _ = env
-    ask = bot.take_photo(dm(LEAD), b"x", "DWG-7 kerb laid", "b1")
-    assert "which site?" in ask.reply and "upsite other" in str(ask.buttons)
-    bot.handle(dm(LEAD), "upsite", ["other"])
-    r = bot.handle(dm(LEAD), "upzone", ["-"])                       # caption already had the drawing number
-    assert "whole site" in r.reply and store.uploads[0]["drawing_ref"] == "DWG-7" and store.uploads[0]["site_id"] == "other"
+    store.progress.append({**store.progress[-1], "site_id": "other", "week": 1, "progress_percent": 100, "delta_percent": 100})
+    r = bot.handle(dm(LEAD), "sites", [])
+    assert "Demo Site" in r.reply and "<b>40%</b> done" in r.reply and "Other Site" not in r.reply
+    assert "1 finished site not shown" in r.reply and r.buttons == [[("🏗 Demo Site", "status demo")]]
 
 
-def test_text_only_site_update(env):
+def test_all_sites_finished():
+    assert "All your sites are finished" in fmt.sites_list([], completed=2)
+
+
+# ---- finance: the monthly claim, recommended or questioned ----------------------------------
+
+def test_claim_shows_emmas_monthly_numbers(env):
+    bot, _, _ = env
+    r = bot.handle(dm(RTO), "finance", [])
+    # December: start = last scan before December (24 Nov), end = last December scan (8 Dec)
+    assert "Monthly claim · December 2026" in r.reply and "24 Nov → 08 Dec" in r.reply and "month still running" in r.reply
+    assert "Structure clearance" in r.reply and "10% → 50%  (+40 pts)  <b>S$288,000</b>" in r.reply
+    assert "Debris / scraping" in r.reply and "S$96,000" in r.reply
+    assert "Claim to date: S$384,000" in r.reply and "Not reviewed yet" in r.reply and "releases money" in r.reply
+    flat = [d for row in r.buttons for _, d in row]
+    assert "claimok demo 2026-12" in flat and "claimq demo 2026-12" in flat and "finance demo 2026-11" in flat
+    assert all(len(d.encode()) <= 64 for d in flat)
+    nov = bot.handle(dm(RTO), "finance", ["2026-11"])
+    assert "November 2026" in nov.reply and "Claim this month: S$0" in nov.reply and "counts from its first scan" in nov.reply
+
+
+def test_recommend_asks_to_confirm_then_saves_and_tells_the_other_rtos(env):
     bot, store, _ = env
-    r = bot.handle(dm(RTO), "update", ["z1", "ITEM-12", "hoarding", "repaired"])
-    assert "Site update saved" in r.reply and "(note)" in r.reply
-    [u] = store.uploads
-    assert (u["zone_id"], u["drawing_ref"], u["note"], u["storage_path"]) == ("demo-z1", "ITEM-12", "hoarding repaired", None)
-    assert "send a photo" in bot.handle(dm(RTO), "update", []).reply
+    ask = bot.handle(dm(RTO), "claimok", ["demo", "2026-12"])
+    assert "Recommend <b>S$384,000</b>" in ask.reply and not getattr(store, "claim_reviews", [])
+    r = bot.handle(dm(RTO, "Rita"), "claimok", ["demo", "2026-12", "yes"])
+    [rev] = store.claim_reviews
+    assert (rev["decision"], rev["amount_sgd"], rev["actor_name"], rev["source"], rev["period_end"]) == \
+        ("recommended", 384_000, "Rita", "telegram", "2026-12-08")
+    assert "Saved to the dashboard, 1 other Lead RTO told" in r.reply and "✅ <b>Recommended</b> by Rita" in r.reply
+    assert "claimok" not in str(r.buttons) and "claimq demo 2026-12" in str(r.buttons)   # can still change their mind
+    assert [n.chat_id for n in r.notify] == [LEAD] and "S$384,000" in r.notify[0].text
+
+
+def test_question_needs_a_reason(env):
+    bot, store, _ = env
+    ask = bot.handle(dm(RTO), "claimq", ["demo", "2026-12"])
+    assert "What is wrong" in ask.reply
+    r = bot.take_text(dm(RTO, "Rita"), "slab not poured in the east bay")
+    [rev] = store.claim_reviews
+    assert rev["decision"] == "questioned" and rev["reason"] == "slab not poured in the east bay"
+    assert "❓ <b>Questioned</b>" in r.reply and "east bay" in r.reply
+
+
+def test_new_scans_after_a_review_are_pointed_out(env):
+    bot, store, _ = env
+    bot.handle(dm(RTO), "claimok", ["demo", "2026-12", "yes"])
+    SCANS["demo"].append(scan(4, "2026-12-15", 60, 30))
+    try:
+        r = bot.handle(dm(RTO), "finance", ["2026-12"])
+        assert "New scans changed the claim since then (it was S$384,000)" in r.reply
+        assert "claimok demo 2026-12" in str(r.buttons)               # can recommend the new amount
+    finally:
+        SCANS["demo"].pop()
+
+
+def test_claim_for_a_month_without_scans(env):
+    bot, _, _ = env
+    assert "No scans in 2025-01" in bot.handle(dm(RTO), "finance", ["2025-01"]).reply
+    assert "no weekly scans yet" in bot.handle(dm(LEAD), "finance", ["other"]).reply
 
 
 def test_strangers_photos_are_refused(env):
@@ -365,12 +424,6 @@ def test_short_flag_lines():
              "message": "No measurable progress for 52 weeks (weeks 5-56, 2025-01-01 to 2025-12-31); still at 8.0%."}
     assert fmt.flag_short(stall) == "🟠 Wk 5 · No progress for 52 weeks, stuck at 8%"
     assert fmt.money(129000.0) == "S$129,000" and fmt.money(12.5) == "S$12.50" and fmt.money(None) == "not measured"
-
-
-def test_finished_sites_say_completed():
-    site = lambda pct: {"name": "S", "latest": {"progress_percent": pct}}
-    text = fmt.sites_list([site(100.0), site(8.0)])
-    assert "✅ <b>Completed</b>" in text and "<b>8%</b> done" in text and "100%" not in text
 
 
 def test_html_is_escaped():

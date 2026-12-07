@@ -35,14 +35,14 @@ MAX_LEN = 4000  # Telegram's limit is 4096
 
 # The command menu shown next to the message box in Telegram.
 COMMANDS = [
+    ("sites", "Sites still in progress"),
     ("status", "Latest progress, confidence and flags"),
+    ("flags", "Open flags; tap one to acknowledge, dispute, defer or resolve"),
+    ("finance", "This month's claim: recommend or question it"),
+    ("zone", "One zone's progress and flags, e.g. /zone 2"),
     ("week", "One week's summary, e.g. /week 4"),
     ("compare", "What changed between two weeks (blank = whole project)"),
-    ("zone", "One zone's progress and flags, e.g. /zone 2"),
-    ("flags", "Open flags; tap one to acknowledge, dispute, defer or resolve"),
-    ("sites", "Your sites"),
     ("flag", "Report a new issue, e.g. /flag z3 debris at gate"),
-    ("update", "Site note, e.g. /update z2 DWG-104 slab poured (or just send a photo)"),
     ("help", "How to use this bot"),
 ]
 
@@ -196,7 +196,7 @@ class BotRuntime:
         await self._deliver(update, result, "flag")
 
     async def on_photo(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-        """Any other photo: evidence for the flag being worked on, or a new site update."""
+        """Any other photo: evidence for the flag being worked on (photos are only kept on flags)."""
         msg = update.effective_message
         if update.effective_user is None:
             return
@@ -260,9 +260,9 @@ class BotRuntime:
         log.error("Bot handler failed", exc_info=context.error)
         if isinstance(update, Update) and update.effective_chat and update.effective_chat.type == ChatType.PRIVATE:
             text = "⚠️ Something went wrong handling that. It has been logged; please try again."
-            if "flag_updates" in str(context.error) or "resolved_by_name" in str(context.error):
-                text = ("⚠️ Resolving and notes are not set up yet: the database is missing the flag_updates table. "
-                        "Run supabase/migrations/20261124000001_flag_updates.sql in the Supabase SQL Editor.")
+            if "claim_reviews" in str(context.error):
+                text = ("⚠️ Claim reviews are not set up yet: the database is missing the claim_reviews table. "
+                        "Run supabase/migrations/20261207000001_claim_reviews.sql in the Supabase SQL Editor.")
             try:
                 await self.send(update.effective_chat.id, text, None, "error")
             except Exception:

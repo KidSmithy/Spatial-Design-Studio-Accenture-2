@@ -3,9 +3,13 @@ What every bot command does, independent of Telegram: a command, its arguments a
 in; the reply (and any message to another user, e.g. an approval) comes out.
 backend/telegram_bot/app.py adapts this to python-telegram-bot and logs every query to audit_log.
 
-The bot is a private-chat tool for the Lead RTO on site: it answers questions about site and zone
-progress, AI confidence and flags from the stored measurements, and it carries the flag workflow,
-which the dashboard shows too. It has no payment features and does not post to groups.
+The bot is a private-chat tool for the Lead RTO on site, with three jobs:
+  progress   a quick summary of the sites still in progress (finished sites are left out)
+  flags      the open flags from Supabase, and the workflow on them (acknowledge, dispute, defer,
+             resolve), written back to Supabase and shown on the dashboard
+  finance    the monthly contractor claim (Emma's monthly payment, see claim_service), which the
+             RTO recommends for certification or questions; a QS certifies, nothing releases money
+It does not post to groups.
 
 Access: only Telegram ids in the lead_rtos table (active) can use it; everyone else gets a short
 "not authorised" reply. Ids in LEAD_RTO_TELEGRAM_IDS are added to the table on first use.
@@ -18,12 +22,13 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from backend.config import settings
-from backend.services.flag_service import FlagError, FlagService, Notice, actions_for, drawing_ref
+from backend.services.claim_service import ClaimError, ClaimService
+from backend.services.flag_service import FlagError, FlagService, Notice, actions_for
 from backend.services.site_store import SiteStore
 from backend.services.summary_service import NotFound, SummaryService
 from backend.telegram_bot import formatting as fmt
 
-HIDDEN_FLAG_TYPES = ("payment_mismatch",)     # payment checks stay on the dashboard, not in the bot
+HIDDEN_FLAG_TYPES = ("payment_mismatch",)     # the old per-week payment checks stay on the dashboard
 
 
 class BotError(Exception):
@@ -69,14 +74,14 @@ def notice_message(n: Notice) -> Outgoing:
 AWAIT_SECONDS = 15 * 60            # how long a "type the reason / send a photo" prompt waits
 ACTION_LABEL = {"acknowledge": "👍 Acknowledge", "dispute": "❌ Dispute", "defer": "⏸ Defer", "resolve": "✅ Resolve"}
 # Button taps that continue a prompt instead of cancelling it
-CONTINUES = ("nodval", "deferdate", "upsite", "upzone", "upref")
+CONTINUES = ("nodval", "deferdate")
 
 
 @dataclass
 class Pending:
     """What the bot asked this user for: the next text, photo or button tap answers it."""
     kind: str                       # dispute_reason | dispute_value | defer_date | defer_reason | resolve | note
-                                    # | update_site | update_zone | update_ref
+                                    # | claim_reason
     flag_id: Optional[int]
     site_id: Optional[str]
     data: dict
@@ -103,12 +108,14 @@ def _int(token: str, what: str) -> int:
 
 class BotLogic:
     def __init__(self, store: SiteStore, summaries: SummaryService,
-                 lead_ids: Optional[Sequence[int]] = None, today: Callable[[], datetime.date] = datetime.date.today):
+                 lead_ids: Optional[Sequence[int]] = None, today: Callable[[], datetime.date] = datetime.date.today,
+                 claims: Optional[ClaimService] = None):
         self.store = store
         self.summaries = summaries
         self.lead_ids = list(lead_ids) if lead_ids is not None else lead_ids_from_env()
         self.today = today
         self.flag_service = FlagService(store)
+        self.claims = claims or ClaimService(store)
         self.last_site: Dict[int, str] = {}   # user -> site last asked about (in memory; resets on restart)
         self.awaiting: Dict[int, Pending] = {}  # user -> what the bot asked them for
 
@@ -215,10 +222,17 @@ class BotLogic:
 
     # ---- queries ----------------------------------------------------------------------------
 
+    @staticmethod
+    def _finished(site: dict) -> bool:
+        return bool(site["latest"]) and site["latest"]["progress_percent"] >= settings.ANOMALY_COMPLETE_PCT
+
     def sites(self, s: Sender) -> Result:
+        """The sites still in progress; finished sites are only counted."""
         u = self._require(s)
-        sites = self.summaries.sites(self.site_ids_for(u))
-        return Result(fmt.sites_list(sites), buttons=[[(f"🏗 {x['name']}", f"status {x['id']}")] for x in sites])
+        every = self.summaries.sites(self.site_ids_for(u))
+        sites = [x for x in every if not self._finished(x)]
+        return Result(fmt.sites_list(sites, completed=len(every) - len(sites)),
+                      buttons=[[(f"🏗 {x['name']}", f"status {x['id']}")] for x in sites])
 
     def status(self, s: Sender, args: List[str]) -> Result:
         u = self._require(s)
@@ -236,7 +250,7 @@ class BotLogic:
             latest, first = overview["latest"]["week"], self._weeks(sid)[0]
             week_row = [(f"📅 Week {latest}", f"week {sid} {latest}")] \
                 + ([(f"🔍 Week {first} → {latest}", f"compare {sid} {first} {latest}")] if first != latest else [])
-        buttons = self._rows([(f"🚩 All flags ({len(flags)})", f"flags {sid}")],
+        buttons = self._rows([(f"🚩 All flags ({len(flags)})", f"flags {sid}"), ("💰 Monthly claim", f"finance {sid}")],
                              *[zone_taps[i:i + 3] for i in range(0, len(zone_taps), 3)],
                              week_row, self._home_row(u, sid, overview=False))
         return Result(fmt.status(overview, flags), site_id=sid, buttons=buttons)
@@ -482,8 +496,9 @@ class BotLogic:
                 return self._act(s, u, flag, "resolve", reason=text)
             if p.kind == "note":
                 return self._act(s, u, flag, "note", reason=text)
-            if p.kind == "update_ref":
-                return self._finish_update(s, u, p, ref=text)
+            if p.kind == "claim_reason":
+                site, _ = self.resolve_site(s, u, [p.site_id])
+                return self._review(s, u, site, p.data["month"], "questioned", text)
             raise BotError("Tap one of the buttons above first.")
         except BotError as exc:
             if not isinstance(exc, NotAuthorised):          # let them try again
@@ -493,7 +508,7 @@ class BotLogic:
 
     def take_photo(self, s: Sender, data: bytes, caption: Optional[str] = None,
                    file_id: Optional[str] = None) -> Result:
-        """A photo without a /flag caption: evidence for the flag being worked on, or a new site update."""
+        """A photo without a /flag caption: evidence for the flag being worked on. Photos are only kept on flags."""
         try:
             u = self._require(s)
         except NotAuthorised as exc:
@@ -515,12 +530,7 @@ class BotLogic:
                                   buttons=[[("Cancel", f"view {flag['id']}")]])
                 return Result(fmt.photo_saved_for_note(flag, n), site_id=flag["site_id"],
                               buttons=[[("Done", f"view {flag['id']}")]])
-            if p is not None and p.kind.startswith("update_"):   # more photos of an album: add quietly
-                p.data["photos"].append((data, file_id))
-                if caption and not p.data.get("note"):
-                    p.data["note"] = caption
-                return Result(None)
-            return self._start_update(s, u, [(data, file_id)], caption)
+            return Result(fmt.loose_photo())
         except BotError as exc:
             return Result(f"⚠️ {exc}")
 
@@ -536,94 +546,74 @@ class BotLogic:
             raise BotError(f"The photo could not be stored ({fmt.e(type(exc).__name__)}). Nothing was saved; "
                            "send it again.")
 
-    # ---- site updates: photos and notes not tied to a flag --------------------------------
+    # ---- finance: the monthly claim, recommended or questioned by the RTO -------------------
 
-    def _start_update(self, s: Sender, u: dict, photos: list, note: Optional[str]) -> Result:
-        allowed = self.site_ids_for(u)
-        sid = self.last_site.get(s.user_id) if self.last_site.get(s.user_id) in allowed else \
-            (allowed[0] if len(allowed) == 1 else None)
-        data = {"photos": photos, "note": note}
-        if sid is None:
-            sites = {x["id"]: x["name"] for x in self.store.list_sites()}
-            taps = [(f"🏗 {sites[x]}", f"upsite {x}") for x in allowed]
-            return self._ask(s, "update_site", None, fmt.ask_update_site(), [taps[i:i + 2] for i in range(0, len(taps), 2)],
-                             **data)
-        return self._ask_zone(s, sid, data)
+    def _claim(self, site_id: str, month: Optional[str] = None):
+        if month is not None and not re.fullmatch(r"\d{4}-\d{2}", month):
+            raise BotError("Month must look like 2026-12.")
+        try:
+            return self.claims.claim(site_id, month)
+        except ClaimError as exc:
+            raise BotError(str(exc))
 
-    def _ask_zone(self, s: Sender, site_id: str, data: dict) -> Result:
-        site = self.store.get_site(site_id)
-        taps = [(f"📍 {z['name']}", f"upzone {z['id']}") for z in self.store.list_zones(site_id)]
-        rows = [taps[i:i + 3] for i in range(0, len(taps), 3)] + [[("Whole site", "upzone -")]]
-        return self._ask(s, "update_zone", None, fmt.ask_update_zone(site["name"], len(data["photos"])), rows,
-                         site_id=site_id, **data)
+    def _claim_card(self, u: dict, site: dict, c, header: str = "") -> Result:
+        sid, i = site["id"], c.months.index(c.month)
+        nav = ([(f"‹ {fmt.month_short(c.months[i - 1])}", f"finance {sid} {c.months[i - 1]}")] if i > 0 else []) \
+            + ([(f"{fmt.month_short(c.months[i + 1])} ›", f"finance {sid} {c.months[i + 1]}")] if i + 1 < len(c.months) else [])
+        decided = c.review["decision"] if c.review and not c.changed_since_review else None
+        acts = ([("✅ Recommend", f"claimok {sid} {c.month}")] if decided != "recommended" else []) \
+            + ([("❓ Question", f"claimq {sid} {c.month}")] if decided != "questioned" else [])
+        return Result(header + fmt.claim_card(site["name"], c), site_id=sid,
+                      buttons=self._rows(acts, nav, self._home_row(u, sid)))
 
-    def update_site(self, s: Sender, args: List[str]) -> Result:
-        u = self._require(s)
-        p = self._pending(s, kind="update_site")
-        if not args or args[0] not in self.site_ids_for(u):
-            raise BotError("Pick one of your sites.")
-        self.last_site[s.user_id] = args[0]
-        return self._ask_zone(s, args[0], p.data)
-
-    def update_zone(self, s: Sender, args: List[str]) -> Result:
-        u = self._require(s)
-        p = self._pending(s, kind="update_zone")
-        zones = {z["id"]: z for z in self.store.list_zones(p.site_id)}
-        zone = zones.get(args[0]) if args and args[0] != "-" else None
-        if args and args[0] != "-" and zone is None:
-            raise BotError("Pick a zone from the buttons.")
-        p.data["zone_id"] = zone["id"] if zone else None
-        ref, note = drawing_ref(p.data.get("note"))
-        if ref:                                            # the caption already names a drawing
-            p.data["note"] = note
-            return self._finish_update(s, u, p, ref=ref)
-        return self._ask(s, "update_ref", None, fmt.ask_update_ref(), [[("Skip", "upref -")]],
-                         site_id=p.site_id, **p.data)
-
-    def update_ref(self, s: Sender, args: List[str]) -> Result:
-        u = self._require(s)
-        p = self._pending(s, kind="update_ref")
-        return self._finish_update(s, u, p, ref=None if not args or args[0] == "-" else " ".join(args))
-
-    def _finish_update(self, s: Sender, u: dict, p: Pending, ref: Optional[str]) -> Result:
-        self.awaiting.pop(s.user_id, None)
-        site = self.store.get_site(p.site_id)
-        zone_id, note = p.data.get("zone_id"), (p.data.get("note") or "").strip() or None
-        ref = ref.strip().upper().replace(" ", "-") if ref else None
-        name = u["name"] or s.name
-        if p.data["photos"]:
-            for data, file_id in p.data["photos"]:
-                self._store_photo(s, u, data, file_id, site_id=p.site_id, zone_id=zone_id, note=note, drawing=ref or "")
-        else:
-            try:
-                self.flag_service.add_site_note(p.site_id, note or "", name, "telegram", zone_id=zone_id,
-                                                drawing=ref or "", telegram_user_id=s.user_id)
-            except FlagError as exc:
-                raise BotError(str(exc))
-        zones = {z["id"]: z["name"] for z in self.store.list_zones(p.site_id)}
-        zname, n = zones.get(zone_id), len(p.data["photos"])
-        others = [x for x in self.store.list_lead_rtos(p.site_id) if x["telegram_user_id"] != s.user_id]
-        notify = [Outgoing(x["telegram_user_id"], fmt.site_update_notice(site["name"], name, zname, n, note), p.site_id)
-                  for x in others]
-        back = [(f"‹ {zname}", f"zone {p.site_id} {zone_id}")] if zone_id else []
-        return Result(fmt.update_saved(site["name"], zname, ref, n, note), site_id=p.site_id, notify=notify,
-                      buttons=self._rows(back + self._home_row(u, p.site_id)))
-
-    def update(self, s: Sender, args: List[str]) -> Result:
-        """/update [site] [zone] note: a text-only site update."""
+    def finance(self, s: Sender, args: List[str]) -> Result:
+        """/finance [site] [YYYY-MM]: the monthly claim, the latest month by default."""
         u = self._require(s)
         site, rest = self.resolve_site(s, u, args)
-        zone = None
-        if rest and re.match(r"(?i)^(z|zone)\d+$", rest[0]):
-            zone = self._zone(site, rest.pop(0))
-        if not rest:
-            return Result("📷 To post a site update, send a photo (a caption is saved with it).\n"
-                          "Or type <code>/update z2 DWG-104 crack along slab edge</code> for a note only.")
-        p = Pending("update_ref", None, site["id"], {"photos": [], "note": " ".join(rest),
-                                                      "zone_id": zone["id"] if zone else None}, time.time())
-        ref, note = drawing_ref(p.data["note"])
-        p.data["note"] = note
-        return self._finish_update(s, u, p, ref=ref)
+        return self._claim_card(u, site, self._claim(site["id"], rest[0] if rest else None))
+
+    def _site_month(self, s: Sender, u: dict, args: List[str]) -> Tuple[dict, str]:
+        if len(args) < 2:
+            raise BotError("That button has expired. Open /finance again.")
+        site, _ = self.resolve_site(s, u, [args[0]])
+        return site, args[1]
+
+    def claim_recommend(self, s: Sender, args: List[str]) -> Result:
+        """First tap asks to confirm (showing the amount); the 'yes' tap records it."""
+        u = self._require(s)
+        site, month = self._site_month(s, u, args)
+        c = self._claim(site["id"], month)
+        if args[2:3] != ["yes"]:
+            return Result(fmt.ask_recommend(site["name"], c), site_id=site["id"],
+                          buttons=[[("✅ Yes, recommend", f"claimok {site['id']} {month} yes"),
+                                    ("Cancel", f"finance {site['id']} {month}")]])
+        return self._review(s, u, site, month, "recommended")
+
+    def claim_question(self, s: Sender, args: List[str]) -> Result:
+        u = self._require(s)
+        site, month = self._site_month(s, u, args)
+        c = self._claim(site["id"], month)
+        reason = " ".join(args[2:]).strip()
+        if reason:                                      # /claimq huntington 2026-12 slab not poured
+            return self._review(s, u, site, month, "questioned", reason)
+        self.awaiting[s.user_id] = Pending("claim_reason", None, site["id"], {"month": month}, time.time() + AWAIT_SECONDS)
+        return Result(fmt.ask_claim_question(site["name"], c), site_id=site["id"],
+                      buttons=[[("Cancel", f"finance {site['id']} {month}")]])
+
+    def _review(self, s: Sender, u: dict, site: dict, month: str, decision: str, reason: Optional[str] = None) -> Result:
+        try:
+            c = self.claims.review(site["id"], month, decision, u["name"] or s.name, "telegram", reason=reason,
+                                   telegram_user_id=s.user_id)
+        except ClaimError as exc:
+            raise BotError(str(exc))
+        others = [x for x in self.store.list_lead_rtos(site["id"]) if x["telegram_user_id"] != s.user_id]
+        told = len(others)
+        header = "✔️ <i>Saved to the dashboard" + (f", {told} other Lead RTO{'s' if told != 1 else ''} told" if told else "") \
+            + "</i>\n\n"
+        r = self._claim_card(u, site, c, header)
+        r.notify = [Outgoing(x["telegram_user_id"], fmt.claim_notice(site["name"], c), site["id"],
+                             buttons=[[("💰 Open claim", f"finance {site['id']} {month}")]]) for x in others]
+        return r
 
     # ---- on-site reports: a new flag raised by the Lead RTO --------------------------------
 
@@ -673,8 +663,8 @@ class BotLogic:
             "defer": lambda: self.defer(s, args), "deferdate": lambda: self.defer_date(s, args),
             "resolve": lambda: self.resolve(s, args),
             "note": lambda: self.add_to(s, args), "addto": lambda: self.add_to(s, args),
-            "update": lambda: self.update(s, args), "upsite": lambda: self.update_site(s, args),
-            "upzone": lambda: self.update_zone(s, args), "upref": lambda: self.update_ref(s, args),
+            "finance": lambda: self.finance(s, args), "claim": lambda: self.finance(s, args),
+            "claimok": lambda: self.claim_recommend(s, args), "claimq": lambda: self.claim_question(s, args),
             "cancel": lambda: Result("OK, cancelled."),
         }
         if command not in CONTINUES:

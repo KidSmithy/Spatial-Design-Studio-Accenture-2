@@ -192,15 +192,19 @@ def _progress_word(pct: float) -> str:
     return "✅ <b>Completed</b>" if pct >= 99.95 else f"<b>{num(pct)}%</b> done"
 
 
-def sites_list(sites: Sequence[dict]) -> str:
+def sites_list(sites: Sequence[dict], completed: int = 0) -> str:
+    """Sites still in progress; finished ones are only counted."""
+    done = f"\n<i>✅ {completed} finished site{'s' if completed != 1 else ''} not shown.</i>" if completed else ""
     if not sites:
-        return "No sites are assigned to you yet. Ask the project admin."
-    lines = ["<b>Your sites</b>", ""]
+        return ("All your sites are finished. ✅" + done) if completed else \
+            "No sites are assigned to you yet. Ask the project admin."
+    lines = ["<b>Sites in progress</b>", ""]
     for s in sites:
         l = s["latest"]
-        lines.append(f"🏗 {e(s['name'])}  ·  {_progress_word(l['progress_percent'])}" if l
-                     else f"🏗 {e(s['name'])}  ·  not measured")
-    lines += ["", "Tap a site 👇"]
+        lines.append(f"🏗 {e(s['name'])}" if not l else
+                     f"🏗 {e(s['name'])}\n     <b>{num(l['progress_percent'])}%</b> done · week {l['week']} "
+                     f"({signed(l['delta_percent'])})")
+    lines += ["", "Tap a site 👇" + done]
     return "\n".join(lines)
 
 
@@ -328,25 +332,83 @@ def photo_saved_for_note(f: dict, photos: int) -> str:
     return f"📷 Saved to #{f['id']} ({photos} photo{'s' if photos != 1 else ''}). Send more, or tap Done."
 
 
-def ask_update_site() -> str:
-    return "📷 Site update: which site? 👇"
+def loose_photo() -> str:
+    return ("📷 To save a photo, open a flag and tap <b>📷 Photo / note</b> (or <b>✅ Resolve</b>), then send it.\n"
+            "To report a new issue, send the photo with a caption like <code>/flag z2 debris at gate</code>.")
 
 
-def ask_update_zone(site_name: str, photos: int) -> str:
-    what = f"{photos} photo{'s' if photos != 1 else ''}" if photos else "Note"
-    return f"📷 Site update · {e(site_name)}\n{what} ready. Which zone? 👇"
+# ---- monthly claim (finance) ------------------------------------------------------------------
+
+def sgd(n: float) -> str:
+    return f"S${round(n):,}"
 
 
-def ask_update_ref() -> str:
-    return "Drawing or item number? Type it (e.g. <code>DWG-104</code>) 👇\n<i>or tap Skip</i>"
+def month_name(month: str) -> str:
+    return datetime.date.fromisoformat(month + "-01").strftime("%B %Y")
 
 
-def update_saved(site_name: str, zone_name: Optional[str], drawing: Optional[str], photos: int,
-                 note: Optional[str]) -> str:
-    parts = [e(site_name), e(zone_name) if zone_name else "whole site"] + ([e(drawing)] if drawing else [])
-    what = f"{photos} photo{'s' if photos != 1 else ''}" if photos else "note"
-    return (f"📍 <b>Site update saved</b> ({what})\n<i>{' · '.join(parts)}</i>"
-            + (f"\n“{e(note)}”" if note else "") + "\n\nOn the dashboard now.")
+def month_short(month: str) -> str:
+    return datetime.date.fromisoformat(month + "-01").strftime("%b %Y")
+
+
+REVIEW = {"recommended": "✅ <b>Recommended</b>", "questioned": "❓ <b>Questioned</b>"}
+
+
+def review_line(r: Optional[dict]) -> List[str]:
+    if r is None:
+        return ["⏳ Not reviewed yet"]
+    where = "Telegram" if r["source"] == "telegram" else "dashboard"
+    lines = [f"{REVIEW[r['decision']]} by {e(r['actor_name'])} ({where}), {day(r['created_at'])}"]
+    if r.get("reason"):
+        lines.append(f"     <i>“{e(r['reason'])}”</i>")
+    return lines
+
+
+def claim_card(site_name: str, c) -> str:
+    """c: claim_service.Claim."""
+    f = c.financials
+    lines = [f"💰 <b>Monthly claim · {month_name(c.month)}</b>", f"<i>{e(site_name)}</i>",
+             f"{day(c.start.date)} → {day(c.end.date)} · week {c.start.week} to {c.end.week}"
+             + (" · <i>month still running</i>" if c.in_progress else ""), ""]
+    for t in f.tasks:
+        done = f"{num(t.start_pct)}% → {num(t.end_pct)}%  ({signed(t.progress_pts)} pts)"
+        lines += [f"<b>{e(t.label)}</b>", f"{done}  <b>{sgd(t.earned_sgd)}</b>"]
+    lines += ["", f"💵 <b>{'Claim to date' if c.in_progress else 'Claim this month'}: {sgd(f.earned_this_month_sgd)}</b>",
+              f"Earned so far {sgd(f.cumulative_earned_sgd)} of {sgd(f.contract_total_sgd)} ({num(f.cumulative_earned_pct)}%)"]
+    dipped = [t.label for t in f.tasks if t.dipped]
+    if dipped:
+        lines.append(f"⚠️ {e(' and '.join(dipped))} measured lower than before, so valued at S$0. Check the scans.")
+    if f.is_simulated:
+        lines.append("⚠️ <i>Simulated prices: the real contract figures are not in yet.</i>")
+    if not c.start_is_previous_month:
+        lines.append("<i>No scan before this month, so progress counts from its first scan.</i>")
+    lines += [""] + review_line(c.review)
+    if c.changed_since_review:
+        lines.append(f"⚠️ New scans changed the claim since then (it was {sgd(float(c.review['amount_sgd']))}).")
+    lines += ["", "<i>You recommend; a QS certifies. Nothing here releases money.</i>"]
+    return "\n".join(lines)
+
+
+def ask_recommend(site_name: str, c) -> str:
+    return (f"Recommend <b>{sgd(c.total)}</b> for {month_name(c.month)} on {e(site_name)} for certification?\n"
+            "<i>It goes to the dashboard for the QS; it does not release money.</i>")
+
+
+def ask_claim_question(site_name: str, c) -> str:
+    return (f"❓ What is wrong with the {month_name(c.month)} claim ({sgd(c.total)}) on {e(site_name)}?\n"
+            "Type it 👇 <i>e.g. slab not poured yet in the east bay</i>")
+
+
+def claim_notice(site_name: str, c) -> str:
+    """Telegram message to the site's other Lead RTOs when someone reviews a claim."""
+    r = c.review
+    where = "Telegram" if r["source"] == "telegram" else "dashboard"
+    icon, word = REVIEW[r["decision"]].split(" ", 1)
+    lines = [f"{icon} {word} by {e(r['actor_name'])} ({where})", f"<i>{e(site_name)}</i>", "",
+             f"💰 {month_name(c.month)} claim: <b>{sgd(float(r['amount_sgd']))}</b>"]
+    if r.get("reason"):
+        lines.append(f"<i>“{e(r['reason'])}”</i>")
+    return "\n".join(lines)
 
 
 def flag_notice(site_name: str, f: dict, ev: dict) -> str:
@@ -360,13 +422,6 @@ def flag_notice(site_name: str, f: dict, ev: dict) -> str:
     if ev.get("reason") and ev["action"] != "report":
         lines.append(f"<i>“{e(ev['reason'])}”</i>")
     return "\n".join(lines)
-
-
-def site_update_notice(site_name: str, author: str, zone_name: Optional[str], photos: int,
-                       note: Optional[str]) -> str:
-    what = f"{photos} photo{'s' if photos != 1 else ''}" if photos else "a note"
-    return (f"📷 <b>Site update</b> from {e(author)}: {what}\n<i>{e(site_name)} · "
-            f"{e(zone_name) if zone_name else 'whole site'}</i>" + (f"\n“{e(note)}”" if note else ""))
 
 
 def compare(site_name: str, a: dict, b: dict, flags_between: Sequence[dict]) -> str:
@@ -392,13 +447,13 @@ HELP = """<b>Ask me about your sites</b>
 Tap the buttons, or just type a question:
 <i>how far is spidle in week 4?</i>
 
-/sites · pick a site
+/sites · sites still in progress
 /status · latest numbers, then tap a zone
+/flags · open issues, tap one to act on it
+/finance · this month's claim: ✅ recommend or ❓ question it
 /zone 2 · one zone's progress and flags
 /week 4 · one week
 /compare 2 6 · what changed, week 2 → 6
-/flags · open issues, tap one to act on it
 /flag z3 note · report a new issue 📷
-📷 send a photo · post a site update
 
 On a flag: 👍 acknowledge · ❌ dispute · ⏸ defer · ✅ resolve (note + photo)"""
