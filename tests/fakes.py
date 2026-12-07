@@ -113,6 +113,18 @@ class FakeStore:
     def photo_urls(self, paths, expires_s: int = 3600) -> Dict[str, str]:
         return {p: f"https://signed.example/{p}" for p in paths if p}
 
+    def add_claim_review(self, row: dict) -> dict:
+        if not hasattr(self, "claim_reviews"):
+            self.claim_reviews = []
+        row = {"id": next(self._ids), "created_at": "2026-01-02T00:00:00+00:00", "reason": None,
+               "actor_telegram_id": None, "period_start": None, "period_end": None, **row}
+        self.claim_reviews.append(row)
+        return row
+
+    def list_claim_reviews(self, site_id: str, month: Optional[str] = None, limit: int = 50) -> List[dict]:
+        rows = [r for r in getattr(self, "claim_reviews", []) if r["site_id"] == site_id and (month is None or r["month"] == month)]
+        return sorted(rows, key=lambda r: -r["id"])[:limit]
+
     def add_ai_query(self, row: dict) -> dict:
         if not hasattr(self, "ai_queries"):
             self.ai_queries = []

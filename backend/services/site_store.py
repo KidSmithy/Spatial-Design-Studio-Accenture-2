@@ -206,6 +206,17 @@ class SiteStore:
     def add_ai_query(self, row: dict) -> dict:
         return self.db.table("ai_queries").insert(row).execute().data[0]
 
+    # ---- monthly claim reviews (append-only; the latest row per site and month is the state) ---
+    def add_claim_review(self, row: dict) -> dict:
+        return self.db.table("claim_reviews").insert(row).execute().data[0]
+
+    def list_claim_reviews(self, site_id: str, month: Optional[str] = None, limit: int = 50) -> List[dict]:
+        """Newest first."""
+        q = self.db.table("claim_reviews").select("*").eq("site_id", site_id)
+        if month is not None:
+            q = q.eq("month", month)
+        return q.order("id", desc=True).limit(limit).execute().data
+
     # ---- Lead RTO whitelist (the only people who can use the bot) ---------------------------
     def get_lead_rto(self, user_id: int) -> Optional[dict]:
         rows = self.db.table("lead_rtos").select("*").eq("telegram_user_id", user_id).execute().data

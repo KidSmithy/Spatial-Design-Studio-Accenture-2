@@ -169,3 +169,47 @@ def test_webhook_verified_but_bot_not_running_is_503(client, secret):
     app.state.telegram_app = None
     r = client.post(f"/telegram/webhook/{secret}", json={"update_id": 1}, headers={"X-Telegram-Bot-Api-Secret-Token": secret})
     assert r.status_code == 503
+
+
+# ---- monthly claim: GET it, recommend / question it from the dashboard ---------------------------
+
+@pytest.fixture
+def claim_client(store, client):
+    from types import SimpleNamespace
+    from backend.routers.sites import get_claim_notifier, get_claim_service
+    from backend.services.claim_service import ClaimService
+    s = lambda w, d, c, x: SimpleNamespace(week=w, date=d, clearance_percent=c, surface_scraped_pct=x)
+    scans = [s(1, "2026-11-24", 10, 5), s(2, "2026-12-01", 30, 20), s(3, "2026-12-08", 50, 25)]
+    sent = []
+
+    async def notifier(store_, site, claim):
+        sent.append((site["id"], claim.review["decision"]))
+        return [1, 2]
+    app.dependency_overrides[get_claim_service] = lambda: ClaimService(store, scans=lambda _: scans)
+    app.dependency_overrides[get_claim_notifier] = lambda: notifier
+    return client, sent
+
+
+def test_claim_matches_the_monthly_payment_panel(claim_client):
+    client, _ = claim_client
+    c = client.get("/api/sites/demo/claim").json()
+    assert (c["month"], c["months"], c["period_start"], c["period_end"]) == \
+        ("2026-12", ["2026-11", "2026-12"], "2026-11-24", "2026-12-08")
+    assert c["total_sgd"] == 384_000 and c["in_progress"] is True and c["review"] is None
+    assert [(t["id"], t["progress_pts"], t["earned_sgd"]) for t in c["tasks"]] == \
+        [("structure", 40.0, 288_000), ("debris", 20.0, 96_000)]
+    assert client.get("/api/sites/demo/claim?month=2026-11").json()["total_sgd"] == 0
+    assert client.get("/api/sites/demo/claim?month=2025-01").status_code == 404
+    assert client.get("/api/sites/nowhere/claim").status_code == 404
+
+
+def test_dashboard_review_is_saved_and_sent_to_telegram(claim_client, store):
+    client, sent = claim_client
+    r = client.post("/api/sites/demo/claim/2026-12/review", json={"author": "Emma", "decision": "recommended"})
+    assert r.status_code == 200 and r.json()["notified"] == 2 and sent == [("demo", "recommended")]
+    review = r.json()["claim"]["review"]
+    assert (review["decision"], review["amount_sgd"], review["actor_name"], review["source"]) == \
+        ("recommended", 384_000, "Emma", "dashboard")
+    bad = client.post("/api/sites/demo/claim/2026-12/review", json={"author": "Emma", "decision": "questioned"})
+    assert bad.status_code == 400 and "what is wrong" in bad.json()["detail"].lower()
+    assert len(store.claim_reviews) == 1

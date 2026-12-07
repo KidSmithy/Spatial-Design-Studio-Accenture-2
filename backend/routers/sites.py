@@ -4,9 +4,10 @@ from typing import Dict, List, Literal, Optional
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
-from backend.models.site_schemas import (AuditEntryOut, FlagActionIn, FlagActionOut, FlagEventOut,
-                                         FlagHistoryOut, FlagOut, PaymentsResponse, SiteOut, UploadOut,
-                                         WeekSummaryResponse, ZoneOut)
+from backend.models.site_schemas import (AuditEntryOut, ClaimOut, ClaimReviewIn, ClaimReviewResult, FlagActionIn,
+                                         FlagActionOut, FlagEventOut, FlagHistoryOut, FlagOut, PaymentsResponse,
+                                         SiteOut, UploadOut, WeekSummaryResponse, ZoneOut)
+from backend.services.claim_service import ClaimError, ClaimService
 from backend.services.flag_service import FlagError, FlagService
 from backend.services.summary_service import NotFound, SummaryService, summary_service
 
@@ -153,6 +154,75 @@ async def flag_action(site_id: str, flag_id: int,
     photos = svc.store.count_flag_photos([flag_id])
     flag_out = await run_in_threadpool(_flag_json, out.flag, flags, {}, photos)
     return {"flag": flag_out, "event": _event_json(out.event), "notified": len(sent)}
+
+
+# ---- monthly claim: what the bot's /finance shows, and the Lead RTO's recommend / question ---------
+
+def get_claim_service(svc: SummaryService = Depends(get_summary_service)) -> ClaimService:
+    """Overridden in tests with fake scans."""
+    return ClaimService(svc.store)
+
+
+def get_claim_notifier():
+    """Overridden in tests; tells the site's Lead RTOs on Telegram about a dashboard review."""
+    from backend.telegram_bot.notify import push_claim
+    return push_claim
+
+
+def _review_json(r: dict) -> dict:
+    return {**{k: r.get(k) for k in ("id", "month", "decision", "reason", "actor_name", "source")},
+            "amount_sgd": float(r["amount_sgd"]), "created_at": str(r["created_at"])}
+
+
+def _claim_json(c) -> dict:
+    f = c.financials
+    return {
+        "site_id": c.site_id, "month": c.month, "months": c.months,
+        "period_start": c.start.date, "period_end": c.end.date, "start_week": c.start.week, "end_week": c.end.week,
+        "in_progress": c.in_progress, "total_sgd": f.earned_this_month_sgd, "is_simulated": f.is_simulated,
+        "tasks": [{k: getattr(t, k) for k in ("id", "label", "contract_price_sgd", "start_pct", "end_pct",
+                                              "progress_pts", "earned_sgd", "dipped")} for t in f.tasks],
+        "review": _review_json(c.review) if c.review else None,
+        "changed_since_review": c.changed_since_review,
+        "reviews": [_review_json(r) for r in c.reviews],
+    }
+
+
+def _site_or_404(svc: SummaryService, site_id: str) -> dict:
+    site = svc.store.get_site(site_id)
+    if site is None:
+        raise HTTPException(status_code=404, detail=f"Unknown site '{site_id}'")
+    return site
+
+
+@router.get("/sites/{site_id}/claim", response_model=ClaimOut,
+            summary="The monthly contractor claim (latest month by default) and the Lead RTO's reviews of it")
+def site_claim(site_id: str, month: Optional[str] = Query(None, pattern=r"^\d{4}-\d{2}$"),
+               svc: SummaryService = Depends(get_summary_service), claims: ClaimService = Depends(get_claim_service)):
+    _site_or_404(svc, site_id)
+    try:
+        return _claim_json(claims.claim(site_id, month))
+    except ClaimError as exc:
+        raise HTTPException(status_code=404, detail=str(exc))
+
+
+@router.post("/sites/{site_id}/claim/{month}/review", response_model=ClaimReviewResult,
+             summary="Recommend or question a month's claim from the dashboard; the site's Lead RTOs are told")
+async def review_claim(site_id: str, month: str, body: ClaimReviewIn,
+                       svc: SummaryService = Depends(get_summary_service),
+                       claims: ClaimService = Depends(get_claim_service), notifier=Depends(get_claim_notifier)):
+    site = _site_or_404(svc, site_id)
+    try:
+        c = await run_in_threadpool(lambda: claims.review(site_id, month, body.decision, body.author, "dashboard",
+                                                          reason=body.reason))
+    except ClaimError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+    try:
+        sent = await notifier(svc.store, site, c)
+    except Exception:                      # Telegram down: the review is saved anyway
+        log.warning("Could not send the claim review to Telegram", exc_info=True)
+        sent = []
+    return {"claim": _claim_json(c), "notified": len(sent)}
 
 
 @router.post("/sites/{site_id}/flags/refresh",

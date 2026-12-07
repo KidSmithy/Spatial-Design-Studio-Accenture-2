@@ -203,3 +203,55 @@ class AuditEntryOut(BaseModel):
     text: Optional[str] = None
     payload: Dict[str, Any]
     created_at: str
+
+
+# ---- monthly claim (Emma's monthly payment) and the Lead RTO's review of it -----------------------
+
+class ClaimTaskOut(BaseModel):
+    id: str
+    label: str
+    contract_price_sgd: int
+    start_pct: float
+    end_pct: float
+    progress_pts: float
+    earned_sgd: int
+    dipped: bool
+
+
+class ClaimReviewOut(BaseModel):
+    id: int
+    month: str
+    decision: str = Field(description="recommended | questioned")
+    reason: Optional[str] = None
+    amount_sgd: float = Field(description="The claim total when the review was made")
+    actor_name: str
+    source: str = Field(description="telegram | dashboard")
+    created_at: str
+
+
+class ClaimOut(BaseModel):
+    site_id: str
+    month: str
+    months: List[str]
+    period_start: str
+    period_end: str
+    start_week: int
+    end_week: int
+    in_progress: bool
+    total_sgd: int
+    is_simulated: bool
+    tasks: List[ClaimTaskOut]
+    review: Optional[ClaimReviewOut] = Field(None, description="The current decision (latest review)")
+    changed_since_review: bool = Field(description="New scans changed the total since the latest review")
+    reviews: List[ClaimReviewOut] = Field(description="Newest first")
+
+
+class ClaimReviewIn(BaseModel):
+    author: str = Field(min_length=1, max_length=80, description="Name shown to the Lead RTOs")
+    decision: str = Field(pattern="^(recommended|questioned)$")
+    reason: Optional[str] = Field(None, max_length=500, description="Required when questioned")
+
+
+class ClaimReviewResult(BaseModel):
+    claim: ClaimOut
+    notified: int = Field(description="Lead RTOs messaged on Telegram")
