@@ -173,18 +173,27 @@ The slider images are not in the bucket: they are static files in `frontend/publ
 
 ## Telegram bot (Lead RTO on site)
 
-A private-chat bot for the **Lead RTO only**. On site, they check progress and AI confidence per site
-and zone, and respond to flagged issues: **acknowledge**, **dispute** (the AI reading is wrong, with a
-reason and a corrected %), **defer** (can't be fixed yet, with a date and reason) or **resolve** (a note and
-at least one photo). They can also send photos and notes as general site updates. Everything is written
-to Supabase and shows on the dashboard's **Flags** tab (status, history, photos, per zone); actions taken
-on the dashboard are messaged back to the Lead RTOs on Telegram. There are no payment features in the bot.
+A private-chat bot for the **Lead RTO only**, with three jobs:
+
+- **Progress**: a quick summary of the sites still in progress (finished sites are left out of `/sites`),
+  per site and zone, with AI confidence.
+- **Flags**: the open flags from Supabase. The RTO can **acknowledge**, **dispute** (the AI reading is wrong,
+  with a reason and a corrected %), **defer** (can't be fixed yet, with a date and reason) or **resolve** (a
+  note and at least one photo). Photos are only kept on flags.
+- **Finance**: the monthly contractor claim (Emma's monthly payment: each task's progress over the month ×
+  its price, from `frontend/src/components/monthlyPaymentConfig.js`), which the RTO **recommends** for
+  certification or **questions** with a reason. A QS certifies; nothing releases money.
+
+Everything is written to Supabase and shows on the dashboard: flags on the **Flags** tab (status, history,
+photos, per zone), claim decisions on the Overview's monthly payment panel. Actions taken on the dashboard
+are messaged back to the Lead RTOs on Telegram.
 
 ### Setup
 
-1. **Database**: run every file in `supabase/migrations/` in name order in the Supabase SQL Editor. The
-   latest, `20261202000001_lead_rto_flag_workflow.sql`, adds the Lead RTO whitelist, flag statuses and
-   history, the photo table, the private `site-photos` Storage bucket and the Gemini usage log.
+1. **Database**: run every file in `supabase/migrations/` in name order in the Supabase SQL Editor.
+   `20261202000001_lead_rto_flag_workflow.sql` adds the Lead RTO whitelist, flag statuses and history, the
+   photo table, the private `site-photos` Storage bucket and the Gemini usage log;
+   `20261207000001_claim_reviews.sql` adds the claim decisions (append-only).
 2. **Settings in `.env`** (never commit it):
 
    | Variable | What it is | Where to get it |
@@ -219,13 +228,17 @@ on the dashboard are messaged back to the Lead RTOs on Telegram. There are no pa
 | Flow | In Telegram | Then check |
 |---|---|---|
 | Access | Message the bot from an account that isn't whitelisted | Reply: "⛔ Not authorised" with that account's id |
-| Site → zone → flag | `/sites` → tap Spidle → tap **📍 Zone 1** → tap the flag | Zone 1 shows the camera's progress and its open flags |
+| Sites in progress | `/sites` | Only unfinished sites are listed, with progress and week; finished ones are counted at the bottom |
+| Site → zone → flag | `/sites` → tap Civil → tap **📍 Zone 1** → tap the flag | Zone 1 shows the camera's progress and its open flags |
 | Acknowledge | On a flag, tap **👍 Acknowledge** | Dashboard → Flags: status *Acknowledged*, a history line marked Telegram |
 | Dispute | Tap **❌ Dispute**, type the reason, then type a % (or tap *No corrected value*) | Dashboard shows *Disputed*, the reason and the RTO's figure; the AI reading is unchanged |
 | Defer | Tap **⏸ Defer**, tap **+10 days** (or type `15 Dec`), type the reason | Dashboard shows *Deferred till …* |
 | Resolve | Tap **✅ Resolve**, send a photo, type what was done (or put it in the photo's caption) | Dashboard: *Resolved*, the note, the photo in the flag's gallery. Without a photo the bot refuses |
-| Photo or note on a flag | Tap **📷 Add photo / note**, send photos (caption = note; `DWG-104` in it is saved as the drawing number) | Photos appear under the flag on the dashboard |
-| Site update | Send a photo with no command → pick the zone → type a drawing number or tap Skip. Or `/update z2 DWG-104 slab poured` | Dashboard → Flags → *Site updates*, filterable by zone |
+| Photo or note on a flag | Tap **📷 Photo / note**, send photos (caption = note; `DWG-104` in it is saved as the drawing number) | Photos appear under the flag on the dashboard. A photo sent without a flag is not saved; the bot explains how to attach it |
+| Monthly claim | `/finance huntington` (or **💰 Monthly claim** on a site) | The same per-task amounts and total as the Overview's monthly payment panel; ‹ › for other months |
+| Recommend | On the claim, tap **✅ Recommend** → **Yes, recommend** | Overview → monthly payment: *Recommended by …*; the other Lead RTOs get a message |
+| Question | Tap **❓ Question**, type what is wrong | Overview shows *Questioned* with the reason. If new scans change the amount later, both places say so |
+| Dashboard → Telegram (claim) | On the Overview's monthly payment panel, tap **Recommend for certification** or **Question** | Every Lead RTO for that site gets a message with an **Open claim** button |
 | New issue | `/flag z3 debris at gate`, or a photo with that as its caption | A new open flag in zone 3 |
 | Dashboard → Telegram | On the dashboard, enter your name, open a flag and acknowledge or add a note | Every whitelisted Lead RTO for that site gets a Telegram message with an **Open flag** button |
 | Question | Type `what changed in zone 2 between week 54 and week 56?` (after opening Civil) | A short answer from Civil's data only; one row in `ai_queries` with the token counts |
@@ -265,6 +278,8 @@ answer cap. Anything not in the data is answered "not measured". Each call is lo
 | GET | `/api/sites/{id}/flags/{flag}/history` | A flag's status changes, notes and photos (with short-lived links), oldest first |
 | GET | `/api/sites/{id}/flag-events` | Recent flag activity on the site, newest first |
 | GET | `/api/sites/{id}/uploads` | Photos and notes from site (`zone_id`, `general_only=true` for site updates) |
+| GET | `/api/sites/{id}/claim` | The monthly contractor claim (`?month=YYYY-MM`, default the latest) with the Lead RTO's decisions |
+| POST | `/api/sites/{id}/claim/{month}/review` | Recommend or question the claim: `{ "author", "decision": "recommended" \| "questioned", "reason" }`; the Lead RTOs are messaged on Telegram |
 | POST | `/api/sites/{id}/uploads` | Add a photo from the dashboard (form: `file`, `author`, optional `flag_id`, `zone_id`, `drawing_ref`, `note`) |
 | GET | `/api/sites/{id}/weeks/{week}/summary` | One week: period, progress (Δ), confidence + reasons, payment, flags, per-camera evidence |
 | GET | `/api/sites/{id}/audit` | The site's Telegram audit trail, newest first |
