@@ -176,10 +176,36 @@ class BotLogic:
     # ---- onboarding -------------------------------------------------------------------------
 
     def start(self, s: Sender) -> Result:
-        self._require(s)
-        r = self.sites(s)
+        r = self.menu(s)
         r.reply = f"👋 Hi {fmt.e(s.name)}.\n\n" + r.reply
         return r
+
+    def menu(self, s: Sender) -> Result:
+        """Step 1: the three things the bot does."""
+        self._require(s)
+        return Result(fmt.MENU_TEXT, buttons=[[b] for b in fmt.MENU])
+
+    def _picker(self, s: Sender, u: dict, cmd: str) -> Optional[Result]:
+        """Step 2: which site, for status / finance / flags. None when there is only one to choose."""
+        every = sorted(self.summaries.sites(self.site_ids_for(u)), key=lambda x: x["name"])   # Zone 1, 2, 3, 4
+        sites = [x for x in every if not self._finished(x)] if cmd == "status" else every
+        if len(sites) == 1:
+            return None
+        counts = {x["id"]: len(self._flags(x["id"])) for x in sites} if cmd == "flags" else None
+        label = (lambda x: f"🏗 {x['name']} ({counts[x['id']]})") if counts else (lambda x: f"🏗 {x['name']}")
+        return Result(fmt.site_picker(cmd, sites, completed=len(every) - len(sites), open_flags=counts),
+                      buttons=[[(label(x), f"{cmd} {x['id']}")] for x in sites] + [[("🏠 Menu", "menu")]])
+
+    def _site_for(self, s: Sender, u: dict, cmd: str, args: List[str]):
+        """The site for a menu item: named in the arguments, else picked (Result), else the only one."""
+        if args:
+            return self.resolve_site(s, u, args)
+        pick = self._picker(s, u, cmd)
+        if pick is not None:
+            return pick
+        every = self.summaries.sites(self.site_ids_for(u))
+        only = [x for x in every if not self._finished(x)] if cmd == "status" else every
+        return self.resolve_site(s, u, [only[0]["id"]])
 
     def _flags(self, site_id: str, zone_id: Optional[str] = None, week: Optional[int] = None) -> List[dict]:
         """Open flags the bot shows (payment checks are left to the dashboard)."""
@@ -211,10 +237,8 @@ class BotLogic:
         return row
 
     def _home_row(self, u: dict, site_id: str, overview: bool = True) -> List[Button]:
-        row = [("🏗 Overview", f"status {site_id}")] if overview else []
-        if len(self.site_ids_for(u)) > 1:
-            row.append(("🗂 All sites", "sites"))
-        return row
+        """The last row of every screen: back to the site's status (inside Site status), and the menu."""
+        return ([("‹ Site status", f"status {site_id}")] if overview else []) + [("🏠 Menu", "menu")]
 
     @staticmethod
     def _rows(*rows: List[Button]) -> List[List[Button]]:
@@ -227,16 +251,16 @@ class BotLogic:
         return bool(site["latest"]) and site["latest"]["progress_percent"] >= settings.ANOMALY_COMPLETE_PCT
 
     def sites(self, s: Sender) -> Result:
-        """The sites still in progress; finished sites are only counted."""
+        """The sites still in progress (the Site status picker); finished sites are only counted."""
         u = self._require(s)
-        every = self.summaries.sites(self.site_ids_for(u))
-        sites = [x for x in every if not self._finished(x)]
-        return Result(fmt.sites_list(sites, completed=len(every) - len(sites)),
-                      buttons=[[(f"🏗 {x['name']}", f"status {x['id']}")] for x in sites])
+        return self._picker(s, u, "status") or self.status(s, [])
 
     def status(self, s: Sender, args: List[str]) -> Result:
         u = self._require(s)
-        site, _ = self.resolve_site(s, u, args)
+        found = self._site_for(s, u, "status", args)
+        if isinstance(found, Result):
+            return found
+        site, _ = found
         sid = site["id"]
         [overview] = self.summaries.sites([sid])
         flags = self._flags(sid)
@@ -250,8 +274,7 @@ class BotLogic:
             latest, first = overview["latest"]["week"], self._weeks(sid)[0]
             week_row = [(f"📅 Week {latest}", f"week {sid} {latest}")] \
                 + ([(f"🔍 Week {first} → {latest}", f"compare {sid} {first} {latest}")] if first != latest else [])
-        buttons = self._rows([(f"🚩 All flags ({len(flags)})", f"flags {sid}"), ("💰 Monthly claim", f"finance {sid}")],
-                             *[zone_taps[i:i + 3] for i in range(0, len(zone_taps), 3)],
+        buttons = self._rows(*[zone_taps[i:i + 3] for i in range(0, len(zone_taps), 3)],
                              week_row, self._home_row(u, sid, overview=False))
         return Result(fmt.status(overview, flags), site_id=sid, buttons=buttons)
 
@@ -274,8 +297,7 @@ class BotLogic:
         sid, wk = site["id"], self._week_of(site, rest)
         summary = self._summary(sid, wk)
         summary = {**summary, "flags": [f for f in summary["flags"] if f["type"] not in HIDDEN_FLAG_TYPES]}
-        buttons = self._rows(self._prev_next("week", sid, wk), [("🚩 Flags this week", f"flags {sid} {wk}")],
-                             self._home_row(u, sid))
+        buttons = self._rows(self._prev_next("week", sid, wk), self._home_row(u, sid))
         return Result(fmt.week_summary(summary), site_id=sid, buttons=buttons)
 
     def compare(self, s: Sender, args: List[str]) -> Result:
@@ -307,7 +329,10 @@ class BotLogic:
     def flags(self, s: Sender, args: List[str]) -> Result:
         """/flags [site] [zone 2 | week number | done]."""
         u = self._require(s)
-        site, rest = self.resolve_site(s, u, args)
+        found = self._site_for(s, u, "flags", args)
+        if isinstance(found, Result):
+            return found
+        site, rest = found
         sid = site["id"]
         if rest and re.match(r"(?i)^(z|zone)\d*$", rest[0]):
             token = rest[0] + (rest[1] if re.fullmatch(r"(?i)zone", rest[0]) and len(rest) > 1 else "")
@@ -318,15 +343,15 @@ class BotLogic:
             done.sort(key=lambda f: str(f.get("resolved_at") or ""), reverse=True)
             buttons = self._rows(*[[(f"✅ #{f['id']}", f"view {f['id']}") for f in done[i:i + 3]]
                                    for i in range(0, min(len(done), 6), 3)],
-                                 [("🚩 Open flags", f"flags {sid}")] + self._home_row(u, sid))
+                                 [("‹ Open flags", f"flags {sid}")] + self._home_row(u, sid, overview=False))
             return Result(fmt.resolved_list(site["name"], done), site_id=sid, buttons=buttons)
         week = _int(rest[0], "Week") if rest else None
         rows = self._flags(sid, week=week)
         taps = [(f"{fmt.flag_icon(f)} #{f['id']}", f"view {f['id']}") for f in rows[:9]]
         buttons = self._rows(*[taps[i:i + 3] for i in range(0, len(taps), 3)],
                              ([("All weeks", f"flags {sid}")] if week is not None else [])
-                             + [("✅ Resolved", f"flags {sid} done")],
-                             self._home_row(u, sid))
+                             + [("✅ Resolved ones", f"flags {sid} done")],
+                             self._home_row(u, sid, overview=False))
         return Result(fmt.flags_list(site["name"], rows, week), site_id=sid, buttons=buttons)
 
     # ---- the flag workflow: acknowledge, dispute, defer, resolve, notes and photos -----------
@@ -360,7 +385,8 @@ class BotLogic:
         back = ([(f"‹ {zones[flag['zone_id']]}", f"zone {sid} {flag['zone_id']}")] if flag.get("zone_id") in zones
                 else [("‹ Flags", f"flags {sid}")])
         taps = acts + [("📷 Photo / note", f"addto {fid}")]
-        buttons = self._rows(*[taps[i:i + 2] for i in range(0, len(taps), 2)], back + self._home_row(u, sid))
+        buttons = self._rows(*[taps[i:i + 2] for i in range(0, len(taps), 2)],
+                             back + self._home_row(u, sid, overview=False))
         return Result(header + text, site_id=sid, buttons=buttons)
 
     def _check(self, flag: dict, action: str) -> None:
@@ -564,12 +590,15 @@ class BotLogic:
         acts = ([("✅ Recommend", f"claimok {sid} {c.month}")] if decided != "recommended" else []) \
             + ([("❓ Question", f"claimq {sid} {c.month}")] if decided != "questioned" else [])
         return Result(header + fmt.claim_card(site["name"], c), site_id=sid,
-                      buttons=self._rows(acts, nav, self._home_row(u, sid)))
+                      buttons=self._rows(acts, nav, self._home_row(u, sid, overview=False)))
 
     def finance(self, s: Sender, args: List[str]) -> Result:
         """/finance [site] [YYYY-MM]: the monthly claim, the latest month by default."""
         u = self._require(s)
-        site, rest = self.resolve_site(s, u, args)
+        found = self._site_for(s, u, "finance", args)
+        if isinstance(found, Result):
+            return found
+        site, rest = found
         return self._claim_card(u, site, self._claim(site["id"], rest[0] if rest else None))
 
     def _site_month(self, s: Sender, u: dict, args: List[str]) -> Tuple[dict, str]:
@@ -653,7 +682,8 @@ class BotLogic:
     def handle(self, s: Sender, command: str, args: List[str], photo: Optional[bytes] = None,
                photo_id: Optional[str] = None) -> Result:
         table = {
-            "start": lambda: self.start(s), "help": lambda: Result(fmt.HELP),
+            "start": lambda: self.start(s), "menu": lambda: self.menu(s),
+            "help": lambda: Result(fmt.HELP, buttons=[[("🏠 Menu", "menu")]]),
             "sites": lambda: self.sites(s), "status": lambda: self.status(s, args),
             "week": lambda: self.week(s, args), "compare": lambda: self.compare(s, args),
             "flags": lambda: self.flags(s, args), "zone": lambda: self.zone(s, args),

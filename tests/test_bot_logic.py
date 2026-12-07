@@ -48,7 +48,7 @@ def test_strangers_are_not_authorised_for_anything(env):
         r = bot.handle(dm(STRANGER), cmd, args)
         assert "Not authorised" in r.reply and str(STRANGER) in r.reply and not r.buttons and not r.notify
     assert store.get_lead_rto(STRANGER) is None
-    assert "/sites" in bot.handle(dm(STRANGER), "help", []).reply
+    assert "/status" in bot.handle(dm(STRANGER), "help", []).reply
 
 
 def test_inactive_lead_rto_loses_access(env):
@@ -67,7 +67,7 @@ def test_rto_cannot_see_other_sites(env):
 def test_site_is_remembered_between_queries(env):
     bot, _, _ = env
     assert "Demo Site" in bot.handle(dm(RTO), "status", []).reply           # only one site
-    assert "Which site?" in bot.handle(dm(LEAD), "status", []).reply        # lead sees two
+    assert "which site?" in bot.handle(dm(LEAD), "status", []).reply        # lead sees two: picks one
     assert "Other Site" in bot.handle(dm(LEAD), "status", ["other"]).reply
     assert "of 'other'" in bot.handle(dm(LEAD), "week", ["2"]).reply       # remembered (no weeks there)
     assert "Demo Site" in bot.handle(dm(LEAD), "week", ["2", "demo"]).reply
@@ -287,16 +287,31 @@ def test_photo_without_a_flag_is_not_saved_and_explains_how(env):
 
 # ---- progress summary: sites still in progress only -----------------------------------------
 
-def test_finished_sites_are_left_out_of_the_site_list(env):
+def test_finished_sites_are_left_out_of_site_status(env):
     bot, store, _ = env
+    pick = bot.handle(dm(LEAD), "status", [])
+    assert "Site status</b> · which site?" in pick.reply and "<b>40%</b> done" in pick.reply
+    assert [d for row in pick.buttons for _, d in row] == ["status demo", "status other", "menu"]
     store.progress.append({**store.progress[-1], "site_id": "other", "week": 1, "progress_percent": 100, "delta_percent": 100})
-    r = bot.handle(dm(LEAD), "sites", [])
-    assert "Demo Site" in r.reply and "<b>40%</b> done" in r.reply and "Other Site" not in r.reply
-    assert "1 finished site not shown" in r.reply and r.buttons == [[("🏗 Demo Site", "status demo")]]
+    r = bot.handle(dm(LEAD), "status", [])                       # one site left in progress: straight to it
+    assert "Demo Site</b> · Week 3" in r.reply and "Other Site" not in r.reply
+    fin = bot.handle(dm(LEAD), "finance", [])                    # finance and flags still list every site
+    assert "Other Site" in fin.reply and "finance other" in str(fin.buttons)
 
 
 def test_all_sites_finished():
-    assert "All your sites are finished" in fmt.sites_list([], completed=2)
+    assert "All your sites are finished" in fmt.site_picker("status", [], completed=2)
+
+
+def test_menu_is_three_steps(env):
+    bot, _, _ = env
+    r = bot.handle(dm(LEAD), "menu", [])
+    assert r.buttons == [[("📊 1. Site status", "status")], [("💰 2. Finance", "finance")], [("🚩 3. Flags", "flags")]]
+    flags = bot.handle(dm(LEAD), "flags", [])
+    assert "Flags</b> · which site?" in flags.reply and ("🏗 Demo Site (0)", "flags demo") in [b for row in flags.buttons for b in row]
+    for screen in (bot.handle(dm(RTO), "status", []), bot.handle(dm(RTO), "finance", []), bot.handle(dm(RTO), "flags", []),
+                   bot.handle(dm(RTO), "week", ["2"])):
+        assert screen.buttons[-1][-1] == ("🏠 Menu", "menu")      # every screen ends with the menu
 
 
 # ---- finance: the monthly claim, recommended or questioned ----------------------------------
@@ -305,7 +320,7 @@ def test_claim_shows_emmas_monthly_numbers(env):
     bot, _, _ = env
     r = bot.handle(dm(RTO), "finance", [])
     # December: start = last scan before December (24 Nov), end = last December scan (8 Dec)
-    assert "Monthly claim · December 2026" in r.reply and "24 Nov → 08 Dec" in r.reply and "month still running" in r.reply
+    assert "Finance · December 2026 claim" in r.reply and "24 Nov → 08 Dec" in r.reply and "month still running" in r.reply
     assert "Structure clearance" in r.reply and "10% → 50%  (+40 pts)  <b>S$288,000</b>" in r.reply
     assert "Debris / scraping" in r.reply and "S$96,000" in r.reply
     assert "Claim to date: S$384,000" in r.reply and "Not reviewed yet" in r.reply and "releases money" in r.reply
@@ -401,19 +416,19 @@ def test_buttons_navigate_weeks_and_views(env):
     bot, _, _ = env
     r = bot.handle(dm(RTO), "week", ["2"])
     flat = [d for row in r.buttons for _, d in row]
-    assert "week demo 1" in flat and "week demo 3" in flat and "flags demo 2" in flat and "status demo" in flat
-    assert "sites" not in flat                                  # one site: no "All sites" button
+    assert flat == ["week demo 1", "week demo 3", "status demo", "menu"]   # weeks, back to the site, menu
     assert all(len(d.encode()) <= 64 for d in flat)             # Telegram's callback data limit
     first = bot.handle(dm(RTO), "week", ["1"])
     assert not any(d.startswith("week demo 0") for row in first.buttons for _, d in row)
     lead = [d for row in bot.handle(dm(LEAD), "sites", []).buttons for _, d in row]
-    assert lead == ["status demo", "status other"]
+    assert lead == ["status demo", "status other", "menu"]
 
 
 def test_start_shows_sites_with_buttons(env):
     bot, _, _ = env
     r = bot.handle(dm(RTO, "Rita"), "start", [])
-    assert "Hi Rita" in r.reply and r.buttons == [[("🏗 Demo Site", "status demo")]]
+    assert "Hi Rita" in r.reply and "What do you want to do?" in r.reply
+    assert [d for row in r.buttons for _, d in row] == ["status", "finance", "flags"]
 
 
 def test_short_flag_lines():

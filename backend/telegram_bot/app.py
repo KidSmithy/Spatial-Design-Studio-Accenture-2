@@ -34,16 +34,12 @@ log = logging.getLogger(__name__)
 MAX_LEN = 4000  # Telegram's limit is 4096
 
 # The command menu shown next to the message box in Telegram.
+# Only the three main functions; everything else (zones, weeks, months, flag and claim actions) is a
+# button inside them. /start, /help and the typed shortcuts (/zone 2, /flag z3 ...) still work.
 COMMANDS = [
-    ("sites", "Sites still in progress"),
-    ("status", "Latest progress, confidence and flags"),
-    ("flags", "Open flags; tap one to acknowledge, dispute, defer or resolve"),
-    ("finance", "This month's claim: recommend or question it"),
-    ("zone", "One zone's progress and flags, e.g. /zone 2"),
-    ("week", "One week's summary, e.g. /week 4"),
-    ("compare", "What changed between two weeks (blank = whole project)"),
-    ("flag", "Report a new issue, e.g. /flag z3 debris at gate"),
-    ("help", "How to use this bot"),
+    ("status", "1. Site status: progress of sites in progress"),
+    ("finance", "2. Finance: this month's claim"),
+    ("flags", "3. Flags: issues to act on"),
 ]
 
 

@@ -176,6 +176,7 @@ def status(site: dict, flags: Sequence[dict]) -> str:
         return f"<b>{e(site['name'])}</b>\nNo weeks measured yet."
     count = f"🚩 {len(flags)} open flag{'s' if len(flags) != 1 else ''}" if flags else "✅ No open flags"
     return "\n".join([
+        "📊 <b>Site status</b>",
         f"<b>{e(site['name'])}</b> · Week {l['week']}",
         f"<i>latest, {day(l['date'])}</i>",
         "",
@@ -183,8 +184,44 @@ def status(site: dict, flags: Sequence[dict]) -> str:
         *confidence_line(l["confidence"]),
         count,
         "",
-        "Tap a zone to see its progress and flags 👇",
+        "Tap a zone or a week for more 👇",
     ])
+
+
+# ---- the main menu and the site picker -------------------------------------------------------
+
+MENU = [("📊 1. Site status", "status"), ("💰 2. Finance", "finance"), ("🚩 3. Flags", "flags")]
+
+MENU_TEXT = """<b>What do you want to do?</b>
+
+📊 <b>1. Site status</b> · progress of sites still in progress
+💰 <b>2. Finance</b> · this month's claim: recommend or question it
+🚩 <b>3. Flags</b> · issues to acknowledge, dispute, defer or resolve
+
+Tap one 👇"""
+
+PICK_TITLE = {"status": "📊 <b>Site status</b>", "finance": "💰 <b>Finance</b>", "flags": "🚩 <b>Flags</b>"}
+
+
+def site_picker(cmd: str, sites: Sequence[dict], completed: int = 0, open_flags: Optional[dict] = None) -> str:
+    """Step 2 of each menu item: which site. Status lists only sites still in progress."""
+    done = f"\n<i>✅ {completed} finished site{'s' if completed != 1 else ''} not shown.</i>" if completed else ""
+    if not sites:
+        return PICK_TITLE[cmd] + "\n\n" + (("All your sites are finished. ✅" + done) if completed
+                                           else "No sites are assigned to you yet. Ask the project admin.")
+    lines = [PICK_TITLE[cmd] + " · which site?", ""]
+    for s in sites:
+        l = s["latest"]
+        if cmd == "status" and l:
+            lines.append(f"🏗 {e(s['name'])}\n     <b>{num(l['progress_percent'])}%</b> done · week {l['week']} "
+                         f"({signed(l['delta_percent'])})")
+        elif cmd == "flags" and open_flags is not None:
+            n = open_flags.get(s["id"], 0)
+            lines.append(f"🏗 {e(s['name'])} · " + (f"{n} open" if n else "none open"))
+        else:
+            lines.append(f"🏗 {e(s['name'])}")
+    lines += ["", "Tap a site 👇" + done]
+    return "\n".join(lines)
 
 
 def _progress_word(pct: float) -> str:
@@ -192,30 +229,18 @@ def _progress_word(pct: float) -> str:
     return "✅ <b>Completed</b>" if pct >= 99.95 else f"<b>{num(pct)}%</b> done"
 
 
-def sites_list(sites: Sequence[dict], completed: int = 0) -> str:
-    """Sites still in progress; finished ones are only counted."""
-    done = f"\n<i>✅ {completed} finished site{'s' if completed != 1 else ''} not shown.</i>" if completed else ""
-    if not sites:
-        return ("All your sites are finished. ✅" + done) if completed else \
-            "No sites are assigned to you yet. Ask the project admin."
-    lines = ["<b>Sites in progress</b>", ""]
-    for s in sites:
-        l = s["latest"]
-        lines.append(f"🏗 {e(s['name'])}" if not l else
-                     f"🏗 {e(s['name'])}\n     <b>{num(l['progress_percent'])}%</b> done · week {l['week']} "
-                     f"({signed(l['delta_percent'])})")
-    lines += ["", "Tap a site 👇" + done]
-    return "\n".join(lines)
+NEW_ISSUE_HINT = "<i>New issue on site? Send a photo with the caption</i> <code>/flag z2 what you see</code>"
 
 
 def flags_list(site_name: str, flags: Sequence[dict], week: Optional[int] = None) -> str:
     where = f" · Week {week}" if week is not None else ""
+    head = f"🚩 <b>Flags</b>\n<b>{e(site_name)}</b>{where}"
     if not flags:
-        return f"<b>{e(site_name)}</b>{where}\n\n✅ No open flags"
-    return f"<b>{e(site_name)}</b>{where} · {len(flags)} open\n\n" \
+        return f"{head}\n\n✅ No open flags\n\n{NEW_ISSUE_HINT}"
+    return f"{head} · {len(flags)} open\n\n" \
         + "\n".join(flag_short(f, with_id=True) for f in list(flags)[:12]) \
         + (f"\n<i>+{len(flags) - 12} more on the dashboard</i>" if len(flags) > 12 else "") \
-        + "\n\nTap a flag to resolve it or add a note 👇"
+        + f"\n\nTap a flag to act on it 👇\n{NEW_ISSUE_HINT}"
 
 
 def resolved_list(site_name: str, flags: Sequence[dict]) -> str:
@@ -367,7 +392,7 @@ def review_line(r: Optional[dict]) -> List[str]:
 def claim_card(site_name: str, c) -> str:
     """c: claim_service.Claim."""
     f = c.financials
-    lines = [f"💰 <b>Monthly claim · {month_name(c.month)}</b>", f"<i>{e(site_name)}</i>",
+    lines = [f"💰 <b>Finance · {month_name(c.month)} claim</b>", f"<b>{e(site_name)}</b>",
              f"{day(c.start.date)} → {day(c.end.date)} · week {c.start.week} to {c.end.week}"
              + (" · <i>month still running</i>" if c.in_progress else ""), ""]
     for t in f.tasks:
@@ -442,18 +467,16 @@ def answer(site_name: str, text: str) -> str:
     return f"{e(text)}\n\n<i>— {e(site_name)}, from measured data</i>"
 
 
-HELP = """<b>Ask me about your sites</b>
+HELP = """<b>How to use this bot</b>
 
-Tap the buttons, or just type a question:
-<i>how far is spidle in week 4?</i>
+1️⃣ Pick from the menu (☰ next to the message box, or /start):
+📊 <b>/status</b> · site progress
+💰 <b>/finance</b> · monthly claim
+🚩 <b>/flags</b> · issues on site
 
-/sites · sites still in progress
-/status · latest numbers, then tap a zone
-/flags · open issues, tap one to act on it
-/finance · this month's claim: ✅ recommend or ❓ question it
-/zone 2 · one zone's progress and flags
-/week 4 · one week
-/compare 2 6 · what changed, week 2 → 6
-/flag z3 note · report a new issue 📷
+2️⃣ Pick the site.
 
-On a flag: 👍 acknowledge · ❌ dispute · ⏸ defer · ✅ resolve (note + photo)"""
+3️⃣ Tap the buttons for more: zones, weeks, months, or what to do with a flag or claim.
+
+🏠 <b>Menu</b> on any screen takes you back to the start.
+You can also type a question, e.g. <i>how far is zone 4 this week?</i>"""
