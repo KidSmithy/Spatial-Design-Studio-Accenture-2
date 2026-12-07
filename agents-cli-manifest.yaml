@@ -5,6 +5,6 @@ region: "us-central1"
 language: "python"
 framework: "adk"
 create_params:
-  root_agent_name: "SiteAssistant"
+  root_agent_name: "InsightsAnalyst"
   deployment_target: "agent_runtime"
   session_type: "in_memory"

@@ -1,15 +1,14 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import Header from '../components/Header';
-import KpiRibbon from '../components/KpiRibbon';
-import VelocityCurve from '../components/VelocityCurve';
+import MonthlyClaimPanel from '../components/MonthlyClaimPanel';
+import ZoneOverviewCards from '../components/ZoneOverviewCards';
+import { PAYMENT_TASKS_BY_SITE } from '../components/monthlyPaymentConfig';
 import DualViewport from '../components/DualViewport';
-import InsightsPage from '../components/InsightsPage';
-import ChatWidget from '../components/ChatWidget';
-import InspectionChat from '../components/InspectionChat';
+import InsightsView from '../components/InsightsView';
+import { zoneProgress } from '../components/ZoneStatus';
 import BaselinePage from '../components/BaselinePage';
 import FlagsPage from '../components/FlagsPage';
-import { HUNTINGTON_STRATA_METRICS } from '../components/SoilStrataViewer';
 import { SITE_ZONES } from '../constants/zones';
 import { api } from '../api';
 
@@ -20,39 +19,54 @@ export default function SiteConsole({ tab = 'overview' }) {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
-  // Validate siteId against known zones
+  // One-line hint under the top bar for each tab (same spot on every page)
+const PAGE_HINTS = {
+  overview: 'Click a week on the progress curve to open it in Insights',
+  insights: "Pick a week or month, then press play to watch that day's site video",
+  'daily-inspection': 'Pick a day, then press play on a camera to watch its video',
+  baseline: 'Upload a different starting photo if needed, then re-measure every week',
+  flags: 'Issues from the system and the Lead RTO on Telegram; open one to reply',
+};
+
+// Zones whose Overview shows the monthly payment claim
+const CLAIM_ZONES = ['civil', 'spidle', 'cambridge', 'huntington'];
+
+// Validate siteId against known zones
   const currentZone = useMemo(
     () => SITE_ZONES.find((z) => z.id === siteId),
     [siteId]
   );
 
-  const [chatOpen, setChatOpen] = useState(false);
-  const [chatPending, setChatPending] = useState(null);
-  const [kpi, setKpi] = useState(loadingState);
-  const [timeline, setTimeline] = useState(loadingState);
-  const [investigation, setInvestigation] = useState({ data: null, error: null, loading: false });
-  const [backendReachable, setBackendReachable] = useState(null);
+  // Each result is tagged with the zone it was loaded for. Data from another zone is treated as
+  // "still loading", so a zone switch never shows (or queries with) the previous zone's dates.
+  const [kpiRaw, setKpi] = useState(loadingState);
+  const [timelineRaw, setTimeline] = useState(loadingState);
+  const kpi = kpiRaw.zone === siteId ? kpiRaw : loadingState;
+  const timeline = timelineRaw.zone === siteId ? timelineRaw : loadingState;
 
-  const request = useCallback(async (path, options, setState) => {
-    setState({ data: null, error: null, loading: true });
+  // Latest requested zone, so a slow response for a zone we already left is dropped
+  const activeZone = useRef(siteId);
+  useEffect(() => {
+    activeZone.current = siteId;
+  }, [siteId]);
+
+  const request = useCallback(async (path, options, setState, zone) => {
+    setState({ data: null, error: null, loading: true, zone });
     try {
       const data = await api(path, options);
-      setBackendReachable(true);
-      setState({ data, error: null, loading: false });
+      if (activeZone.current === zone) setState({ data, error: null, loading: false, zone });
       return data;
     } catch (error) {
-      setBackendReachable(error.backendResponded);
-      setState({ data: null, error, loading: false });
+      if (activeZone.current === zone) setState({ data: null, error, loading: false, zone });
       throw error;
     }
   }, []);
-
   const loadOverview = useCallback(() => {
     if (!siteId) return Promise.resolve();
     const q = `?zone=${encodeURIComponent(siteId)}`;
     return Promise.all([
-      request(`/api/kpi${q}`, undefined, setKpi),
-      request(`/api/timeline${q}`, undefined, setTimeline),
+      request(`/api/kpi${q}`, undefined, setKpi, siteId),
+      request(`/api/timeline${q}`, undefined, setTimeline, siteId),
     ]);
   }, [request, siteId]);
 
@@ -92,39 +106,11 @@ export default function SiteConsole({ tab = 'overview' }) {
     [setSearchParams]
   );
 
-  const investigate = async (date, query) => {
-    setInvestigation({ data: null, error: null, loading: true });
-    try {
-      const data = await api('/api/investigate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          date,
-          query,
-          zone: siteId || 'spidle',
-        }),
-      });
-      setBackendReachable(true);
-      setInvestigation({ data, error: null, loading: false });
-      return data;
-    } catch (error) {
-      setBackendReachable(error.backendResponded);
-      setInvestigation({ data: null, error, loading: false });
-      throw error;
-    }
-  };
-
   const activeMilestone = timeline.data
     ? timeline.data.milestones.find((m) => m.date === selectedDate)
     : undefined;
 
   const projectRange = timeline.data ? `${timeline.data.start_date} – ${timeline.data.end_date}` : null;
-
-  const handleChatPendingDone = useCallback(() => setChatPending(null), []);
-  const askAI = (text) => {
-    setChatOpen(true);
-    setChatPending({ id: Date.now(), text });
-  };
 
   if (!currentZone) {
     return null;
@@ -136,93 +122,48 @@ export default function SiteConsole({ tab = 'overview' }) {
         siteId={siteId}
         tab={tab}
         selectedDate={selectedDate}
-        backendReachable={backendReachable}
         onRefresh={loadOverview}
         refreshing={kpi.loading || timeline.loading}
         projectRange={projectRange}
+        hint={PAGE_HINTS[tab === 'cameras' ? 'daily-inspection' : tab] || null}
+        progress={zoneProgress(timeline.data)}
       />
 
-      <main className="flex-1 p-6 space-y-6 max-w-7xl mx-auto w-full">
+      <main className="flex-1 px-10 pt-2 pb-10 space-y-6 max-w-[1600px] mx-auto w-full">
         {tab === 'overview' && (
           <>
-            <KpiRibbon state={kpi} zone={siteId} />
-
-            <VelocityCurve
-              state={timeline}
+            {/* All zones use the new cards; Zones 1, 2 and 3 add their monthly claim */}
+            <ZoneOverviewCards
+              zone={siteId}
+              kpi={kpi}
+              timeline={timeline}
               selectedDate={selectedDate}
-              onSelectDate={(date) => {
+              onOpenWeek={(date) => {
                 handleSelectDate(date);
                 navigate(`/site/${siteId}/insights?date=${encodeURIComponent(date)}`);
               }}
-            />
-
-            {siteId === 'huntington' && timeline.data?.milestones && (
-              <section
-                aria-label="Soil Strata Progression Matrix"
-                className="bg-panel border border-line rounded-xl p-5 shadow-sm space-y-4"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3">
-                  <div>
-                    <h3 className="text-sm font-bold text-ink tracking-tight">
-                      Multi-Color Soil Strata & Foundation Progression (11 Milestones)
-                    </h3>
-                    <p className="text-xs text-muted">
-                      Click any milestone to open its colorized shift video, 3-panel composite, and period comparison in Insights.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-muted">
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-[#2980B9]"></span>Concrete Slab</span>
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-[#F4D03F]"></span>Yellow Sand</span>
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-[#D35400]"></span>Cut Clay</span>
-                    <span className="flex items-center gap-1"><span className="w-2.5 h-2.5 rounded-sm bg-[#5D4037]"></span>Dark Earth</span>
-                  </div>
-                </div>
-
-                <div className="space-y-2">
-                  {timeline.data.milestones.map((m) => {
-                    const sm = HUNTINGTON_STRATA_METRICS[m.week];
-                    if (!sm) return null;
-                    return (
-                      <button
-                        key={m.week}
-                        type="button"
-                        onClick={() => {
-                          handleSelectDate(m.date);
-                          navigate(`/site/${siteId}/insights?date=${encodeURIComponent(m.date)}`);
-                        }}
-                        className="w-full text-left grid grid-cols-1 md:grid-cols-12 items-center gap-2 md:gap-4 p-2.5 rounded-lg bg-canvas border border-line hover:border-accent/60 hover:bg-panel transition"
-                      >
-                        <div className="md:col-span-4 flex items-center gap-2 text-xs font-mono">
-                          <span className="font-bold text-accent">M{String(m.week).padStart(2, '0')}</span>
-                          <span className="text-muted">{m.date}</span>
-                          <span className="text-ink truncate">{sm.phase}</span>
-                        </div>
-                        <div className="md:col-span-6 w-full h-3.5 rounded-full overflow-hidden flex border border-line bg-panel">
-                          <div style={{ width: `${sm.slab}%` }} className="bg-[#2980B9]" title={`Slab ${sm.slab}%`} />
-                          <div style={{ width: `${sm.yellowSand}%` }} className="bg-[#F4D03F]" title={`Sand ${sm.yellowSand}%`} />
-                          <div style={{ width: `${sm.terracottaClay}%` }} className="bg-[#D35400]" title={`Clay ${sm.terracottaClay}%`} />
-                          <div style={{ width: `${sm.darkEarth}%` }} className="bg-[#5D4037]" title={`Dark Earth ${sm.darkEarth}%`} />
-                        </div>
-                        <div className="md:col-span-2 flex items-center justify-end gap-3 text-xs font-mono">
-                          <span className="text-ink font-semibold">{sm.slab.toFixed(1)}% slab</span>
-                          <span className="text-accent font-bold">{sm.progress.toFixed(0)}%</span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </section>
-            )}
+            >
+              {CLAIM_ZONES.includes(siteId) && (
+                <MonthlyClaimPanel
+                  scans={timeline.data?.milestones}
+                  tasks={PAYMENT_TASKS_BY_SITE[siteId]}
+                  onViewEvidence={(scan) => {
+                    handleSelectDate(scan.date);
+                    navigate(`/site/${siteId}/insights?date=${encodeURIComponent(scan.date)}#progress-comparison`);
+                  }}
+                />
+              )}
+            </ZoneOverviewCards>
           </>
         )}
 
+        {/* All zones use the new Insights layout (Huntington's soil layers and colour overlay are included) */}
         {tab === 'insights' && (
-          <InsightsPage
+          <InsightsView
             zone={siteId}
             timeline={timeline}
             selectedDate={selectedDate}
             onSelectDate={handleSelectDate}
-            onAsk={askAI}
             onOpenCameras={(date) => {
               handleSelectDate(date);
               navigate(`/site/${siteId}/daily-inspection?date=${encodeURIComponent(date)}`);
@@ -230,34 +171,22 @@ export default function SiteConsole({ tab = 'overview' }) {
           />
         )}
 
-        {tab === 'flags' && <FlagsPage siteId={siteId} />}
-
         {tab === 'baseline' && (
           <BaselinePage siteId={siteId} currentZone={currentZone} onRebuilt={loadOverview} />
         )}
 
-        {(tab === 'daily-inspection' || tab === 'cameras') && (
-          <>
-            <DualViewport
-              selectedDate={selectedDate}
-              onDateChange={handleSelectDate}
-              bounds={timeline.data ? { min: timeline.data.start_date, max: timeline.data.end_date } : null}
-              milestone={activeMilestone}
-              investigation={investigation.data}
-              timelineState={timeline}
-            />
+        {tab === 'flags' && <FlagsPage siteId={siteId} />}
 
-            <InspectionChat selectedDate={selectedDate} onInvestigate={investigate} />
-          </>
+        {(tab === 'daily-inspection' || tab === 'cameras') && (
+          <DualViewport
+            selectedDate={selectedDate}
+            onDateChange={handleSelectDate}
+            bounds={timeline.data ? { min: timeline.data.start_date, max: timeline.data.end_date } : null}
+            milestone={activeMilestone}
+            timelineState={timeline}
+          />
         )}
       </main>
-
-      <ChatWidget
-        open={chatOpen}
-        onOpenChange={setChatOpen}
-        pending={chatPending}
-        onPendingHandled={handleChatPendingDone}
-      />
 
       <footer className="border-t border-line bg-canvas px-6 py-4 text-xs text-muted font-mono flex flex-wrap justify-between items-center gap-2">
         <div className="flex items-center gap-2">

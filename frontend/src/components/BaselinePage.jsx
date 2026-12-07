@@ -4,10 +4,13 @@ import { api, showTimestamp } from '../api';
 import ErrorBox from './ErrorBox';
 
 const SOURCE_TEXT = {
-  UPLOADED: 'Uploaded image',
-  FOOTAGE: 'First usable frame in the footage',
-  NONE: 'No baseline yet',
+  UPLOADED: 'Uploaded photo',
+  FOOTAGE: 'First usable video frame',
+  NONE: 'No starting photo yet',
 };
+
+// Rebuild state in plain words
+const STATE_TEXT = { IDLE: 'Not running', RUNNING: 'Running', SUCCEEDED: 'Done', FAILED: 'Failed', CANCELLED: 'Cancelled' };
 
 const STATE_STYLE = {
   IDLE: 'bg-canvas text-muted border-line',
@@ -19,7 +22,7 @@ const STATE_STYLE = {
 
 function Chip({ children, className = '' }) {
   return (
-    <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border uppercase tracking-wide ${className}`}>
+    <span className={`text-xs font-bold px-2.5 py-1 rounded-full border ${className}`}>
       {children}
     </span>
   );
@@ -85,37 +88,37 @@ function BaselineCard({ info, locked, onChanged }) {
   const shown = preview || info.image_url;
 
   return (
-    <article className="bg-panel border border-line rounded-xl overflow-hidden flex flex-col" aria-label={`${info.camera_label} baseline`}>
-      <div className="px-4 py-2.5 bg-canvas border-b border-line flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-bold text-ink tracking-wide uppercase">{info.camera_label}</span>
+    <article className="bg-panel rounded-[20px] overflow-hidden flex flex-col" aria-label={`${info.camera_label} starting photo`}>
+      <div className="px-5 pt-4 pb-3 flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm font-bold text-ink">{info.camera_label}</span>
         <div className="flex items-center gap-2">
-          {preview && <Chip className="bg-warn/10 text-warn border-warn/40">Preview, not uploaded</Chip>}
-          {info.rebuild_needed && !preview && <Chip className="bg-warn/10 text-warn border-warn/40">Rebuild needed</Chip>}
+          {preview && <Chip className="bg-warn/10 text-warn-ink border-warn/40">Preview, not uploaded yet</Chip>}
+          {info.rebuild_needed && !preview && <Chip className="bg-warn/10 text-warn-ink border-warn/40">Rebuild needed</Chip>}
           <Chip className="bg-canvas text-muted border-line">{SOURCE_TEXT[info.source]}</Chip>
         </div>
       </div>
 
-      <div className="relative aspect-video bg-ink flex items-center justify-center">
+      <div className="relative mx-4 aspect-video rounded-2xl overflow-hidden bg-ink flex items-center justify-center">
         {shown ? (
           <img src={shown} alt={`${info.camera_label} baseline`} className="w-full h-full object-contain" />
         ) : (
           <div className="text-center text-muted p-6">
             <ImageOff className="w-8 h-8 mx-auto mb-2" />
-            <p className="text-xs">No baseline yet. Upload an image, or rebuild to use the first usable frame of the footage.</p>
+            <p className="text-xs">No starting photo yet. Upload one, or rebuild to use the first usable frame of the video.</p>
           </div>
         )}
       </div>
 
-      <div className="p-4 space-y-3 text-xs">
+      <div className="px-5 py-4 space-y-3 text-sm">
         {info.source !== 'NONE' && !preview && (
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-1 font-mono">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-1.5">
             <dt className="text-muted">Counts as</dt>
-            <dd className="text-ink">{info.anchor_percent}% progress</dd>
-            <dt className="text-muted">{info.source === 'UPLOADED' ? 'Uploaded' : 'Frame time'}</dt>
+            <dd className="font-bold">{info.anchor_percent}% cleared</dd>
+            <dt className="text-muted">{info.source === 'UPLOADED' ? 'Uploaded' : 'Photo taken'}</dt>
             <dd className="text-ink">{showTimestamp(info.taken_at)}</dd>
             {info.week != null && (
               <>
-                <dt className="text-muted">Stored week</dt>
+                <dt className="text-muted">Week</dt>
                 <dd className="text-ink">Week {info.week}</dd>
               </>
             )}
@@ -135,8 +138,8 @@ function BaselineCard({ info, locked, onChanged }) {
         )}
 
         <div className="space-y-2 border-t border-line pt-3">
-          <label className="block text-[11px] font-medium text-muted uppercase tracking-wider" htmlFor={`file-${info.camera_id}`}>
-            Upload a different baseline
+          <label className="block text-[13px] font-semibold text-muted" htmlFor={`file-${info.camera_id}`}>
+            Use a different starting photo
           </label>
           <input
             id={`file-${info.camera_id}`}
@@ -145,12 +148,12 @@ function BaselineCard({ info, locked, onChanged }) {
             accept="image/jpeg,image/png,image/webp"
             onChange={pick}
             disabled={locked || busy}
-            className="block w-full text-xs file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border file:border-line file:bg-canvas file:text-ink hover:file:bg-line disabled:opacity-50"
+            className="block w-full text-xs file:mr-3 file:px-4 file:py-2 file:rounded-full file:border file:border-line file:bg-panel file:font-semibold file:text-ink hover:file:bg-canvas disabled:opacity-50"
           />
           <div className="flex flex-wrap items-end gap-3">
             <div>
-              <label className="block text-[11px] text-muted mb-1" htmlFor={`anchor-${info.camera_id}`}>
-                Already cleared in this image (%)
+              <label className="block text-xs text-muted mb-1" htmlFor={`anchor-${info.camera_id}`}>
+                Already cleared in this photo (%)
               </label>
               <input
                 id={`anchor-${info.camera_id}`}
@@ -161,18 +164,18 @@ function BaselineCard({ info, locked, onChanged }) {
                 value={anchor}
                 onChange={(e) => setAnchor(e.target.value)}
                 disabled={locked || busy}
-                className="w-28 bg-canvas border border-line rounded-lg px-3 py-1.5 font-mono text-sm focus:outline-none focus:border-accent disabled:opacity-50"
+                className="w-28 bg-panel border border-line rounded-full px-4 py-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-accent disabled:opacity-50"
               />
             </div>
             <button
               onClick={upload}
               disabled={!file || !anchorValid || locked || busy}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent text-white font-medium hover:opacity-90 transition disabled:opacity-40"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-full bg-ink text-white font-semibold hover:opacity-90 transition disabled:opacity-40"
             >
               <Upload className="w-3.5 h-3.5" /> {busy ? 'Working…' : 'Upload'}
             </button>
             {file && (
-              <button onClick={clearPick} disabled={busy} className="px-3 py-1.5 rounded-lg border border-line bg-canvas hover:bg-line transition">
+              <button onClick={clearPick} disabled={busy} className="px-4 py-2 rounded-full border border-line bg-panel font-semibold hover:bg-canvas transition">
                 Discard
               </button>
             )}
@@ -180,15 +183,15 @@ function BaselineCard({ info, locked, onChanged }) {
               <button
                 onClick={remove}
                 disabled={locked || busy}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line bg-canvas hover:bg-line transition disabled:opacity-40"
-                title="Go back to the first usable frame in the footage"
+                className="flex items-center gap-1.5 px-4 py-2 rounded-full border border-line bg-panel font-semibold hover:bg-canvas transition disabled:opacity-40"
+                title="Go back to the first usable frame of the video"
               >
                 <Trash2 className="w-3.5 h-3.5" /> Remove upload
               </button>
             )}
           </div>
           {!anchorValid && <p className="text-critical">Enter a number from 0 to 100.</p>}
-          {error && <ErrorBox title="Could not change the baseline" error={error} />}
+          {error && <ErrorBox title="Could not change the starting photo" error={error} />}
         </div>
       </div>
     </article>
@@ -208,22 +211,23 @@ function RebuildPanel({ status, anyRebuildNeeded, siteId, currentZone, onStart, 
   const siteName = currentZone?.shortName || currentZone?.name || siteId;
 
   return (
-    <section aria-label="Rebuild" className="bg-panel border border-line rounded-xl p-5 space-y-4">
+    <section aria-label="Rebuild" className="bg-panel rounded-[20px] p-[22px] space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-base font-semibold text-ink">Rebuild the timeline</h2>
-          <p className="text-xs text-muted max-w-2xl">
-            Measures every weekly milestone again against the baselines above. Each week sends several images to Gemini,
-            so a full rebuild takes a while and uses model quota. The current timeline stays visible while it runs and is
-            replaced only when every week is done; the previous one is kept as a backup.
+          <h2 className="text-lg font-extrabold text-ink">Re-measure every week</h2>
+          <p className="text-sm text-muted">Rebuilds the timeline against the starting photos.</p>
+          <p className="mt-2 text-xs text-muted max-w-2xl">
+            Each week sends several images to Gemini, so a full rebuild takes a while and uses model quota. The current
+            timeline stays visible while it runs and is replaced only when every week is done; the previous one is kept as a
+            backup.
           </p>
         </div>
-        {status && <Chip className={STATE_STYLE[status.state]}>{status.state}</Chip>}
+        {status && <Chip className={STATE_STYLE[status.state]}>{STATE_TEXT[status.state] || status.state}</Chip>}
       </div>
 
       {anyRebuildNeeded && !running && (
         <p role="status" className="flex items-center gap-2 text-xs text-warn">
-          <AlertTriangle className="w-4 h-4 shrink-0" /> The stored weeks were not measured against the baselines shown here.
+          <AlertTriangle className="w-4 h-4 shrink-0" /> The stored weeks were not measured against the starting photos shown here.
           Rebuild to apply them.
         </p>
       )}
@@ -231,7 +235,7 @@ function RebuildPanel({ status, anyRebuildNeeded, siteId, currentZone, onStart, 
       {!running && !confirming && (
         <div className="space-y-3">
           <div className="flex flex-wrap items-center gap-4 text-xs font-medium">
-            <span className="text-muted uppercase tracking-wider text-[11px]">Rebuild Target:</span>
+            <span className="text-muted text-xs">What to rebuild:</span>
             <label className="inline-flex items-center gap-1.5 cursor-pointer">
               <input
                 type="radio"
@@ -260,12 +264,12 @@ function RebuildPanel({ status, anyRebuildNeeded, siteId, currentZone, onStart, 
             <button
               onClick={() => setConfirming(true)}
               disabled={starting}
-              className="flex items-center gap-1.5 px-4 py-2 rounded-lg bg-accent text-white text-sm font-medium hover:opacity-90 transition disabled:opacity-40"
+              className="flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-ink text-white text-sm font-semibold hover:opacity-90 transition disabled:opacity-40"
             >
               <Play className="w-4 h-4" /> Rebuild {scope === 'all' ? 'all sites' : siteName}
             </button>
             <div>
-              <label className="block text-[11px] text-muted mb-1" htmlFor="trial-weeks">Trial: first N weeks only (optional)</label>
+              <label className="block text-xs text-muted mb-1" htmlFor="trial-weeks">Try it on the first few weeks only (optional)</label>
               <input
                 id="trial-weeks"
                 type="number"
@@ -274,7 +278,7 @@ function RebuildPanel({ status, anyRebuildNeeded, siteId, currentZone, onStart, 
                 placeholder="all"
                 value={trial}
                 onChange={(e) => setTrial(e.target.value)}
-                className="w-28 bg-canvas border border-line rounded-lg px-3 py-1.5 font-mono text-sm focus:outline-none focus:border-accent"
+                className="w-28 bg-panel border border-line rounded-full px-4 py-2 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-accent"
               />
             </div>
             {!trialValid && <p className="text-xs text-critical">Enter a whole number of 1 or more.</p>}
@@ -283,7 +287,7 @@ function RebuildPanel({ status, anyRebuildNeeded, siteId, currentZone, onStart, 
       )}
 
       {!running && confirming && (
-        <div role="alertdialog" aria-label="Confirm rebuild" className="rounded-lg border border-warn/40 bg-warn/10 p-4 text-sm space-y-3">
+        <div role="alertdialog" aria-label="Confirm rebuild" className="rounded-2xl border border-warn/40 bg-warn/10 p-4 text-sm space-y-3">
           <p className="text-ink">
             {trialWeeks ? `Measure the first ${trialWeeks} weeks of ` : 'Measure every week of '}
             <strong>{scope === 'all' ? 'all sites' : siteName}</strong> again and replace the current timeline?
@@ -296,11 +300,11 @@ function RebuildPanel({ status, anyRebuildNeeded, siteId, currentZone, onStart, 
                 onStart(trialWeeks, scope === 'all' ? 'all' : siteId);
               }}
               disabled={!trialValid}
-              className="px-4 py-1.5 rounded-lg bg-accent text-white font-medium hover:opacity-90 transition disabled:opacity-40"
+              className="px-4 py-2 rounded-full bg-ink text-white font-semibold hover:opacity-90 transition disabled:opacity-40"
             >
               Yes, rebuild
             </button>
-            <button onClick={() => setConfirming(false)} className="px-4 py-1.5 rounded-lg border border-line bg-canvas hover:bg-line transition">
+            <button onClick={() => setConfirming(false)} className="px-4 py-2 rounded-full border border-line bg-panel font-semibold hover:bg-canvas transition">
               Cancel
             </button>
           </div>
@@ -333,7 +337,7 @@ function RebuildPanel({ status, anyRebuildNeeded, siteId, currentZone, onStart, 
           {running && (
             <button
               onClick={onCancel}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-line bg-canvas hover:bg-line text-xs font-medium transition"
+              className="flex items-center gap-1.5 px-4 py-2 rounded-full border border-line bg-panel hover:bg-canvas text-xs font-semibold transition"
             >
               <Square className="w-3.5 h-3.5" /> Cancel rebuild
             </button>
@@ -356,14 +360,14 @@ function RebuildPanel({ status, anyRebuildNeeded, siteId, currentZone, onStart, 
 
           {status.recent.length > 0 && (
             <div>
-              <p className="text-[11px] font-medium text-muted uppercase tracking-wider mb-1">Latest weeks</p>
-              <ul className="text-xs font-mono divide-y divide-line border border-line rounded-lg">
+              <p className="text-xs font-semibold text-muted mb-1">Latest weeks</p>
+              <ul className="text-xs divide-y divide-line border border-line rounded-2xl">
                 {status.recent.map((w) => (
                   <li key={w.week} className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5">
                     <span>W{w.week} {w.date}</span>
                     <span className="flex items-center gap-2">
                       <span className="font-bold">{w.clearance_percent}%</span>
-                      <span className="text-muted">{w.verdict.replace('_', ' ')}</span>
+                      <span className="text-muted">{{ CONCURRENT_AGREEMENT: 'cameras agree', DISPUTE: 'cameras disagree', SINGLE_SOURCE: '1 camera' }[w.verdict] || w.verdict.replace('_', ' ')}</span>
                       {w.revised_after_discussion && <Chip className="bg-accent/10 text-accent border-accent/40">cameras re-checked</Chip>}
                       {w.drops > 0 && <Chip className="bg-critical/10 text-critical border-critical/40">{w.drops} drop{w.drops > 1 ? 's' : ''}</Chip>}
                     </span>
@@ -455,27 +459,28 @@ export default function BaselinePage({ siteId = 'civil', currentZone, onRebuilt 
   const data = baselines.data;
   const anyRebuildNeeded = !!data && (!!data.timeline_error || data.cameras.some((c) => c.rebuild_needed));
 
-  const siteTitle = currentZone ? `${currentZone.name} Baselines` : 'Baseline images';
+  const siteTitle = currentZone ? `${currentZone.name} starting photos (baselines)` : 'Starting photos (baselines)';
   const siteDesc = currentZone?.note
     ? `${currentZone.note}. Progress is measured against each camera's baseline: 0% is how that camera first saw the site, and 100% means fully cleared or demolished. By default the baseline is the camera's first usable frame in the footage. Upload an image to use a different starting view instead.`
     : "Progress is measured against each camera's baseline: 0% is how that camera first saw the site, and 100% means everything that was not cleared in the baseline is now cleared. By default the baseline is the camera's first usable frame in the footage. Upload an image to use a different starting view instead. If the image already shows cleared ground, enter how much, so later weeks start from that figure. After changing a baseline, rebuild the timeline.";
 
   return (
-    <div className="space-y-6">
-      <section aria-label="About baselines" className="bg-panel border border-line rounded-xl p-5">
-        <h2 className="text-base font-semibold text-ink">{siteTitle}</h2>
-        <p className="text-xs text-muted mt-1 max-w-3xl">
-          {siteDesc}
+    <div className="space-y-4">
+      <section aria-label="About baselines" className="bg-panel rounded-[20px] p-[22px]">
+        <h2 className="text-[13px] font-semibold text-muted">{siteTitle}</h2>
+        <p className="mt-1.5 text-lg font-bold text-ink">
+          0% is how each camera first saw the site. 100% means fully cleared or demolished.
         </p>
+        <p className="text-xs text-muted mt-2 max-w-4xl">{siteDesc}</p>
       </section>
 
       {baselines.loading && (
-        <div role="status" className="bg-panel border border-line rounded-xl p-6 text-sm text-muted font-mono">Loading baselines…</div>
+        <div role="status" className="bg-panel rounded-[20px] p-6 text-sm text-muted">Loading starting photos…</div>
       )}
       {baselines.error && <ErrorBox title="Baselines unavailable" error={baselines.error} />}
 
       {data && data.timeline_error && (
-        <div role="status" className="flex items-start gap-2 bg-warn/10 border border-warn/40 rounded-xl p-4 text-xs">
+        <div role="status" className="flex items-start gap-2 bg-warn/10 border border-warn/40 rounded-[20px] p-4 text-xs">
           <Info className="w-4 h-4 text-warn shrink-0 mt-0.5" />
           <div>
             <p className="font-semibold text-ink">The stored timeline needs a rebuild.</p>
@@ -484,33 +489,33 @@ export default function BaselinePage({ siteId = 'civil', currentZone, onRebuilt 
         </div>
       )}
 
-      {data && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {data.cameras.map((c) => (
-            <BaselineCard
-              key={`${c.camera_id}-${c.image_url}-${c.anchor_percent}`}
-              info={c}
-              locked={!!running}
-              onChanged={loadBaselines}
-            />
-          ))}
+      {/* Starting photos on the left, re-measuring on the right */}
+      <div className="grid grid-cols-12 gap-4 items-start">
+        <div className="col-span-12 xl:col-span-7 space-y-4">
+          {data &&
+            data.cameras.map((c) => (
+              <BaselineCard
+                key={`${c.camera_id}-${c.image_url}-${c.anchor_percent}`}
+                info={c}
+                locked={!!running}
+                onChanged={loadBaselines}
+              />
+            ))}
+          {running && <p className="text-xs text-muted">Uploads are locked while a rebuild is running.</p>}
         </div>
-      )}
-
-      {running && (
-        <p className="text-xs text-muted">Uploads are locked while a rebuild is running.</p>
-      )}
-
-      <RebuildPanel
-        status={status}
-        anyRebuildNeeded={anyRebuildNeeded}
-        siteId={siteId}
-        currentZone={currentZone}
-        onStart={start}
-        onCancel={cancel}
-        starting={starting}
-        error={rebuildError}
-      />
+        <div className="col-span-12 xl:col-span-5">
+          <RebuildPanel
+            status={status}
+            anyRebuildNeeded={anyRebuildNeeded}
+            siteId={siteId}
+            currentZone={currentZone}
+            onStart={start}
+            onCancel={cancel}
+            starting={starting}
+            error={rebuildError}
+          />
+        </div>
+      </div>
     </div>
   );
 }

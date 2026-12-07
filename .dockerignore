@@ -1,0 +1,12 @@
+# Ignore everything by default, then allow only what the backend needs
+*
+!backend/
+!backend/**
+!Dockerfile
+
+# Exclude caches, env files, and local artifacts inside backend
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+.env
+.env.*

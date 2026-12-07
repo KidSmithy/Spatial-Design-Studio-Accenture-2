@@ -1,11 +1,10 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Building2,
   Layers,
   TrendingUp,
   ShieldCheck,
   RefreshCw,
-  MessageCircle,
   Camera,
   Video,
   Shovel,
@@ -21,6 +20,13 @@ import BeforeAfterSlider from './BeforeAfterSlider';
 import ClipPlayer from './ClipPlayer';
 import CameraOfflinePlaceholder from './CameraOfflinePlaceholder';
 import ErrorBox from './ErrorBox';
+import HuntingtonStageViewer from './HuntingtonStageViewer';
+import CambridgeStageViewer from './CambridgeStageViewer';
+import SpidleStageViewer from './SpidleStageViewer';
+import { lazy, Suspense } from 'react';
+import { SITES_WITH_MODELS } from '../constants/siteModels';
+import CivilVolumetricsPanel from './CivilVolumetricsPanel';
+import HuntingtonVolumetricsPanel from './HuntingtonVolumetricsPanel';
 
 /**
  * UnifiedMilestoneVerification
@@ -31,8 +37,11 @@ import ErrorBox from './ErrorBox';
  * 3. Executive Headline Banner
  * 4. Side-by-Side Progress Comparison (Previous Week/Month vs Current Week/Month)
  * 5. Before vs Now Visual Slider
- * 6. Action Footer (Ask AI, Forensic Seek)
+ * 6. Action Footer (Forensic Seek)
  */
+// The 3D library is large, so the viewer is loaded only when a site with models is shown
+const ModelViewer = lazy(() => import('./ModelViewer'));
+
 export default function UnifiedMilestoneVerification({
   milestone,
   timelineMilestones = [],
@@ -42,7 +51,6 @@ export default function UnifiedMilestoneVerification({
   insightsData,
   narrativeState,
   onRegenerate,
-  onAsk,
   onOpenCameras,
 }) {
   const isDemolition = zone === 'spidle' || zone === 'cambridge';
@@ -174,6 +182,14 @@ export default function UnifiedMilestoneVerification({
     });
   }, [insightMilestone, liveMonitoringCameras, mode]);
 
+  // Deep link from the Monthly payment "View evidence" button: scroll to the comparison.
+  const comparisonRef = useRef(null);
+  useEffect(() => {
+    if (window.location.hash === '#progress-comparison' && comparisonRef.current) {
+      comparisonRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [milestone?.date]);
+
   if (!milestone) return null;
 
   const totalVideoCards = displayedCameras.length + offlineCameras.length;
@@ -197,7 +213,7 @@ export default function UnifiedMilestoneVerification({
                 {isDemolition ? 'Demolition Teardown & Site Verification' : 'Site Clearance Progress Verification'}
               </h2>
               <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded border border-line bg-canvas text-muted uppercase">
-                Week {milestone.week} · {milestone.date}
+                {mode === 'month' ? `Month-end · Week ${milestone.week} · ${milestone.date}` : `Week ${milestone.week} · ${milestone.date}`}
               </span>
             </div>
             <p className="text-xs text-muted mt-0.5">
@@ -375,6 +391,16 @@ export default function UnifiedMilestoneVerification({
         </div>
       </section>
 
+
+      {/* Huntington only: week 1 bare site next to the earthworks model for this milestone */}
+      {zone === 'huntington' && <HuntingtonStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} baselineDate={timelineMilestones[0]?.date} />}
+
+      {/* Cambridge only: week 1 intact building next to the demolition model for this milestone */}
+      {zone === 'cambridge' && <CambridgeStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} baselineDate={timelineMilestones[0]?.date} />}
+
+      {/* Spidle only: stage 1 intact building next to the stage closest to this milestone */}
+      {zone === 'spidle' && <SpidleStageViewer milestoneDate={milestone.date} />}
+
       {/* Loading & Error States for Synthesis */}
       {narrativeState?.loading && (
         <div role="status" className="space-y-2 py-1 animate-pulse">
@@ -385,6 +411,21 @@ export default function UnifiedMilestoneVerification({
       )}
       {narrativeState?.error && (
         <ErrorBox title="Synthesis briefing unavailable" error={narrativeState.error} />
+      )}
+
+      {/* 2b. 3D model of the site for this week (sites with stored models) */}
+      {SITES_WITH_MODELS.includes(zone) && milestone?.week && (
+        <Suspense fallback={null}>
+          <ModelViewer zone={zone} week={milestone.week} date={milestone.date} />
+        </Suspense>
+      )}
+
+      {/* 2c. Optical DEM volumetrics & 2D Cut/Fill Map (Zone 1 Civil & Zone 4 Huntington) */}
+      {zone === 'civil' && milestone?.week && (
+        <CivilVolumetricsPanel week={milestone.week} />
+      )}
+      {zone === 'huntington' && milestone?.week && (
+        <HuntingtonVolumetricsPanel week={milestone.week} />
       )}
 
       {/* 3. Executive Headline */}
@@ -398,6 +439,8 @@ export default function UnifiedMilestoneVerification({
 
       {/* 4. In-Depth Side-by-Side Comparison: Previous Week/Month vs Current Week/Month */}
       <section
+        id="progress-comparison"
+        ref={comparisonRef}
         aria-label="Side-by-side progress comparison"
         className="rounded-lg border border-accent/25 bg-accent/5 p-4 space-y-3 pt-3 border-t border-line"
       >
@@ -522,24 +565,20 @@ export default function UnifiedMilestoneVerification({
         </div>
       </section>
 
-      {/* 6. Visual Evidence: Before vs Now Comparison Slider */}
-      <section aria-label="Visual Progress Comparison Slider" className="space-y-2 pt-2 border-t border-line">
-        <BeforeAfterSlider
-          milestone={milestone}
-          baselineCameras={baselineCameras}
-          zone={zone}
-        />
-      </section>
+      {/* 5. Visual Evidence: Before vs Now Comparison Slider */}
+      {Number(milestone.week) > 1 && (
+        <section aria-label="Visual Progress Comparison Slider" className="space-y-2 pt-2 border-t border-line">
+          <BeforeAfterSlider
+            milestone={milestone}
+            baselineCameras={baselineCameras}
+            zone={zone}
+          />
+        </section>
+      )}
 
-      {/* 7. Action Footer: Ask AI & Daily Forensic Seek */}
+      {/* 6. Action Footer: Daily Forensic Seek */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line">
         <div className="flex items-center gap-2">
-          <button
-            onClick={() => onAsk(`Analyze milestone week ${milestone.week} (${milestone.date}): progress reached ${currentClearance.toFixed(1)}% with verdict ${milestone.verdict}. What are the key verification observations?`)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent text-white text-xs font-medium hover:opacity-90 transition shadow-xs"
-          >
-            <MessageCircle className="w-3.5 h-3.5" /> Ask AI about this milestone
-          </button>
           <button
             onClick={() => onOpenCameras(milestone.date)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-canvas border border-line text-xs font-medium hover:bg-line transition"

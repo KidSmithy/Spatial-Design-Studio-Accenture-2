@@ -195,9 +195,12 @@ def main() -> int:
               f"{len(stored) - sum(1 for r in drafts if r['week'] in stored)} issued/acknowledged left unchanged")
         for line in locked:
             print(f"    NOT CHANGED, amount differs: {line}")
-        result = summary_service.refresh_flags(sid)
-        print(f"    flags: {result['open']} open, {result['kept_resolved']} kept resolved by a person, "
-              f"{result['closed']} closed (no longer apply)")
+        try:
+            result = summary_service.refresh_flags(sid)
+            print(f"    flags: {result['open']} open, {result['kept_resolved']} kept resolved by a person, "
+                  f"{result['closed']} closed (no longer apply)")
+        except Exception as exc:
+            print(f"    flags: skipped ({exc}). Apply supabase/migrations/20261124000001_flag_updates.sql to enable.")
 
     print("\nChecking what is stored...")
     for sid in site_ids:

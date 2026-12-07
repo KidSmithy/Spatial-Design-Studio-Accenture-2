@@ -2,7 +2,7 @@ from __future__ import annotations
 
 """
 Zone Service: Handles temporal calibration, video keyframe/clip extraction,
-multimodal timeline measurement, and forensic investigation for single-camera demolition zones.
+and multimodal timeline measurement for single-camera demolition zones.
 """
 import datetime
 import json
@@ -22,12 +22,12 @@ from backend.config import ZoneConfig, settings
 from backend.services import media_store
 from backend.models.schemas import (
     Arbitration, CameraCoverage, CameraReading, ExcludedCamera,
-    FrameMeasurement, InvestigateCamera, InvestigateResponse,
-    KpiResponse, MachineryAnalysis, ManifestCamera, MilestoneCamera,
+    FrameMeasurement, KpiResponse, ManifestCamera, MilestoneCamera,
     MilestoneItem, ProgressRead, TimelineManifest, TimelineResponse,
     VERDICT_SINGLE_SOURCE, WeekRecord,
 )
 from backend.services.baseline_store import baseline_store
+from backend.services.geometry_service import is_demolition_zone
 from backend.services.week_store import make_week_store
 
 log = logging.getLogger("zone_service")
@@ -206,7 +206,11 @@ class ZoneService:
                     surface_scraped_pct=0.0,
                     boxed_trees_visible=0,
                     occlusion_observed=False,
-                    evidence=f"Baseline pre-demolition condition of {zone.name} on {zone.start_date}.",
+                    evidence=(
+                        f"Baseline pre-demolition condition of {zone.name} on {zone.start_date}."
+                        if is_demolition_zone(zone.id)
+                        else f"Baseline initial site condition of {zone.name} on {zone.start_date}."
+                    ),
                     baseline_frame_url=base_url,
                     baseline_anchor_percent=base_anchor,
                     change_since_previous_week="Baseline reference.",
@@ -250,6 +254,7 @@ class ZoneService:
                     revised_after_discussion=False,
                     notes=arb.reasoning,
                     cameras=cameras,
+                    geometry=rec.geometry,
                 )
             )
 
@@ -258,6 +263,8 @@ class ZoneService:
             start_date=manifest.start_date,
             end_date=manifest.end_date,
             milestones=milestones,
+            site_work_type=manifest.site_classification.work_type if manifest.site_classification else None,
+            site_classification=manifest.site_classification,
         )
 
     def get_kpis(self, zone_id: str) -> KpiResponse:
@@ -301,138 +308,7 @@ class ZoneService:
             timeline_end=timeline.end_date,
             total_project_days=(end - start).days + 1,
             cameras=coverage,
-        )
-
-    # ---------------- Forensic Investigation ---------------- #
-
-    async def investigate(self, zone_id: str, day: datetime.date, query: str = "") -> InvestigateResponse:
-        zone = settings.get_zone(zone_id)
-        clip_data = self.slice_clip(zone, day)
-
-        # Multimodal dynamic video analysis using Gemini
-        client = self._get_client()
-        clip_path = Path(clip_data["clip_path"])
-        clip_bytes = clip_path.read_bytes()
-
-        prompt = f"""You are a structural demolition engineer inspecting a video clip from {zone.name} at Auburn University.
-Date: {day.isoformat()}
-Specific query: {query if query.strip() else 'Analyze demolition progress, active machinery, structural teardown state, worker activity, and perimeter security.'}
-
-Analyze dynamic temporal motion across the video clip. Return a valid JSON object matching this schema:
-{{
-  "active_machinery": ["list of machinery visibly in motion/operation, moving booms, rotating cabs, driving"],
-  "idle_equipment": ["list of stationary machinery, trucks, containers"],
-  "motion_state": "concise description of current site work activity and motion",
-  "worker_count": integer count of visible personnel,
-  "worker_operations": ["specific operations or activities workers are actively performing during the clip"],
-  "tree_boxing_status": "state of nearby tree protection or root containment or 'None visible'",
-  "ground_scraping_percent": float percentage (0-100) of ground stripped of structures/rubble,
-  "gemini_summary": "two to three sentence forensic summary of building teardown, dynamic motion, and site state",
-  "soil_hauling_detected": boolean,
-  "hauling_movements": ["specific hauling or transport movements observed, e.g. dump truck transit"],
-  "safety_silt_fence_intact": boolean
-}}"""
-
-        res = client.models.generate_content(
-            model=settings.GEMINI_MODEL,
-            contents=[types.Part.from_bytes(data=clip_bytes, mime_type="video/mp4"), prompt],
-            config=types.GenerateContentConfig(response_mime_type="application/json", temperature=0.1),
-        )
-
-        data = json.loads(res.text)
-        analysis = MachineryAnalysis(**data)
-
-        # Determine estimated demolition clearance for this date
-        start = datetime.date.fromisoformat(zone.start_date)
-        end = datetime.date.fromisoformat(zone.end_date)
-        frac = max(0.0, min(1.0, (day - start).days / max(1, (end - start).days)))
-        # Demolition progress increases over time
-        est_pct = round(frac * 100.0, 1)
-
-        cam_id = f"{zone.id}_cam"
-        up_base = baseline_store.get(cam_id)
-        if up_base:
-            baseline_url = up_base.url
-        else:
-            baseline_kf = self.extract_keyframe(zone, start)
-            baseline_url = f"/media/frames/{zone.id}/{baseline_kf.name}"
-        cameras = [
-            InvestigateCamera(
-                camera_id=f"{zone.id}_baseline",
-                camera_label="Baseline Reference (Day 1)",
-                status="ACTIVE",
-                included=True,
-                is_baseline=True,
-                timestamp=f"{zone.start_date}T12:00:00",
-                video_url=None,
-                frame_url=baseline_url,
-                duration_seconds=None,
-                resolution=clip_data["resolution"],
-                measurement=FrameMeasurement(
-                    site_in_view=True,
-                    share_of_remaining_cleared_percent=0.0,
-                    surface_scraped_percent=0.0,
-                    boxed_trees_visible=0,
-                    canopy_occlusion_observed=False,
-                    change_since_previous_week="Baseline reference.",
-                    change_since_previous_month="Baseline reference.",
-                    progress_dropped=False,
-                    drop_explanation="",
-                    evidence=f"Baseline pre-demolition condition of {zone.name} on {zone.start_date}.",
-                    clearance_percent=0.0,
-                ),
-                machinery_analysis=MachineryAnalysis(
-                    active_machinery=[],
-                    idle_equipment=[],
-                    motion_state="Baseline undisturbed state",
-                    worker_count=0,
-                    tree_boxing_status="None visible",
-                    ground_scraping_percent=0.0,
-                    gemini_summary=f"Baseline pre-demolition condition of {zone.name} on {zone.start_date}.",
-                    soil_hauling_detected=False,
-                    safety_silt_fence_intact=True,
-                ),
-            ),
-            InvestigateCamera(
-                camera_id=cam_id,
-                camera_label=f"{zone.name} (Current)",
-                status="ACTIVE",
-                included=True,
-                is_baseline=False,
-                timestamp=f"{day.isoformat()}T12:00:00",
-                video_url=clip_data["video_url"],
-                frame_url=clip_data["keyframe_url"],
-                duration_seconds=clip_data["duration_seconds"],
-                resolution=clip_data["resolution"],
-                measurement=FrameMeasurement(
-                    site_in_view=True,
-                    share_of_remaining_cleared_percent=est_pct,
-                    surface_scraped_percent=analysis.ground_scraping_percent,
-                    boxed_trees_visible=0,
-                    canopy_occlusion_observed=False,
-                    change_since_previous_week=f"Demolition active at {zone.name}.",
-                    change_since_previous_month=f"Progressive structural teardown at {zone.name}.",
-                    progress_dropped=False,
-                    drop_explanation="",
-                    evidence=analysis.gemini_summary,
-                    clearance_percent=est_pct,
-                ),
-                machinery_analysis=analysis,
-            ),
-        ]
-
-        return InvestigateResponse(
-            date=day.isoformat(),
-            verdict=VERDICT_SINGLE_SOURCE,
-            arbiter_reasoning=(
-                f"Single authoritative camera view for {zone.name}. "
-                f"{analysis.gemini_summary} Demolition estimated at ~{est_pct}% completion."
-            ),
-            clearance_percent=est_pct,
-            clearance_min_pct=est_pct,
-            clearance_max_pct=est_pct,
-            spread_pct=0.0,
-            cameras=cameras,
+            site_work_type=timeline.site_work_type,
         )
 
 

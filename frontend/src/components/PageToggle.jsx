@@ -6,17 +6,17 @@ const PAGES = [
   { id: 'clearance', label: 'Site Overview', to: '/clearance' },
 ];
 
-// [ Site Map | Site Overview ] at the top of the site map and the all-sites Clearance page
+// [ Site Map | Site Overview ] in the top bar of the site map and the all-sites Clearance page
 export default function PageToggle({ current }) {
   return (
-    <nav aria-label="Pages" className="flex items-center gap-1 p-1 rounded-lg bg-canvas border border-line text-sm font-sans">
+    <nav aria-label="Pages" className="flex items-center gap-1 p-1 rounded-full bg-panel border border-line text-sm font-sans">
       {PAGES.map(({ id, label, to }) =>
         id === current ? (
-          <span key={id} aria-current="page" className="px-4 py-1.5 rounded-md font-medium bg-accent text-white shadow-sm">
+          <span key={id} aria-current="page" className="px-4 py-2 rounded-full font-semibold bg-ink text-white">
             {label}
           </span>
         ) : (
-          <Link key={id} to={to} className="px-4 py-1.5 rounded-md font-medium text-muted hover:text-ink hover:bg-line transition">
+          <Link key={id} to={to} className="px-4 py-2 rounded-full font-semibold text-muted hover:text-ink hover:bg-canvas transition">
             {label}
           </Link>
         ),

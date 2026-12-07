@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Camera } from 'lucide-react';
 import logo from '../components/logo.jpg';
-import ClearancePage from '../components/ClearancePage';
+import SiteOverviewGroups from '../components/SiteOverviewGroups';
 import PageToggle from '../components/PageToggle';
+import HeaderClock from '../components/HeaderClock';
+import Hint from '../components/Hint';
 import { SITE_ZONES } from '../constants/zones';
 import { api } from '../api';
 
@@ -36,25 +37,23 @@ export default function AllClearance() {
 
   return (
     <div className="min-h-screen bg-canvas text-ink flex flex-col font-sans">
-      <header className="border-b border-line bg-panel px-6 py-4 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <img src={logo} alt="Accenture Logo" className="h-10 w-auto object-contain flex-shrink-0 rounded" />
-          <div>
-            <h1 className="text-xl font-bold tracking-tight">Emilio</h1>
-            <p className="text-xs text-muted font-mono">Clearance across all sites • Every zone in one list</p>
+      <header>
+        <div className="max-w-[1600px] mx-auto px-10 py-4 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+          <div className="flex items-center gap-3 w-fit rounded-full bg-panel border border-line pl-3 pr-5 py-1.5">
+            <img src={logo} alt="Accenture Logo" className="h-9 w-auto object-contain flex-shrink-0 rounded-lg" />
+            <h1 className="text-[17px] font-bold leading-tight">Emilio</h1>
           </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
           <PageToggle current="clearance" />
-          <span className="px-2.5 py-1 bg-emerald-500/10 text-emerald-600 border border-emerald-500/30 rounded-md font-semibold flex items-center gap-1.5">
-            <Camera className="w-3.5 h-3.5" />
-            3 Sites Online • 4 Synchronized Cameras
-          </span>
+          <HeaderClock />
+        </div>
+        {/* Page hint: always in this spot, directly under the top bar */}
+        <div className="max-w-[1600px] mx-auto px-10 pb-3">
+          <Hint>Click a zone to open its evidence</Hint>
         </div>
       </header>
 
-      <main className="flex-1 p-6 max-w-7xl mx-auto w-full">
-        <ClearancePage sites={sites} />
+      <main className="flex-1 px-10 pt-2 pb-10 max-w-[1600px] mx-auto w-full">
+        <SiteOverviewGroups sites={sites} />
       </main>
     </div>
   );

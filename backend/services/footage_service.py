@@ -7,7 +7,7 @@ import datetime
 from datetime import timedelta
 from typing import Dict, List, Tuple
 
-from backend.agents.adk_arbiter import site_agents
+from backend.services.vision_service import vision_service
 from backend.config import settings
 from backend.services.calendar_service import calendar_service
 from backend.services.video_clock import Located, NoFootageError, Reader, VideoClock, make_clock_store
@@ -64,4 +64,4 @@ class FootageService:
 
 
 # For API requests: a failed model call raises immediately, with no retry.
-footage_service = FootageService(site_agents.read_timestamp)
+footage_service = FootageService(vision_service.read_timestamp)

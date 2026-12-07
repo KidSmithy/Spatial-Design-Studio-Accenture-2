@@ -255,8 +255,21 @@ flowchart TD
 | Agent Name | Modality In | Modality Out | What it does | Used In |
 |---|---|---|---|---|
 | **TimestampReader** | Still Image (JPEG) | Structured JSON (`FrameTimestamp`) | Reads the burned-in timestamp string & strptime format | Timeline Build |
-| **FrameMeasurer** | Still Images (Baseline, Month, Week, Current) | Structured JSON (`ProgressRead`) | Measures cumulative % cleared, scraped %, trees, occlusions | Timeline Build, Investigation |
+| **SiteTypeClassifier** | 3 Still Images (Start, Midpoint, End) | Structured JSON (`SiteTypeClassification`) | Once per site build: decides `site_demolition` vs `ground_works` (`unclear` fails the build); stored on the manifest | Timeline Build (all 4 sites) |
+| **GroundWorksMeasurer** (was FrameMeasurer) | Still Images (Baseline, Month, Week, Current) | Structured JSON (`ProgressRead`) | Measures cumulative % cleared/excavated, scraped %, trees, occlusions for `ground_works` sites | Timeline Build, Investigation |
+| **DemolitionMeasurer** | Still Images (Baseline, Month, Week, Current) | Structured JSON (`ProgressRead`) | Measures cumulative % of structure demolished for `site_demolition` sites | Timeline Build |
 | **ForensicVisionAnalyst** | **Video Clip (5.5s MP4)** | Structured JSON (`MachineryAnalysis`) | Analyzes dynamic temporal motion: active vs idle gear, worker operations, hauling | Investigation only |
 | **DisputeArbiter** | Text Prompt | Structured JSON (`ArbiterReport`) | Writes 2-3 sentence verdict justification | Timeline Build, Investigation |
+| **SoilworksSurveyorAgent** | GCS DEMs + `0.016 px` Camera + Wall-Toe ROIs | Pure-NumPy DEM Cut/Fill `m3` + 2D Heatmap PNGs | Flow 1 cloud-native surveyor (6 tools: `get_depth_model_leaderboard`, `inspect_retaining_wall_roi`, `raycast_wall_toe_points`, `run_dem_differencing`, `audit_physical_sanity`, `publish_volumetrics_to_cloud`) | Offline Volumetric Build (`scripts/run_adk_soilworks_pipeline.py`) |
+| **VolumetricAssistant** | Text Prompt + Supabase Tools | Answer + GCS Heatmap Attachments | Flow 3 read-only volumetric assistant (3 tools: `get_volumetric_breakdown`, `compare_volumetric_progress`, `show_volumetric_evidence`) | Live API (`POST /api/volumetrics/chat`) |
+
+---
+
+## Pure-Python Optical DEM Volumetrics (Zero Blender, 100% Supabase + GCS)
+
+Source: [volumetric_service.py](file:///c:/Users/Rald999/Documents/GitHub/Spatial-Design-Studio-Accenture-2/backend/services/volumetric_service.py), [adk_soilworks.py](file:///c:/Users/Rald999/Documents/GitHub/Spatial-Design-Studio-Accenture-2/backend/agents/adk_soilworks.py), [volumetrics.py](file:///c:/Users/Rald999/Documents/GitHub/Spatial-Design-Studio-Accenture-2/backend/routers/volumetrics.py)
+
+- **Flow 1 (`SoilworksSurveyorAgent`)**: Pulls `MoGe-2` & `Depth Pro` anchored heightfields, `calibrated_camera.json`, and `gemini_wall_toe_anchors.json` strictly from GCS, computes bilinear quad-prism Cut/Fill $\text{m}^3$ + `[Low..High]` (`±%`) confidence bands, renders 11 3-panel 2D DEM Cut/Fill Heatmap PNGs, uploads heatmaps to GCS (`frames/huntington/milestone_XX_dem_diff.png`), and upserts `volumetrics_run:{zone}` + `volumetrics_milestone:{zone}:{mm}` into Supabase `insight_narratives` (zero local fallbacks).
+- **Flow 3 (`GET /api/volumetrics` & `POST /api/volumetrics/chat`)**: Serves stored Supabase metrics + GCS `/media/...` heatmaps to `SoilStrataViewer.jsx`, `InsightsAnalyst` (`facts_for_narrative`), Telegram RTO Q&A (`backend/telegram_bot/qa.py`), and `VolumetricAssistant`.
 | **InsightsAnalyst** | Structured Text Facts | Structured JSON (`InsightsNarrative`) | Compiles weekly or monthly site manager briefings | Insights Narrative |
 | **SiteAssistant** | Text Prompt + Tool Outputs | Conversational Text + Attachments | Answers user questions by executing 5 retrieval tools | Interactive Chat |

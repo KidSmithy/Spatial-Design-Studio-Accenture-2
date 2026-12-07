@@ -1,28 +1,28 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import logo from './logo.jpg';
-import { RefreshCw, Map, ChevronDown } from 'lucide-react';
+import { RefreshCw, ChevronDown, ChevronLeft } from 'lucide-react';
 import { SITE_ZONES } from '../constants/zones';
+import Hint from './Hint';
+import useScrollProgress from '../useScrollProgress';
+import ZoneStatusChip from './ZoneStatus';
 
 export default function Header({
   siteId,
   tab = 'overview',
   selectedDate,
   onTabChange,
-  backendReachable,
   onRefresh,
   refreshing,
   projectRange,
+  hint,
+  progress,
 }) {
   const navigate = useNavigate();
-  const currentZone = SITE_ZONES.find((z) => z.id === siteId) || SITE_ZONES[0];
-
-  const status =
-    backendReachable === null
-      ? { text: 'Backend: CHECKING', short: 'CHECKING', dot: 'bg-concrete' }
-      : backendReachable
-        ? { text: 'Backend: CONNECTED', short: 'CONNECTED', dot: 'bg-positive' }
-        : { text: 'Backend: UNREACHABLE', short: 'DISCONNECTED', dot: 'bg-critical' };
+  const { tint, progress: scrollProgress } = useScrollProgress(); // how far down the page (0–1)
+  // Top bar colour: page grey (233,232,236) at the top, fading to light purple (221,214,243) as the page scrolls
+  const mix = (from, to) => Math.round(from + (to - from) * tint);
+  const barColour = `rgba(${mix(233, 221)}, ${mix(232, 214)}, ${mix(236, 243)}, 0.94)`;
 
   const handleSiteChange = (newSiteId) => {
     if (newSiteId === siteId) return;
@@ -48,90 +48,104 @@ export default function Header({
 
   const navItems = [
     { id: 'overview', label: 'Overview' },
-    { id: 'insights', label: siteId === 'huntington' ? 'Soil Strata & Slab' : 'Insights' },
+    { id: 'insights', label: 'Insights' },
     { id: 'daily-inspection', label: 'Daily Inspection' },
     { id: 'baseline', label: 'Baseline' },
     { id: 'flags', label: 'Flags' },
   ];
 
   return (
-    <header className="border-b border-line bg-panel backdrop-blur px-4 lg:px-6 py-2.5 flex items-center justify-between gap-3 sticky top-0 z-50">
-      {/* Left section: Logo, Site dropdown, subtitle */}
-      <div className="flex items-center space-x-3 min-w-0 flex-shrink">
-        <img src={logo} alt="Accenture Logo" className="h-10 w-auto object-contain flex-shrink-0 rounded" />
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
+    <>
+    <header
+      className="sticky top-0 z-50 backdrop-blur transition-[background-color,box-shadow] duration-300"
+      style={{ backgroundColor: barColour, boxShadow: tint > 0 ? `0 6px 20px rgba(62, 50, 112, ${0.08 * tint})` : 'none' }}
+    >
+      <div className="max-w-[1600px] mx-auto px-10 py-4 flex flex-wrap items-center justify-between gap-3 xl:grid xl:grid-cols-[1fr_auto_1fr]">
+        {/* Left: logo, then one pill holding "← Site Map | Zone N ▾" (back to the map, or switch zone) */}
+        <div className="flex items-center gap-3 min-w-0">
+          <img src={logo} alt="Accenture Logo" className="h-9 w-auto object-contain flex-shrink-0 rounded-lg" />
+          <div className="flex items-center rounded-full border border-line bg-panel p-1 text-sm">
+            <button
+              type="button"
+              onClick={() => navigate('/')}
+              title="Back to the site map"
+              className="flex items-center gap-1.5 rounded-full px-3 py-2 font-semibold text-muted hover:text-ink hover:bg-canvas transition whitespace-nowrap"
+            >
+              <ChevronLeft className="w-4 h-4" aria-hidden="true" />
+              Site Map
+            </button>
+            <span className="mx-1 h-5 w-px bg-line" aria-hidden="true" />
             <div className="relative inline-flex items-center">
               <select
                 value={siteId}
                 onChange={(e) => handleSiteChange(e.target.value)}
-                className="appearance-none bg-canvas border border-line hover:border-accent text-ink font-bold text-sm md:text-base rounded-lg pl-2.5 pr-7 py-1 transition cursor-pointer outline-none focus:ring-1 focus:ring-accent max-w-[200px] sm:max-w-xs md:max-w-none truncate"
-                aria-label="Switch Project Site"
+                className="appearance-none rounded-full bg-transparent pl-3 pr-8 py-2 font-bold text-ink cursor-pointer outline-none hover:bg-canvas focus:ring-2 focus:ring-accent"
+                aria-label="Switch zone"
               >
                 {SITE_ZONES.map((z) => (
-                  <option key={z.id} value={z.id} className="bg-panel text-ink py-1">
-                    {z.name} ({z.cameraCount === 1 ? '1 Camera' : `${z.cameraCount} Cameras`})
+                  <option key={z.id} value={z.id}>
+                    {z.name} ({z.cameraCount === 1 ? '1 camera' : `${z.cameraCount} cameras`})
                   </option>
                 ))}
               </select>
-              <ChevronDown className="w-3.5 h-3.5 text-muted pointer-events-none absolute right-2" />
+              <ChevronDown className="w-4 h-4 text-muted pointer-events-none absolute right-2.5" />
             </div>
-            <span className="text-[11px] px-2 py-0.5 rounded-full font-mono bg-accent/10 text-accent border border-accent/40 hidden xl:inline-block whitespace-nowrap">
-              {currentZone.tag || 'Active Operations'} • {currentZone.cameraCount === 1 ? '1 Camera' : `${currentZone.cameraCount} Cameras`}
-            </span>
           </div>
-          <p className="text-[11px] text-muted font-mono mt-0.5 truncate hidden sm:block">
-            Lead Resident Technical Officer (RTO) Console{projectRange ? ` • Footage ${projectRange}` : ''}
-          </p>
+        </div>
+
+        {/* Centre: tabs, same look as the Site Map / Site Overview toggle */}
+        <nav aria-label="Pages" className="flex items-center gap-1 p-1 rounded-full bg-panel border border-line text-sm">
+          {navItems.map(({ id, label }) => {
+            const isActive = tab === id || (id === 'daily-inspection' && tab === 'cameras');
+            return (
+              <button
+                key={id}
+                onClick={() => handleTabClick(id)}
+                aria-current={isActive ? 'page' : undefined}
+                className={`px-4 py-2 rounded-full font-semibold transition whitespace-nowrap ${
+                  isActive ? 'bg-ink text-white' : 'text-muted hover:text-ink hover:bg-canvas'
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+        </nav>
+
+        {/* Right: current week and reload */}
+        <div className="justify-self-end flex items-center gap-2">
+          {/* Current week of this zone (its latest stored check): same white pill style as the clock on the main pages */}
+          {progress?.latest && (
+            <span className="flex items-center gap-2 rounded-full bg-panel border border-line pl-4 pr-1.5 py-1.5 text-sm whitespace-nowrap">
+              <span className="text-muted">Current:</span>
+              <b className="text-ink">Week {progress.latest.week}</b>
+              <ZoneStatusChip status={progress.status} />
+            </span>
+          )}
+          <button
+            onClick={onRefresh}
+            disabled={refreshing}
+            title="Reload KPIs and timeline"
+            aria-label="Reload KPIs and timeline"
+            className="p-2 rounded-full bg-panel border border-line text-ink hover:bg-canvas transition disabled:opacity-50"
+          >
+            <RefreshCw className={`w-4 h-4 ${refreshing ? 'animate-spin text-accent' : ''}`} />
+          </button>
         </div>
       </div>
-
-      {/* Center: Tabs */}
-      <nav aria-label="Pages" className="flex items-center gap-1 p-1 rounded-lg bg-canvas border border-line text-xs md:text-sm flex-shrink-0">
-        {navItems.map(({ id, label }) => {
-          const isActive = tab === id || (id === 'daily-inspection' && tab === 'cameras');
-          return (
-            <button
-              key={id}
-              onClick={() => handleTabClick(id)}
-              aria-current={isActive ? 'page' : undefined}
-              className={`px-3 md:px-4 py-1 md:py-1.5 rounded-md font-medium transition whitespace-nowrap ${
-                isActive ? 'bg-accent text-white shadow-sm' : 'text-muted hover:text-ink hover:bg-line'
-              }`}
-            >
-              {label}
-            </button>
-          );
-        })}
-      </nav>
-
-      {/* Right: Actions & status badge */}
-      <div className="flex items-center gap-2 flex-shrink-0">
-        <button
-          onClick={() => navigate('/')}
-          title="Return to Master Site Map"
-          className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-canvas hover:bg-line border border-line text-xs font-mono transition text-ink whitespace-nowrap"
-        >
-          <Map className="w-3.5 h-3.5 text-accent flex-shrink-0" />
-          <span className="hidden md:inline">Master Site Map</span>
-          <span className="md:hidden">Map</span>
-        </button>
-
-        <button
-          onClick={onRefresh}
-          disabled={refreshing}
-          title="Reload KPIs and timeline"
-          className="p-1.5 rounded-lg bg-canvas hover:bg-line border border-line text-ink hover:text-ink transition disabled:opacity-50"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? 'animate-spin text-accent' : ''}`} />
-        </button>
-
-        <div className="flex items-center gap-2 px-2.5 py-1.5 rounded-lg bg-canvas border border-line text-xs font-mono whitespace-nowrap">
-          <span className={`inline-flex rounded-full h-2 w-2 flex-shrink-0 ${status.dot}`}></span>
-          <span className="hidden lg:inline">{status.text}</span>
-          <span className="lg:hidden">{status.short}</span>
-        </div>
-      </div>
+      {/* How far down the page you are: a thin purple line along the bottom edge */}
+      <div
+        aria-hidden="true"
+        className="absolute left-0 bottom-0 h-[3px] bg-accent transition-[width] duration-150 ease-out"
+        style={{ width: `${scrollProgress * 100}%` }}
+      />
     </header>
+    {/* Page hint: always in this spot under the top bar. It scrolls away with the page so the fixed bar stays slim. */}
+    {hint && (
+      <div className="max-w-[1600px] mx-auto w-full px-10 pb-3">
+        <Hint>{hint}</Hint>
+      </div>
+    )}
+    </>
   );
 }
