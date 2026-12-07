@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowDown, Eye, FileCheck2, AlertTriangle, Info } from 'lucide-react';
+import { ArrowDown, Eye, AlertTriangle, Info } from 'lucide-react';
 import InfoTip from './InfoTip';
+import ClaimReview from './ClaimReview';
 import { FOCUS } from './ZoneCard';
 import { PAYMENT_TASKS } from './monthlyPaymentConfig';
 import { computeMonthlyPayment, listScanMonths, formatSgd, formatDayMonth, formatMonthYear, formatPct, formatPts } from '../paymentModel';
@@ -35,7 +36,7 @@ function useStillBelow(ref) {
   return below;
 }
 
-export default function MonthlyClaimPanel({ scans = [], tasks = PAYMENT_TASKS, onViewEvidence }) {
+export default function MonthlyClaimPanel({ siteId, scans = [], tasks = PAYMENT_TASKS, onViewEvidence }) {
   const months = useMemo(() => listScanMonths(scans), [scans]);
   const [month, setMonth] = useState(null); // null = latest month
   const selectedMonth = month && months.includes(month) ? month : months[months.length - 1];
@@ -182,19 +183,17 @@ export default function MonthlyClaimPanel({ scans = [], tasks = PAYMENT_TASKS, o
       {/* Footer */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
         <p className="text-xs text-muted">Week {start.week} to week {end.week}</p>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => onViewEvidence?.(end)}
-            className={`flex items-center gap-1.5 rounded-full border border-line bg-panel px-4 py-2 text-sm font-semibold hover:bg-canvas transition ${FOCUS}`}
-          >
-            <Eye className="w-4 h-4" aria-hidden="true" /> View evidence
-          </button>
-          <button type="button" className={`flex items-center gap-1.5 rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white hover:opacity-90 transition ${FOCUS}`}>
-            <FileCheck2 className="w-4 h-4" aria-hidden="true" /> Recommend for certification
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => onViewEvidence?.(end)}
+          className={`flex items-center gap-1.5 rounded-full border border-line bg-panel px-4 py-2 text-sm font-semibold hover:bg-canvas transition ${FOCUS}`}
+        >
+          <Eye className="w-4 h-4" aria-hidden="true" /> View evidence
+        </button>
       </div>
+
+      {/* Lead RTO decision: recommend for certification or question (also from the Telegram bot's /finance) */}
+      {siteId && <ClaimReview siteId={siteId} month={r.month} />}
     </section>
   );
 }

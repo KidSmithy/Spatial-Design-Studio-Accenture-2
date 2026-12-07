@@ -145,6 +145,7 @@ const CLAIM_ZONES = ['civil', 'spidle', 'cambridge', 'huntington'];
             >
               {CLAIM_ZONES.includes(siteId) && (
                 <MonthlyClaimPanel
+                  siteId={siteId}
                   scans={timeline.data?.milestones}
                   tasks={PAYMENT_TASKS_BY_SITE[siteId]}
                   onViewEvidence={(scan) => {
