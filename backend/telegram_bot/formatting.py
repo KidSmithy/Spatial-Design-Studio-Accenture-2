@@ -197,6 +197,18 @@ def _check_state(label: str, c: Optional[dict]) -> List[str]:
             f"     <i>“{e(c.get('reason') or '')}”</i> 📷"]
 
 
+def check_line(w, c: Optional[dict]) -> str:
+    """One line under Site status: this week's site check state, above its buttons."""
+    if c is None:
+        state = "not checked on site yet"
+    elif c["decision"] == "verified":
+        state = f"✅ verified by {ROLE}, {day(str(c['created_at']))}"
+    else:
+        state = (f"❌ disputed by {ROLE}: site {num(float(c['rto_value']))}% (AI {num(float(c['ai_value']))}%), "
+                 f"{day(str(c['created_at']))}")
+    return f"\n\n📋 <b>Site check · Week {w.week}</b> (AI {num(w.ai_value)}%): {state}"
+
+
 def check_card(site_name: str, label: str, w, c: Optional[dict]) -> str:
     """w: site_check_service.LatestWeek; c: the latest check of that week, if any."""
     prev = f"\nLast week (Week {w.prev_week}): {num(w.prev_value)}%" if w.prev_value is not None else ""

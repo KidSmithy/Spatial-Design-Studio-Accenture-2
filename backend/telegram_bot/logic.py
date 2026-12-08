@@ -298,8 +298,9 @@ class BotLogic:
             latest, first = overview["latest"]["week"], self._weeks(sid)[0]
             week_row = [(f"📅 Week {latest}", f"week {sid} {latest}")] \
                 + ([(f"🔍 Week {first} → {latest}", f"compare {sid} {first} {latest}")] if first != latest else [])
-        buttons = self._rows(week_row, self._home_row(u, sid, overview=False))
-        return Result(fmt.status(overview, flags), site_id=sid, buttons=buttons)
+        line, check_row = self._check_shortcut(sid)
+        buttons = self._rows(check_row, week_row, self._home_row(u, sid, overview=False))
+        return Result(fmt.status(overview, flags) + line, site_id=sid, buttons=buttons)
 
     def week(self, s: Sender, args: List[str]) -> Result:
         u = self._require(s)
@@ -307,8 +308,23 @@ class BotLogic:
         sid, wk = site["id"], self._week_of(site, rest)
         summary = self._summary(sid, wk)
         summary = {**summary, "flags": [f for f in summary["flags"] if f["type"] not in HIDDEN_FLAG_TYPES]}
-        buttons = self._rows(self._prev_next("week", sid, wk), self._home_row(u, sid))
-        return Result(fmt.week_summary(summary), site_id=sid, buttons=buttons)
+        date = next((str(p["date"]) for p in self.store.list_progress(sid) if p["week"] == wk), None)
+        line, check_row = self._check_shortcut(sid, date)
+        buttons = self._rows(check_row, self._prev_next("week", sid, wk), self._home_row(u, sid))
+        return Result(fmt.week_summary(summary) + line, site_id=sid, buttons=buttons)
+
+    def _check_shortcut(self, site_id: str, date: Optional[str] = None) -> Tuple[str, List[Button]]:
+        """The site check of the latest week, straight from Site status (or that week's screen): a status line
+        and [✅ matches] [❌ dispute] buttons. Nothing when date is given and is not the latest week."""
+        try:
+            w = self.checks.latest(site_id)
+        except Exception:
+            return "", []
+        if date is not None and date != w.date:
+            return "", []
+        c = self.checks.current(site_id, w.week)
+        return fmt.check_line(w, c), [(f"✅ Week {w.week} matches site", f"checkok {site_id}"),
+                                      (f"❌ Dispute Week {w.week} 📷", f"checkno {site_id}")]
 
     def compare(self, s: Sender, args: List[str]) -> Result:
         u = self._require(s)

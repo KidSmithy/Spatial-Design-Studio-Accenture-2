@@ -40,6 +40,7 @@ COMMANDS = [
     ("status", "1. Site status: progress of sites in progress"),
     ("finance", "2. Finance: this month's claim"),
     ("flags", "3. Flags: issues to act on"),
+    ("check", "4. Site check: verify or dispute this week (photo)"),
 ]
 
 

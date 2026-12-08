@@ -111,7 +111,9 @@ def test_status_has_no_sub_zones(env):
     r = bot.handle(dm(RTO), "status", [])
     flat = [d for row in r.buttons for _, d in row]
     assert not any(d.startswith("zone") for d in flat) and "📍" not in str(r.buttons)
-    assert flat == ["week demo 3", "compare demo 1 3", "menu"]
+    assert flat == ["checkok demo", "checkno demo", "week demo 3", "compare demo 1 3", "menu"]   # site check first
+    assert "Site check · Week 3</b> (AI 50%): not checked on site yet" in r.reply
+    assert r.buttons[0] == [("✅ Week 3 matches site", "checkok demo"), ("❌ Dispute Week 3 📷", "checkno demo")]
     assert "Unknown command" in bot.handle(dm(RTO), "zone", ["2"]).reply
 
 
