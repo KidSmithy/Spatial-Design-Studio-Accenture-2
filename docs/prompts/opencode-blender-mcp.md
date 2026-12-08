@@ -17,7 +17,7 @@ First, read Section 8 ("Agent Handoff & Reproduction Spec") of:
   `blender_soilworks/huntington_opencode_test/`
 
 ### Hard Rules (Violation = Automatic Fail)
-1. **No Copying Existing Builders**: Do NOT read, import, or execute `scripts/huntington_blender_builder.py` or `scripts/huntington_v2_blender_builder.py`. Write your own clean `bpy` + `bmesh` code and run it through Blender MCP.
+1. **No Copying Existing Builders**: Do NOT read, import, or execute `scripts/huntington/huntington_blender_builder.py` or `scripts/huntington/huntington_v2_blender_builder.py`. Write your own clean `bpy` + `bmesh` code and run it through Blender MCP.
 2. **Never Kill Blender MCP**: NEVER call `bpy.ops.wm.read_factory_settings(use_empty=True)` — it unregisters the Blender MCP addon and drops the socket. Always clear the scene in-place by removing objects, collections, and orphan data-blocks.
 3. **Blender 5.0.1 Compatibility**:
    - Use `scene.render.engine = 'BLENDER_EEVEE'` (NOT `'BLENDER_EEVEE_NEXT'`).

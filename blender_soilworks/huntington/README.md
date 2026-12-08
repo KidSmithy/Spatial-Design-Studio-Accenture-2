@@ -44,11 +44,11 @@ This directory contains **11 self-contained, photogrammetrically calibrated Blen
 
 ```powershell
 # 1. Gemini multimodal calibrated-ruler wall-toe audit + MoGe-2/DepthPro heightfields
-.\venv\Scripts\python.exe scripts\huntington_moge2_prep.py
+.\venv\Scripts\python.exe scripts\huntington\huntington_moge2_prep.py
 
 # 2. Rebuild all 11 groundwork-only .blend files live in Blender 5.0.1 via Blender MCP
-#    (uses scripts/huntington_v2_blender_builder.py -> build_moge2_batch)
+#    (uses scripts/huntington/huntington_v2_blender_builder.py -> build_moge2_batch)
 
 # 3. Verify 11/11 mesh integrity, mass conservation, and rebuild contact sheet
-.\venv\Scripts\python.exe scripts\build_verification_contact_sheet.py
+.\venv\Scripts\python.exe scripts\huntington\build_verification_contact_sheet.py
 ```

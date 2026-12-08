@@ -90,7 +90,7 @@ Comparing all 6 models across `M01`–`M11` on real Huntington footage (showing 
 
 ## 4. How `MoGe-2` Extracts the Depth of the Groundworks (Step-by-Step)
 
-A single monocular CCTV image cannot measure exact absolute pit depth on its own because of perspective scale ambiguity and oblique rooftop foreshortening. Our pipeline ([scripts/huntington_moge2_prep.py](../../scripts/huntington_moge2_prep.py)) solves this in **7 deterministic stages**, combining `MoGe-2`'s dense 3D geometry with calibrated camera raycasting and Gemini multimodal retaining-wall inspection:
+A single monocular CCTV image cannot measure exact absolute pit depth on its own because of perspective scale ambiguity and oblique rooftop foreshortening. Our pipeline ([scripts/huntington/huntington_moge2_prep.py](../../scripts/huntington/huntington_moge2_prep.py)) solves this in **7 deterministic stages**, combining `MoGe-2`'s dense 3D geometry with calibrated camera raycasting and Gemini multimodal retaining-wall inspection:
 
 ```mermaid
 flowchart TD

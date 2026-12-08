@@ -262,7 +262,7 @@ flowchart TD
 | **DemolitionMeasurer** | Still Images (Baseline, Month, Week, Current) | Structured JSON (`ProgressRead`) | Measures cumulative % of structure demolished for `site_demolition` sites | Timeline Build |
 | **ForensicVisionAnalyst** | **Video Clip (5.5s MP4)** | Structured JSON (`MachineryAnalysis`) | Analyzes dynamic temporal motion: active vs idle gear, worker operations, hauling | Investigation only |
 | **DisputeArbiter** | Text Prompt | Structured JSON (`ArbiterReport`) | Writes 2-3 sentence verdict justification | Timeline Build, Investigation |
-| **SoilworksSurveyorAgent** | GCS DEMs + `0.016 px` Camera + Wall-Toe ROIs | Pure-NumPy DEM Cut/Fill `m3` + 2D Heatmap PNGs | Flow 1 cloud-native surveyor (6 tools: `get_depth_model_leaderboard`, `inspect_retaining_wall_roi`, `raycast_wall_toe_points`, `run_dem_differencing`, `audit_physical_sanity`, `publish_volumetrics_to_cloud`) | Offline Volumetric Build (`scripts/run_adk_soilworks_pipeline.py`) |
+| **SoilworksSurveyorAgent** | GCS DEMs + `0.016 px` Camera + Wall-Toe ROIs | Pure-NumPy DEM Cut/Fill `m3` + 2D Heatmap PNGs | Flow 1 cloud-native surveyor (6 tools: `get_depth_model_leaderboard`, `inspect_retaining_wall_roi`, `raycast_wall_toe_points`, `run_dem_differencing`, `audit_physical_sanity`, `publish_volumetrics_to_cloud`) | Offline Volumetric Build (`scripts/eval/run_adk_soilworks_pipeline.py`) |
 | **VolumetricAssistant** | Text Prompt + Supabase Tools | Answer + GCS Heatmap Attachments | Flow 3 read-only volumetric assistant (3 tools: `get_volumetric_breakdown`, `compare_volumetric_progress`, `show_volumetric_evidence`) | Live API (`POST /api/volumetrics/chat`) |
 
 ---

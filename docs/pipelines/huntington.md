@@ -26,9 +26,9 @@ flowchart TD
 
 ## 2. Photogrammetric Camera Calibration & Clean Plates
 
-1. **Temporal-Median Clean Plates (`scripts/huntington_clean_plates.py`)**:
+1. **Temporal-Median Clean Plates (`scripts/huntington/huntington_clean_plates.py`)**:
    - Extracted 11 `1920×1080` clean plates (`M01_clean.png` … `M11_clean.png`) by computing temporal medians across short frame windows around each milestone, cleanly erasing transient excavators, piling rigs, and dump trucks so depth models see unobstructed earthworks.
-2. **Exact `0.016 px` Projective Camera Calibration (`scripts/huntington_optical_reconstruct.py`)**:
+2. **Exact `0.016 px` Projective Camera Calibration (`scripts/huntington/huntington_optical_reconstruct.py`)**:
    - Measured exact straight retaining-wall intersections on the 1080p image plane and solved Zhang's homography decomposition using orthogonal vanishing points (`cos(r1, r2) = 0.0000`).
    - Solved exact focal length `f = 727.94 px` (`13.65 mm` on a 36 mm sensor), pit aspect ratio `1.0547` (**`40.0 m × 42.19 m = 1,687.6 m²`**), and rooftop camera pose `[+16.78, -21.21, +12.22] m` with **`0.016 px`** visible corner RMSE (`calibrated_camera.json`).
 
@@ -39,14 +39,14 @@ flowchart TD
 ### Why Single-View Depth Needs Anchoring & Rigorous Benchmarking
 Unanchored monocular depth models compress concave excavation pits from a fixed oblique rooftop camera toward the surrounding `Z = 0` street plane. Furthermore, naive benchmarks can easily become circular (e.g., scoring a prompted model on the same static road pixels it was given as input, or draping real photos over a flat synthetic mesh).
 
-To prove which 2026 depth stack is genuinely best, we executed a **non-circular Two-Track Benchmark (`scripts/benchmark_6_depth_models.py`)** on **6 metric depth models** extracted via Runpod `NVIDIA A40` / `RTX 4090` (`scripts/runpod_sota_2026_extract.py`):
+To prove which 2026 depth stack is genuinely best, we executed a **non-circular Two-Track Benchmark (`scripts/eval/benchmark_6_depth_models.py`)** on **6 metric depth models** extracted via Runpod `NVIDIA A40` / `RTX 4090` (`scripts/runpod/runpod_sota_2026_extract.py`):
 
 - **Track 1 — Real Huntington Clean Plates (`M01`–`M11`)**:
   - **Held-Out Static Street Ring (`ΔZ = 0.00 m`)**: `307,041` pixels of unchanging asphalt road & concrete apron.
   - **Blind West-Wall Checkpoint MAE**: Anchored *only* on North retaining-wall `solvePnP` points and tested blindly on the West retaining wall (`M04`–`M09`).
   - **Excavation Monotonicity (`Spearman ρ`) & `M09` Concrete Slab Flatness (`σ_Z`)**.
 - **Track 2 — Controlled Procedural-PBR Synthetic Lab (`S04`, `S07`, `S09`)**:
-  - Built geometry-matched procedural PBR Blender scenes (`scripts/render_synthetic_depth_gt.py`, explicitly *not* Huntington CAD/LiDAR) with **`0.66 mm` raycast-verified exact float32 Z-buffer ground truth**.
+  - Built geometry-matched procedural PBR Blender scenes (`scripts/huntington/render_synthetic_depth_gt.py`, explicitly *not* Huntington CAD/LiDAR) with **`0.66 mm` raycast-verified exact float32 Z-buffer ground truth**.
   - Evaluated **Research SSI Shape Fidelity** (`AbsRel`, `δ₁`, interior Pearson `r_pit`, terrain slope MAE) and **ASPRS Wall-Toe GCP-Anchored Volumetrics** on unseen pit-center checkpoints (`≥ 4 m` inside walls).
 
 ### 6-Model Leaderboard (Zero Circularity)
@@ -70,7 +70,7 @@ To prove which 2026 depth stack is genuinely best, we executed a **non-circular 
 
 ## 4. Gemini Multimodal Wall-Toe Anchoring & Heightfield Reconstruction
 
-In `scripts/huntington_moge2_prep.py`:
+In `scripts/huntington/huntington_moge2_prep.py`:
 1. **Calibrated Depth-Ruler ROI Crops**: Projected exact `0.016 px` `solvePnP` vertical plumb lines (`0 m` to `-6 m`) onto zoomed North and West retaining-wall crops (`M04`–`M11`).
 2. **Gemini Multimodal Visual Audit**: Used Gemini Vision (`thinking_budget=0`) to read concrete-to-soil toe depths while skipping excavators, haul ramps, and dark wall shadows — eliminating a legacy OpenCV `-5.5 m` shadow outlier on `M04`.
 3. **`MoGe-2` Hybrid Heightfields (`85 × 81`)**:
@@ -83,7 +83,7 @@ In `scripts/huntington_moge2_prep.py`:
 
 ## 5. Building the 3D CAD / Soilworks Models via Antigravity + Blender MCP
 
-Using **Antigravity's live Blender MCP** (`execute_blender_code`, `get_scene_info`, and `look`), all **11 self-contained Blender 5.0.1 `.blend` models** (`M01`–`M11`) were built directly in `blender_soilworks/huntington/` via `scripts/huntington_v2_blender_builder.py`:
+Using **Antigravity's live Blender MCP** (`execute_blender_code`, `get_scene_info`, and `look`), all **11 self-contained Blender 5.0.1 `.blend` models** (`M01`–`M11`) were built directly in `blender_soilworks/huntington/` via `scripts/huntington/huntington_v2_blender_builder.py`:
 
 - **Safe In-Place Scene Reset**: Uses `clear_scene_clean()` (never `read_factory_settings`) so the BlenderMCP addon remains connected across all 11 builds.
 - **Groundwork + Perimeter Shoring Only**: Stripped all non-groundwork clutter (roads, lane stripes, red barriers, site offices, townhouses, tower cranes, and interior building concrete slabs/columns/cores/footings), leaving **29 clean objects** across **6 Outliner collections**:
@@ -93,7 +93,7 @@ Using **Antigravity's live Blender MCP** (`execute_blender_code`, `get_scene_inf
   4. `03_Volumetric_Delta_Weekly` — Translucent Red Weekly Cut & Green Weekly Fill watertight solids
   5. `04_Volumetric_Cumulative_vs_M01` — Toggleable Amber Cumulative Cut watertight solid
   6. `05_HUD_Annotations` — Gold `0m..-8m` depth ruler + telemetry plaque with `[Low..High]` CI & No-LiDAR notice
-- **Automated Verification (`scripts/build_verification_contact_sheet.py`)**: **`11/11 PASS`** (`0` non-manifold edges on all 44 terrain & delta solids, `0.00%` terrain solid deviation vs. analytical quad-prism integrals, exact mass conservation, refreshed `6,094 KB` 11-week contact sheet in `blender_soilworks/huntington/renders/huntington_11week_verification_grid.png`).
+- **Automated Verification (`scripts/huntington/build_verification_contact_sheet.py`)**: **`11/11 PASS`** (`0` non-manifold edges on all 44 terrain & delta solids, `0.00%` terrain solid deviation vs. analytical quad-prism integrals, exact mass conservation, refreshed `6,094 KB` 11-week contact sheet in `blender_soilworks/huntington/renders/huntington_11week_verification_grid.png`).
 
 ---
 
@@ -101,10 +101,10 @@ Using **Antigravity's live Blender MCP** (`execute_blender_code`, `get_scene_inf
 
 To deploy volumetric analytics in Cloud Run without Blender or local disk dependencies:
 
-- **One-Time GCS Input Seeder (`scripts/seed_volumetrics_inputs_to_gcs.py`)**: Uploaded all 53 Huntington DEM inputs (`MoGe-2` & `Depth Pro` `.npy` heightfields, `calibrated_camera.json`, `gemini_wall_toe_anchors.json`, `benchmark_2026_report.json`, clean plates, ruler crops) to `gs://spatial-design-studio-media/volumetrics/huntington/`.
+- **One-Time GCS Input Seeder (`scripts/seed/seed_volumetrics_inputs_to_gcs.py`)**: Uploaded all 53 Huntington DEM inputs (`MoGe-2` & `Depth Pro` `.npy` heightfields, `calibrated_camera.json`, `gemini_wall_toe_anchors.json`, `benchmark_2026_report.json`, clean plates, ruler crops) to `gs://spatial-design-studio-media/volumetrics/huntington/`.
 - **Pure-Python / NumPy Service (`backend/services/volumetric_service.py`)**:
   - Pulls inputs strictly from GCS into ephemeral `settings.SCRATCH_DIR`, computes bilinear quad-prism Cut/Fill $\text{m}^3$ (`~1 ms/week`) + `[Low..High]` CI, renders 11 3-panel 2D DEM Cut/Fill Heatmap PNGs (`milestone_01..11_dem_diff.png`), uploads them to GCS (`frames/huntington/`), and persists keyed run & milestone records strictly to Supabase (`insight_narratives` table). Raises `VolumetricsNotBuilt` (`503`) if absent (zero local fallback).
-- **Flow 1 (`backend/agents/adk_soilworks.py` + `scripts/run_adk_soilworks_pipeline.py`)**: Cloud-native `SoilworksSurveyorAgent` with 6 strict ADK tools (`get_depth_model_leaderboard`, `inspect_retaining_wall_roi`, `raycast_wall_toe_points`, `run_dem_differencing`, `audit_physical_sanity`, `publish_volumetrics_to_cloud`).
+- **Flow 1 (`backend/agents/adk_soilworks.py` + `scripts/eval/run_adk_soilworks_pipeline.py`)**: Cloud-native `SoilworksSurveyorAgent` with 6 strict ADK tools (`get_depth_model_leaderboard`, `inspect_retaining_wall_roi`, `raycast_wall_toe_points`, `run_dem_differencing`, `audit_physical_sanity`, `publish_volumetrics_to_cloud`).
 - **Flow 3 (`backend/agents/adk_assistant.py`, `backend/routers/volumetrics.py`, `backend/telegram_bot/qa.py`)**:
   - `GET /api/volumetrics?zone=huntington` & `POST /api/volumetrics/chat` (`VolumetricAssistant` with `get_volumetric_breakdown`, `compare_volumetric_progress`, `show_volumetric_evidence`).
   - Injects volumetric $\text{m}^3$, CI bands, and No-LiDAR disclosure into `InsightsAnalyst` (`facts_for_narrative()`) and Telegram RTO Q&A (`site_context()`).
@@ -138,7 +138,7 @@ This section provides the exact, self-contained specification for an external AI
 
 ### 8.1 Strict Anti-Cheat & Isolation Rules
 
-1. **Do NOT import, call, or copy** `scripts/huntington_blender_builder.py` or `scripts/huntington_v2_blender_builder.py`. Write fresh Blender Python (`bpy` + `bmesh`) code executed through the Blender MCP tool (`execute_blender_code`).
+1. **Do NOT import, call, or copy** `scripts/huntington/huntington_blender_builder.py` or `scripts/huntington/huntington_v2_blender_builder.py`. Write fresh Blender Python (`bpy` + `bmesh`) code executed through the Blender MCP tool (`execute_blender_code`).
 2. **Do NOT modify or overwrite** `blender_soilworks/huntington/` (production outputs). Write all generated `.blend` files, renders, and reports into an isolated directory:
    - `blender_soilworks/huntington_opencode_test/`
    - `blender_soilworks/huntington_opencode_test/renders/`

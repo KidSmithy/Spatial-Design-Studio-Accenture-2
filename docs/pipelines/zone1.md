@@ -28,7 +28,7 @@ flowchart TD
 
 ## 2. Stage 1 — Daylight Temporal-Median Clean Plates
 
-In [`scripts/zone1_clean_plates.py`](../../scripts/zone1_clean_plates.py):
+In [`scripts/civil/zone1_clean_plates.py`](../../scripts/civil/zone1_clean_plates.py):
 - Extracted **15 quality-gated `1280×720` daylight temporal-median clean plates** (`n = 30` frames per milestone, `min_bg_corr >= 0.676`) from `filtered_videos/video1_groundwork.mp4` and `filtered_videos/video2_groundwork.mp4` using Supabase `clock_states` probes:
   - `W01` (`2025-10-08`) – `W03` (`2025-10-22`): `cam1`-only (locked into the shared dual-camera 3D frame).
   - `W04` (`2025-10-29`): pairs `cam1` with `cam2` from `2025-10-30` midday (skipping `cam2`'s Oct 29 zoom-on-trees glitch).
@@ -41,7 +41,7 @@ In [`scripts/zone1_clean_plates.py`](../../scripts/zone1_clean_plates.py):
 
 ## 3. Stage 2 — Closed-Form `H_floor` Stereo Calibration
 
-In [`scripts/zone1_dual_calibrate.py`](../../scripts/zone1_dual_calibrate.py):
+In [`scripts/civil/zone1_dual_calibrate.py`](../../scripts/civil/zone1_dual_calibrate.py):
 - Solved closed-form pit-floor homography `H_floor` across **9 synchronized stationary machinery bases (`F01`–`F09`, Nov 14–Dec 03)**, decomposed via `cv2.decomposeHomographyMat` (disambiguated using the `1203` crane boom tip `B10`), and refined with pure-NumPy Levenberg-Marquardt bundle adjustment enforcing a shared horizontal plane normal across `F01`–`F09` and the `G01`–`G03` terrace grade rim.
 - Grounded metric scale via `MoGe-2` / `MapAnything` ray-distance consensus (`scale_factor = 88.0096`, `±2.2%` IQR):
   - **`cam1`**: `f = 1174.03 px` (`33.02 mm` on 36 mm sensor), `C1 = [+1.78, -31.35, +10.32] m`, `reproj_rmse = 4.016 px`
@@ -56,7 +56,7 @@ In [`scripts/zone1_dual_calibrate.py`](../../scripts/zone1_dual_calibrate.py):
 
 ## 4. Stages 3 & 4 — Runpod Multi-View Depth Extraction & Non-Circular Benchmark
 
-Ran [`scripts/runpod_zone1_multiview_extract.py`](../../scripts/runpod_zone1_multiview_extract.py) on a single self-terminating Runpod `NVIDIA A40` pod (`4.19 min @ $0.59/hr ≈ $0.0412`, `151.4 MB` downloaded across `W01_depths.npz`–`W09_depths.npz`, verified `Remaining pods: []`), then evaluated all stacks + a single-camera ablation in [`scripts/benchmark_zone1_dual_depth.py`](../../scripts/benchmark_zone1_dual_depth.py) on the final `103 × 85` grid:
+Ran [`scripts/runpod/runpod_zone1_multiview_extract.py`](../../scripts/runpod/runpod_zone1_multiview_extract.py) on a single self-terminating Runpod `NVIDIA A40` pod (`4.19 min @ $0.59/hr ≈ $0.0412`, `151.4 MB` downloaded across `W01_depths.npz`–`W09_depths.npz`, verified `Remaining pods: []`), then evaluated all stacks + a single-camera ablation in [`scripts/civil/benchmark_zone1_dual_depth.py`](../../scripts/civil/benchmark_zone1_dual_depth.py) on the final `103 × 85` grid:
 
 | Rank | Model | Score | Blind Stereo `RMSE_Z` | Blind `MAE_Z` | Cross-Cam `cam1 vs cam2` RMSE | Terrace `Z=0` RMSE | `W01..W06` `ρ` |
 |---:|---|---:|---:|---:|---:|---:|---:|
@@ -75,7 +75,7 @@ Unlike Huntington (a 4-sided rectangle bounded by straight concrete shoring wall
 
 ### Gemini API Native Segmentation Audit
 - **Native Base64 Pixel Segmentation (`box_2d` + PNG `mask`)** was **not carried forward into Gemini 3.x** (`gemini-3.1`–`gemini-3.8-flash`). Live probing confirmed both `gemini-2.5-flash` and `gemini-2.5-pro` return **`404 NOT_FOUND`** (*"no longer available to new users"*) on this API key.
-- **Live 2026 Spatial Models**: **`gemini-robotics-er-2-preview`** and **`gemini-3.8-flash`** are live and support normalized `[y, x]` spatial pointing, bounding boxes, and rim polygon tracing — evaluated both standalone (`$0` GPU) and as semantic prompters feeding **`facebook/sam2.1-hiera-large`** on a single self-terminating Runpod `NVIDIA A40` batch (`scripts/runpod_zone1_sam2_extract.py`, `2.20 min ≈ $0.0216`, `Remaining pods: []`).
+- **Live 2026 Spatial Models**: **`gemini-robotics-er-2-preview`** and **`gemini-3.8-flash`** are live and support normalized `[y, x]` spatial pointing, bounding boxes, and rim polygon tracing — evaluated both standalone (`$0` GPU) and as semantic prompters feeding **`facebook/sam2.1-hiera-large`** on a single self-terminating Runpod `NVIDIA A40` batch (`scripts/runpod/runpod_zone1_sam2_extract.py`, `2.20 min ≈ $0.0216`, `Remaining pods: []`).
 
 ### Zero-Leakage Held-Out Leaderboard (`W06` Ground Truth, Visibility-Aware Dual-Cam 3D Fusion)
 
@@ -89,7 +89,7 @@ Unlike Huntington (a 4-sided rectangle bounded by straight concrete shoring wall
 | #6 | `SAM 2.1 + Gemini Robotics-ER 2 Prompts` | Spatial VLM → GPU | 42.1 | 0.4449 | 0.6158 | 0.748 | 0.523 | 57.3 px | 116 px | `425 m²` |
 | #7 | `SAM 2.1 + MoGe-2 3D Depth Prompts` | 3D Depth → GPU | 39.7 | 0.4162 | 0.5878 | **0.867** | 0.445 | 62.5 px | 125 px | `357 m²` |
 
-**Selected Production Boundary**: **`#5 SAM 2.1 + Hybrid (Gemini Robotics-ER 2 + MoGe-2 3D Depth)`** applied via [`scripts/zone1_apply_ai_boundary.py`](../../scripts/zone1_apply_ai_boundary.py) using visibility-aware dual-cam 3D fusion (`cam1` trusted under `cam2`'s oak canopy; `cam2` completing foreground edges near `cam1`'s frame border) and monotonic cumulative weekly union (`M_WXX = union(M_W02..M_WXX)`):
+**Selected Production Boundary**: **`#5 SAM 2.1 + Hybrid (Gemini Robotics-ER 2 + MoGe-2 3D Depth)`** applied via [`scripts/civil/zone1_apply_ai_boundary.py`](../../scripts/civil/zone1_apply_ai_boundary.py) using visibility-aware dual-cam 3D fusion (`cam1` trusted under `cam2`'s oak canopy; `cam2` completing foreground edges near `cam1`'s frame border) and monotonic cumulative weekly union (`M_WXX = union(M_W02..M_WXX)`):
 - **Zero concrete-terrace spill** (unlike `#2`'s early `W02` terrace bleed), clean far-left bank to `x = 0`, clean SW peninsula carve, and full East sloped ramp capture.
 - **Master Site Block (`W09`)**: **`912.7 m²`** (`25` vertices, `103 × 85` grid spanning `X ∈ [-28.0, +28.0] m`, `Y ∈ [-16.0, +30.0] m`).
 - Full report & visual overlays: [`blender_soilworks/civil_dual_optical/ai_boundary/AI_PIT_BOUNDARY_BENCHMARK.md`](../reports/AI_PIT_BOUNDARY_BENCHMARK.md).
@@ -102,7 +102,7 @@ Unlike Huntington (a 4-sided rectangle bounded by straight concrete shoring wall
 
 ## 6. Stage 6 — Clean-Earthworks Evolving-Mask Heightfields & 9-Week Volumetric Summary
 
-In [`scripts/zone1_fuse_heightfields.py`](../../scripts/zone1_fuse_heightfields.py):
+In [`scripts/civil/zone1_fuse_heightfields.py`](../../scripts/civil/zone1_fuse_heightfields.py):
 - Fused **`MoGe-2 ViT-L [Dual-View]`** (primary) + **`MapAnything [Multi-View Posed]`** (secondary CI cross-check), rejecting `cam2` foreground oak canopy and `W07`–`W09` stationary rotary drilling-rig/crane spikes (`Z > +0.35 m`), removing `W01`–`W03` single-cam pitch tilt differentially against `W01`, and clamping `~pit_mask_WXX` cleanly to `Z = 0.0 m`.
 - Integrating over the shared `103 × 85` Master Site Block with evolving per-week masks yields **100% monotonic `W01` → `W09` excavation (`0.0 → 997.0 m³`)** and exact mass conservation (`|ΔCum_Net − (WkCut − WkFill)| < 0.5 m³`):
 
@@ -132,7 +132,7 @@ In [`scripts/zone1_fuse_heightfields.py`](../../scripts/zone1_fuse_heightfields.
 
 ## 7. Plan 2 (Live Blender MCP) & Plan 3 (Cloud / Frontend) Status
 
-- **Plan 2 — Live Blender MCP 3D CAD & `.glb` Export (COMPLETE — `9/9 PASS`)** (`scripts/zone1_ortho_textures.py`, `scripts/zone1_blender_mcp_lib.py`, `scripts/zone1_verify_and_grid.py`):
+- **Plan 2 — Live Blender MCP 3D CAD & `.glb` Export (COMPLETE — `9/9 PASS`)** (`scripts/civil/zone1_ortho_textures.py`, `scripts/civil/zone1_blender_mcp_lib.py`, `scripts/civil/zone1_verify_and_grid.py`):
   - Built **100% live via Blender MCP** (`execute_blender_code`, `get_scene_info`, `look` on Blender 5.0 EEVEE — zero headless CLI) directly onto the **`#5 SAM 2.1 + Hybrid` `103 × 85` Master Site Block (`912.7 m²`) + evolving weekly gold pit rim (`0 → 913 m²`)**.
   - Verified **`9/9 PASS`**: **`0` non-manifold edges**, **`0.013%–0.018%` terrain volume deviation**, **`≤ 0.01 m³` mass-conservation error**, 4-tone soil strata + packed dual-cam orthomosaic textures, 24 dual-camera/isometric PNGs, 9 cutaway web JPEGs (`week01.jpg`–`week09.jpg`), and 9 `glTF v2` binaries (`week1.glb`–`week9.glb`, `888 KB`–`1,736 KB`, `ModelViewer.jsx`-compatible naming).
 
@@ -142,6 +142,6 @@ In [`scripts/zone1_fuse_heightfields.py`](../../scripts/zone1_fuse_heightfields.
 
 ![Zone 1 9-Week Live Blender MCP Verification Grid](../images/zone1/zone1_9week_verification_grid.png)
 - **Plan 3 — Cloud Production Pipeline & Frontend Updates (COMPLETE & VERIFIED)**:
-  - **One-Time GCS Seeder (`scripts/seed_zone1_cloud_assets.py`)**: Uploaded all `55` Zone 1 assets (`models/civil/week1..9.glb` + `volumetrics/civil/*`) to `gs://spatial-design-studio-media/` and staged cutaway JPEGs in `frontend/public/model-renders/civil/`.
-  - **Multi-Zone Pure-NumPy Service & ADK Flows 1 & 3 (`backend/services/volumetric_service.py`, `backend/agents/adk_soilworks.py`, `backend/agents/adk_assistant.py`, `backend/telegram_bot/qa.py`)**: Ran `scripts/run_adk_soilworks_pipeline.py --zone civil` from a cleared `SCRATCH_DIR` (zero local fallback), publishing `9` 3-panel 2D DEM Cut/Fill Heatmaps (`frames/civil/milestone_01..09_dem_diff.png`) to GCS and `10` rows (`volumetrics_run:civil` + `volumetrics_milestone:civil:01..09`) to Supabase. Verified live `GET /api/volumetrics?zone=civil`, Flow 3 `VolumetricAssistant` chat + heatmap attachment, and zero regression on `huntington` (`11` milestones, `8,011.0 m³`).
+  - **One-Time GCS Seeder (`scripts/seed/seed_zone1_cloud_assets.py`)**: Uploaded all `55` Zone 1 assets (`models/civil/week1..9.glb` + `volumetrics/civil/*`) to `gs://spatial-design-studio-media/` and staged cutaway JPEGs in `frontend/public/model-renders/civil/`.
+  - **Multi-Zone Pure-NumPy Service & ADK Flows 1 & 3 (`backend/services/volumetric_service.py`, `backend/agents/adk_soilworks.py`, `backend/agents/adk_assistant.py`, `backend/telegram_bot/qa.py`)**: Ran `scripts/eval/run_adk_soilworks_pipeline.py --zone civil` from a cleared `SCRATCH_DIR` (zero local fallback), publishing `9` 3-panel 2D DEM Cut/Fill Heatmaps (`frames/civil/milestone_01..09_dem_diff.png`) to GCS and `10` rows (`volumetrics_run:civil` + `volumetrics_milestone:civil:01..09`) to Supabase. Verified live `GET /api/volumetrics?zone=civil`, Flow 3 `VolumetricAssistant` chat + heatmap attachment, and zero regression on `huntington` (`11` milestones, `8,011.0 m³`).
   - **Frontend (`siteModels.js`, `ModelViewer.jsx`, `CivilVolumetricsPanel.jsx`, `UnifiedMilestoneVerification.jsx`)**: Enabled interactive 3D `week1.glb`–`week9.glb` viewing (`Terrain / Active AI Rim / Weekly Cut / Weekly Fill` toggles) and the 4-card Dual-Cam Optical DEM Volumetrics strip + 2D DEM Cut/Fill Heatmap lightbox (`npm run build` passed in `30.01s`).

@@ -1,6 +1,6 @@
 # Gemini vs. Blender CAD Models — Demolition Percentage Comparison & Evaluation Report
 
-> Generated on `2026-12-03` by `scripts/eval_gemini_vs_cad.py`.
+> Generated on `2026-12-03` by `scripts/eval/eval_gemini_vs_cad.py`.
 > Sources: Stored Supabase `week_records` (Gemini) vs. GCS watertight `.stl` meshes & `manifest.csv` (Cambridge v3 & Spidle).
 
 ---
@@ -141,5 +141,5 @@ Based on the empirical comparison above, future evaluations of `DemolitionMeasur
 
 To benchmark the new ADK `DemolitionMeasurer` against these exact gates on the same CAD video frames, run:
 ```powershell
-.\venv\Scripts\python.exe scripts/eval_gemini_vs_cad.py --live-adk
+.\venv\Scripts\python.exe scripts/eval/eval_gemini_vs_cad.py --live-adk
 ```

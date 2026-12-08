@@ -868,7 +868,7 @@ def get_volumetrics(zone_id: str = "huntington") -> dict:
     if not run_rows:
         raise VolumetricsNotBuilt(
             f"Volumetric DEM data for zone '{zid}' has not been built in Supabase yet. "
-            f"Run scripts/run_adk_soilworks_pipeline.py to compute and publish."
+            f"Run scripts/eval/run_adk_soilworks_pipeline.py to compute and publish."
         )
 
     ms_rows = (
