@@ -416,7 +416,7 @@ export default function UnifiedMilestoneVerification({
       {/* 2b. 3D model of the site for this week (sites with stored models) */}
       {SITES_WITH_MODELS.includes(zone) && milestone?.week && (
         <Suspense fallback={null}>
-          <ModelViewer zone={zone} week={milestone.week} date={milestone.date} />
+          <ModelViewer zone={zone} week={milestone.week} date={milestone.date} clearedPercent={milestone.clearance_percent} />
         </Suspense>
       )}
 
