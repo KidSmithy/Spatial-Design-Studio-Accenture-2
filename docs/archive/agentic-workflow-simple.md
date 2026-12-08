@@ -1,5 +1,7 @@
 # How the AI Tracks Construction Progress (Simple Guide)
 
+> **Superseded.** This document describes an earlier design of the project and no longer matches the code. It is kept for history only. For the current design see [docs/architecture.md](../architecture.md).
+
 This platform watches civil construction and demolition across **3 sites** (Civil Clearance & Earthworks, Spidle Hall Demolition, and Cambridge Hall Demolition).
 
 It uses **AI agents** in two distinct ways:

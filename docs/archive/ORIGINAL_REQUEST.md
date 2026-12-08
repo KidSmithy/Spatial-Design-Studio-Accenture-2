@@ -1,5 +1,7 @@
 # Original User Request
 
+> **Superseded.** This document describes an earlier design of the project and no longer matches the code. It is kept for history only. For the current design see [docs/architecture.md](../architecture.md).
+
 ## Initial Request — 2026-10-29T05:02:04Z
 
 Build an end-to-end, decoupled civil construction site clearance synthesis platform for a Lead Resident Technical Officer (RTO). The system processes two 1-year time-lapse video feeds (video1.mp4 and video2.mp4, Oct 2025 – Oct 2026) to track vegetation removal, tree containment boxing (TREEMOVER.COM), and surface asphalt scraping, reconcile multi-camera parallax and canopy occlusions, handle missing camera dates, and provide on-demand forensic daily investigations with embedded 5.5-second MP4 video playback.

@@ -1,4 +1,7 @@
 # Test Infrastructure & Specification Document (TEST_INFRA.md)
+
+> **Superseded.** This document describes an earlier design of the project and no longer matches the code. It is kept for history only. For the current design see [docs/architecture.md](../architecture.md).
+
 **Project**: Civil Construction Site Clearance Synthesis Platform  
 **Target User Persona**: Lead Resident Technical Officer (RTO)  
 **Standard Test Runner**: `python -m unittest backend/tests/test_backend.py`  

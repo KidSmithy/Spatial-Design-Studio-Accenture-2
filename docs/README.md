@@ -3,8 +3,7 @@
 Start with the project [README](../README.md) for setup and usage.
 
 ## Architecture
-- [architecture.md](architecture.md): system architecture, rules, verdict logic and API contracts.
-- [agentic-workflow.md](agentic-workflow.md): the Google ADK agents and orchestration flows.
+- [architecture.md](architecture.md): system architecture, sites, rules, verdict logic and code layout.
 
 ## 3D soilworks pipelines
 - [pipelines/huntington.md](pipelines/huntington.md): Huntington Apartments (Zone 4) pipeline.
@@ -21,6 +20,8 @@ Start with the project [README](../README.md) for setup and usage.
 Superseded documents describing an earlier design. Kept for history only.
 - [archive/ORIGINAL_REQUEST.md](archive/ORIGINAL_REQUEST.md)
 - [archive/TEST_INFRA.md](archive/TEST_INFRA.md)
+- [archive/agentic-workflow.md](archive/agentic-workflow.md): the earlier ADK agent design.
+- [archive/agentic-workflow-simple.md](archive/agentic-workflow-simple.md)
 
 ## Maintenance
 Check links in all markdown files:

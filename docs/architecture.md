@@ -1,28 +1,48 @@
-# Project: Civil Construction Site Clearance Synthesis Platform
+# Architecture
 
-Tracks site-clearance progress from multiple fixed cameras. Every number shown comes from a Google ADK
-vision measurement of a real frame, or is derived from the footage's own timestamps. When something cannot
+Tracks construction progress for four sites from fixed-camera footage and 3D/optical geometry. Every number shown
+is either measured from a real frame or derived from stored geometry or footage timestamps. When something cannot
 be measured, the API returns an error and the UI shows it; nothing is substituted.
+
+> Last checked against the code: `backend/main.py`, `backend/routers/`, `backend/services/` and `backend/config.py`.
+
+## Sites (zones)
+
+Defined in `ZONES` in `backend/config.py`. Zone ids are used in every `?zone=` query parameter.
+
+| Zone id | Site | Type | Source footage |
+|---|---|---|---|
+| `civil` | Civil Clearance & Earthworks (Zone 1) | Groundworks, dual camera | `video1_groundwork.mp4` + second camera |
+| `spidle` | Spidle Hall Demolition | Demolition, single camera | `spidle_hall.mp4` |
+| `cambridge` | Cambridge Hall Demolition | Demolition, single camera | `cambridge_hall.mp4` |
+| `huntington` | Huntington Apartments Civil Substructure (Zone 4) | Groundworks, optical DEM | `huntington.mp4` |
 
 ## Architecture
 ```
 [Browser] ──(5173)──► [React 18 + Vite + Tailwind SPA]
                          │ Vite proxy: /api, /media
                          ▼ (8000)
-                      [FastAPI backend]
-   GET  /api/timeline    stored weekly milestones (no model calls)
-   GET  /api/kpi         KPIs derived from the stored milestones (no model calls)
-   POST /api/investigate live analysis of any date (model calls)
-   /media                keyframes and clips
+                      [FastAPI backend: backend/main.py]
+   /api/kpi, /api/timeline, /api/insights, /api/sites/...   read stored weekly records (no model call)
+   /api/insights/narrative, /api/volumetrics/chat           Gemini calls
+   /api/baselines, /api/rebuild                             baseline images and timeline rebuilds
+   /api/clip                                                playable clip of one camera (no model call)
+   /media/...                                               keyframes, clips, baselines and 3D models from the bucket
+   /telegram/webhook/{secret}                               Telegram bot updates
         │
-        ├── VideoClock (per camera)   finds frames by the timestamp burned into the picture
-        ├── OpenCV                    keyframes and clips at native resolution
-        └── Google ADK (backend/agents/adk_arbiter.py, the only module that calls a model)
-              ├── TimestampReader        reads the date-time overlay of a frame
-              ├── FrameMeasurer          clearance %, scraping %, boxed trees, site in view, view obstructed
-              ├── ForensicVisionAnalyst  machinery, people, summary (investigations only)
-              └── DisputeArbiter         writes the reasoning for a verdict
+        ├── Supabase Postgres   weekly records, clocks, baselines index, sites, payments, flags, audit log
+        ├── Google Cloud Storage  keyframes, clips, baseline images, .glb models
+        ├── OpenCV / ffmpeg      keyframes and clips at native resolution (scratch folder, outside the repo)
+        └── Gemini (google-genai, direct calls)
+              backend/services/llm_client.py   the single wrapper for structured and free-text Gemini calls
+              vision_service.py                timestamp reading and per-frame scene observations
+              narrative_service.py             period briefings from stored facts
 ```
+
+There is no ADK agent layer. Decisions that affect progress numbers and verdicts are deterministic code
+(`agent_service.py`, `geometry_service.py`, `confidence_service.py`, `payment_service.py`). The model only reads
+timestamps, describes frames and writes text; it never supplies a percentage that the code could compute.
+Replies from the model go through `format_guardrail.py` with one automatic repair pass.
 
 ## Rules
 - **No frame-rate or frames-per-day assumptions.** The videos are irregular time-lapses. A frame is located by
@@ -38,7 +58,7 @@ be measured, the API returns an error and the UI shows it; nothing is substitute
   Verdicts: `SINGLE_SOURCE` (one reading left), `CONCURRENT_AGREEMENT`, `DISPUTE` (spread above
   `DISPARITY_THRESHOLD`; the mean and the min-max range are both reported). If every camera is excluded the
   milestone is an error.
-- **Cameras are configured in `backend/config.py` (`CAMERAS`)**: id, label, video path.
+- **Cameras and zones are configured in `backend/config.py`** (`ZONES`, and `CameraConfig` per camera: id, label, video path).
 - **Measurements are noisy** (about ±5 points between runs on the same frame). They are reported as measured, never smoothed.
 
 ## Errors
@@ -46,70 +66,58 @@ be measured, the API returns an error and the UI shows it; nothing is substitute
 |---|---|
 | 400 | Date could not be parsed |
 | 422 | No footage for the date, or no usable camera reading |
-| 503 | Model/ADK failure, or `/api/timeline` / `/api/kpi` before the timeline is fully built |
+| 503 | Model call failure, or `/api/timeline` / `/api/kpi` before the timeline is fully built |
 | 500 | Anything else (for example a missing source video) |
 
 All error bodies are `{"detail": "<message>"}`.
 
 ## Building the timeline
 ```
-python -m backend.build_timeline            # all milestones (resumable)
-python -m backend.build_timeline --weeks 3  # trial run
-python -m backend.build_timeline --fresh    # measure every week again, write only when all succeed
+python -m backend.build_timeline --site all          # every zone
+python -m backend.build_timeline --site spidle       # one zone: civil | spidle | cambridge | huntington
+python -m backend.build_timeline --site spidle --weeks 3   # trial run
 ```
-`--fresh` holds the new weeks in memory and writes them to Supabase only if every week succeeds; it then deletes the
-old week rows that were not rewritten. If any week fails, the stored rows are left untouched (the measurements of that run are lost, so the
-model calls are repeated next time). The Baseline page in the UI runs the same rebuild.
-Progress is measured against each camera's baseline (its first usable frame, or an image uploaded on the Baseline page),
-so rebuild after changing a baseline.
 Model calls are throttled (`BUILD_MIN_CALL_INTERVAL_SECONDS`). 429 / RESOURCE_EXHAUSTED and transient 503 are
 retried with exponential backoff and jitter (`BUILD_MAX_ATTEMPTS`); every other error stops the run. Each finished week
-is saved before the next starts (except during `--fresh`, see above). Records are rows in Supabase, behind the
-`SupabaseWeekStore` class (`week_records` / `timeline_manifests`); clocks, uploaded baselines and AI briefings are Supabase
+is saved before the next starts. Records are rows in Supabase, behind the week store in
+`backend/services/week_store.py` (`week_records` / `timeline_manifests`); clocks, uploaded baselines and AI briefings are Supabase
 tables too, and frames/clips live only in a Google Cloud Storage bucket, handled by `backend/services/media_store.py`
-with a temporary scratch folder outside the repository. See the README, "Cloud storage".
+with a temporary scratch folder outside the repository. Progress is measured against each camera's baseline (its first
+usable frame, or an image uploaded on the Baseline page), so rebuild after changing a baseline. The Baseline page in the
+UI runs the same rebuild (`POST /api/rebuild`). See the README, "Cloud storage".
 
-## Interface Contracts
-
-#### GET `/api/kpi`
-`overall_clearance_percent`, `surface_scraping_pct`, `total_trees_boxed` (highest count visible in any one included frame, a
-lower bound), `perspective_agreement_percent` (null if no milestone had two usable cameras), `weeks_measured`,
-`latest_milestone_date`, `timeline_start`, `timeline_end`, `total_project_days`, and `cameras[]`:
-`camera_id`, `camera_label`, `first_timestamp`, `last_timestamp`, `milestones_with_footage`, `milestones_without_footage[]`.
-
-#### GET `/api/timeline`
-`total_weeks`, `start_date`, `end_date`, and `milestones[]`: `week`, `date`, `clearance_percent` (mean),
-`clearance_min_pct`, `clearance_max_pct`, `spread_pct`, `surface_scraped_pct`, `trees_boxed`, `verdict`, `notes`, and
-`cameras[]`: `camera_id`, `camera_label`, `status` (ACTIVE | NO_FOOTAGE), `included`, `exclusion_code`,
-`exclusion_detail`, `timestamp`, `frame_url`, `clearance_pct`, `surface_scraped_pct`, `boxed_trees_visible`,
-`occlusion_observed`, `evidence`.
-
-#### POST `/api/investigate`
-Request `{ "date": "YYYY-MM-DD", "query": "..." }`. Response: `date`, `verdict`, `arbiter_reasoning`,
-`clearance_percent`, `clearance_min_pct`, `clearance_max_pct`, `spread_pct`, and `cameras[]`: the same status and
-exclusion fields as above plus `video_url`, `duration_seconds`, `resolution`, `measurement` and `machinery_analysis`.
+## API
+The endpoint list, with parameters, is in the README ("API"). FastAPI also serves interactive docs at `/docs` while the
+backend is running. Response models are in `backend/models/schemas.py`.
 
 ## Code layout
 ```
 backend/
   main.py  config.py  build_timeline.py
-  agents/adk_arbiter.py        all ADK agents
-  agents/adk_tools.py          ROI and timestamp crop helpers
-  models/schemas.py
-  routers/{kpi,timeline,investigate}.py
+  models/schemas.py             Pydantic models and verdict / exclusion constants
+  routers/                      kpi, timeline, clips, insights, baseline, sites, volumetrics, telegram
   services/
-    video_clock.py             timestamp-based frame locator and probe cache
-    footage_service.py         timeline range, milestone dates, per-camera locate
-    video_service.py           keyframes and clips
-    agent_service.py           combining readings, verdict rules
-    timeline_service.py        timeline and KPIs from stored weeks
-    week_store.py              storage for weeks and manifest
-    calendar_service.py        date parsing, reference moment
-  data/clocks/  data/timeline/
-frontend/src/  App.jsx  api.js  components/{Header,KpiRibbon,VelocityCurve,DualViewport,ForensicSeeker,ErrorBox}.jsx
+    llm_client.py               every Gemini call goes through here
+    vision_service.py           timestamp reading and scene observations
+    narrative_service.py        AI briefings
+    format_guardrail.py         checks and repairs model text
+    video_clock.py              timestamp-based frame locator and probe cache
+    footage_service.py          timeline range, milestone dates, per-camera locate
+    video_service.py  clip_service.py   keyframes and clips
+    zone_service.py             per-zone calibration, extraction and timeline measurement
+    agent_service.py            combining readings, verdict rules (deterministic)
+    geometry_service.py  volumetric_service.py   3D / optical DEM metrics
+    confidence_service.py  anomaly_service.py  flag_service.py  payment_service.py
+    summary_service.py  insights_service.py  timeline_service.py
+    week_store.py  site_store.py  baseline_store.py  media_store.py  cloud.py
+    calendar_service.py  reference_frames.py  rebuild_job.py  progress_service.py
+  telegram_bot/                 site query and flag bot
+  scripts/                      one-off seeding and ingest scripts
+frontend/src/                   App.jsx  api.js  routes/  components/  constants/
+tests/                          unit tests for the services listed above
 ```
 
 ## Verification
-There is no automated test suite. Behaviour was checked against the real videos and the real Gemini API: timestamp
-reading on frames read by eye, the failure statuses above on a running server, stored frames and timestamps against
-the images, and the UI in a browser with the backend up, building, and stopped.
+Automated unit tests live in `tests/` (see the README, "Running tests"). They cover the deterministic services:
+anomaly detection, bot logic, confidence, domain insights, format guardrail, geometry, payments and the sites API.
+Anything that calls Gemini or reads the real videos is checked by hand against the real footage.
