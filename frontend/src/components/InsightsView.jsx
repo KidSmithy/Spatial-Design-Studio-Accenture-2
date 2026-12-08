@@ -6,7 +6,6 @@ import InfoTip from './InfoTip';
 import { zoneProgress } from './ZoneStatus';
 import ClipPlayer from './ClipPlayer';
 import CameraOfflinePlaceholder from './CameraOfflinePlaceholder';
-import BeforeAfterSlider from './BeforeAfterSlider';
 import SpidleStageViewer from './SpidleStageViewer';
 import CambridgeStageViewer from './CambridgeStageViewer';
 import HuntingtonStageViewer from './HuntingtonStageViewer';
@@ -847,8 +846,6 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
 
           {/* 2. The evidence: video, before/after, 3D */}
           <FootageCard milestone={milestone} cameras={footageCameras} offlineCameras={offlineCameras} isDemolition={isDemolition} onOpenCameras={onOpenCameras} zone={zone} />
-          {/* Week 1 is the baseline, so there is nothing to compare it with yet */}
-          {Number(milestone.week) > 1 && <BeforeAfterSlider milestone={milestone} baselineCameras={baselines.data?.cameras || []} zone={zone} />}
           <ModelsCard zone={zone} milestone={milestone} timelineMilestones={milestones} />
 
           {/* Huntington only: compact weekly soil layers breakdown */}

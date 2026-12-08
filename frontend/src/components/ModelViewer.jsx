@@ -54,6 +54,7 @@ const DEMOLITION_PARTS = [
 // are matched by prefix. Cut and fill are the translucent weekly volumes.
 const HUNTINGTON_PARTS = [
   { key: 'terrain', label: 'Terrain', swatch: '#b8864b', test: (n) => n.startsWith('MoGe2_Terrain') },
+  { key: 'rim', label: 'Active AI Rim', swatch: '#e5be46', test: (n) => n.startsWith('Datum_Curb_PitRim') },
   { key: 'walls', label: 'Shoring', swatch: '#6e737b', test: (n) => n.startsWith('Wall_') },
   { key: 'cut', label: 'Weekly cut', swatch: 'rgba(235,30,20,0.55)', test: (n) => n.startsWith('Weekly_Cut') },
   { key: 'fill', label: 'Weekly fill', swatch: 'rgba(25,210,85,0.55)', test: (n) => n.startsWith('Weekly_Fill') },

@@ -162,21 +162,207 @@ def extract_civil_soil_palette(
     }
 
 
+def _rgb_to_lab_ab(rgb: Tuple[int, int, int]) -> Tuple[float, float]:
+    """Converts a single sRGB tuple to OpenCV 8-bit CIE-Lab (a, b) centered at 128."""
+    bgr = np.uint8([[[rgb[2], rgb[1], rgb[0]]]])
+    lab = cv2.cvtColor(bgr, cv2.COLOR_BGR2LAB)[0, 0]
+    return float(lab[1]), float(lab[2])
+
+
+def sanitize_soil_texture(
+    img_bgr: np.ndarray,
+    palette: Dict[str, dict] | None = None,
+    site: str = "huntington",
+) -> Tuple[np.ndarray, dict]:
+    """
+    Two-stage Soil-Only Texture Sanitizer (Natural Soil + Muted Neutral Grey Concrete):
+      Stage 1: Detects and inpaints chromatic vehicles, excavators, construction gear,
+               colored tarps/containers/signage, green foliage, orange title text, and
+               bright white trucks / steel crane lattices with surrounding natural earth
+               + tactile micro-grain.
+      Stage 2: Projects every remaining pixel's CIE-Lab (a*, b*) chromaticity into the
+               site's measured natural soil + muted concrete gamut while preserving 100%
+               of photographic luminance (L*) shading, tracks, and excavation relief.
+    """
+    h, w = img_bgr.shape[:2]
+    hsv = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2HSV)
+    H, S, V = hsv[:, :, 0], hsv[:, :, 1], hsv[:, :, 2]
+    lab = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2LAB).astype(np.float32)
+    L_ch, a_ch, b_ch = lab[:, :, 0], lab[:, :, 1], lab[:, :, 2]
+
+    b_u = img_bgr[:, :, 0].astype(np.int16)
+    g_u = img_bgr[:, :, 1].astype(np.int16)
+    r_u = img_bgr[:, :, 2].astype(np.int16)
+    r_minus_b = r_u - b_u
+
+    # --- 1. Detect genuinely chromatic non-soil objects (vehicles, machinery, tarps, foliage, text) ---
+    # Thresholds are tuned so normal warm ochre/terracotta soil & neutral grey concrete are NEVER
+    # needlessly smudged by inpainting, while vivid paint/text/tarps/machinery ARE cleanly removed.
+    is_vivid_green = ((H >= 36) & (H <= 90) & (S > 52) & (V > 55)) | (a_ch < 119.5)
+    is_vivid_blue = ((H >= 88) & (H <= 158) & (S > 46) & (V > 45)) | (b_ch < 118.5)
+    is_vivid_red_orange = (
+        (((H <= 8) | (H >= 165)) & (S > 74) & (V > 70))
+        | (a_ch > 145.5)
+        | ((a_ch > 140.5) & ((a_ch - 128.0) > 0.62 * np.maximum(b_ch - 128.0, 0.0) + 2.5))
+    )
+    is_cat_yellow = ((H >= 21) & (H <= 36) & (S > 118) & (V > 110)) | ((b_ch > 162.0) & (a_ch < 138.0))
+    is_magenta = (a_ch > 140.0) & (b_ch < 128.0)
+    mask_chroma = is_vivid_green | is_vivid_blue | is_vivid_red_orange | is_cat_yellow | is_magenta
+
+    # Broad non-soil chromaticity detector (for accurate before/after reporting, incl. dark foliage & blue cast)
+    def _measure_non_soil_chroma(bgr_arr: np.ndarray) -> float:
+        hsv_m = cv2.cvtColor(bgr_arr, cv2.COLOR_BGR2HSV)
+        lab_m = cv2.cvtColor(bgr_arr, cv2.COLOR_BGR2LAB).astype(np.float32)
+        Hm, Sm, Vm = hsv_m[:, :, 0], hsv_m[:, :, 1], hsv_m[:, :, 2]
+        am, bm = lab_m[:, :, 1], lab_m[:, :, 2]
+        bad = (
+            ((Hm >= 35) & (Hm <= 92) & (Sm > 30))
+            | ((Hm >= 86) & (Hm <= 164) & (Sm > 30))
+            | (((Hm <= 7) | (Hm >= 165)) & (Sm > 72) & (Vm > 65))
+            | ((Hm >= 22) & (Hm <= 36) & (Sm > 120) & (Vm > 120))
+            | (am < 124.0)
+            | (bm < 123.0)
+            | (am > 144.0)
+        )
+        return round(100.0 * float(bad.sum()) / max(h * w, 1), 3)
+
+    non_soil_before_pct = _measure_non_soil_chroma(img_bgr)
+
+    # --- 2. Detect stark bright-white vehicles, shipping containers, & steel crane lattices ---
+    # Preserves flat overcast neutral grey concrete slabs while catching crisp bright white
+    # pickup trucks, shipping containers, and high-contrast steel crane lattice bars.
+    blur_v = cv2.GaussianBlur(V.astype(np.float32), (0, 0), sigmaX=7.0)
+    if site == "huntington":
+        white_lattice = ((V.astype(np.float32) - blur_v) > 34.0) & (V > 172) & (S < 36) & (r_minus_b < 16)
+        stark_white = (V > 218) & (S < 24) & (r_minus_b < 12)
+        mask_white = white_lattice | stark_white
+    else:
+        # Civil has pale warm caliche sand (b >= 132); only strip cool/stark white metal/containers
+        white_metal = ((V.astype(np.float32) - blur_v) > 36.0) & (V > 198) & (S < 26) & (b_ch < 131.5)
+        stark_white = (V > 224) & (S < 20) & (b_ch < 130.5)
+        mask_white = white_metal | stark_white
+
+    raw_inpaint = mask_chroma | mask_white
+
+    # Filter to compact/medium objects (vehicles, crane bars, tarps, text); never smear huge walls/canopies
+    mask_u8 = raw_inpaint.astype(np.uint8) * 255
+    k3 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (3, 3))
+    mask_u8 = cv2.morphologyEx(mask_u8, cv2.MORPH_CLOSE, k3)
+
+    num_labels, labels, stats, _ = cv2.connectedComponentsWithStats(mask_u8, connectivity=8)
+    inpaint_mask = np.zeros((h, w), dtype=np.uint8)
+    max_inpaint_area = int(0.035 * h * w)  # up to ~3.5% of image per object (cranes, trucks, containers, text)
+    inpainted_objs = 0
+    for lbl in range(1, num_labels):
+        area = int(stats[lbl, cv2.CC_STAT_AREA])
+        if 4 <= area <= max_inpaint_area:
+            inpaint_mask[labels == lbl] = 255
+            inpainted_objs += 1
+
+    # Modest 3x3 dilation + radius-4 Telea keeps sharp excavation detail with zero blotchy artifacts
+    if np.any(inpaint_mask):
+        inpaint_mask = cv2.dilate(inpaint_mask, k3, iterations=1)
+        cleaned_bgr = cv2.inpaint(img_bgr, inpaint_mask, inpaintRadius=4, flags=cv2.INPAINT_TELEA)
+        rng = np.random.default_rng(1337)
+        grain = rng.normal(0.0, 3.0, size=(h, w, 1)).astype(np.float32)
+        in_f = (inpaint_mask > 0)[:, :, None]
+        cleaned_bgr = np.where(
+            in_f,
+            np.clip(cleaned_bgr.astype(np.float32) + grain, 0.0, 255.0).astype(np.uint8),
+            cleaned_bgr,
+        )
+    else:
+        cleaned_bgr = img_bgr.copy()
+
+    # --- 3. Stage 2: Global CIE-Lab Natural Soil + Muted Neutral Concrete Gamut Projection ---
+    # Derive tight upper (a, b) bounds from the site's measured natural soil palette
+    a_hi, b_hi = (138.0, 148.0) if site == "huntington" else (135.5, 142.0)
+    if palette:
+        soil_abs = [_rgb_to_lab_ab(tuple(palette[k]["rgb"])) for k in ("sand", "clay", "dark_earth") if k in palette]
+        if soil_abs:
+            a_hi = min(139.0 if site == "huntington" else 136.0, max(p[0] for p in soil_abs) + 3.5)
+            b_hi = min(149.0 if site == "huntington" else 143.0, max(p[1] for p in soil_abs) + 5.5)
+
+    lab2 = cv2.cvtColor(cleaned_bgr, cv2.COLOR_BGR2LAB).astype(np.float32)
+    L2, a2, b2 = lab2[:, :, 0], lab2[:, :, 1], lab2[:, :, 2]
+
+    # Neutralize residual green foliage (a < 126.5) & cool blue shadows (b < 126.5) smoothly
+    # toward neutral dark-earth / concrete grey while preserving 100% of luminance (L*) detail!
+    was_green = a2 < 126.5
+    was_blue = b2 < 126.5
+    a2 = np.where(was_green, 128.4, a2)
+    b2 = np.where(was_green, np.clip(129.0 + 0.25 * (b2 - 128.0), 128.5, 133.5), b2)
+    b2 = np.where(was_blue, 128.4, b2)
+
+    # Clamp strictly into warm earth + neutral grey concrete cone:
+    #   - Zero green cast (a >= 128.2)
+    #   - Zero blue/cyan cast (b >= 128.2)
+    #   - Zero neon yellow / bright red / magenta cast
+    a_clamped = np.clip(a2, 128.2, a_hi)
+    b_clamped = np.clip(b2, 128.2, b_hi)
+
+    # Enforce natural earth hue ratio:
+    #   1) Never more reddish than ochre/clay (da <= 0.56 * db + 1.6)
+    #   2) Never lemon/CAT-yellow (if db > 10 and da is tiny, softly pull db back to warm sand)
+    da = a_clamped - 128.0
+    db = np.maximum(b_clamped - 128.0, 0.0)
+    max_da_for_db = 0.56 * db + 1.6
+    a_clamped = np.where(da > max_da_for_db, 128.0 + max_da_for_db, a_clamped)
+
+    # Pull pure lemon/CAT-yellow pixels (high b, low a) down into muted ochre earth
+    da2 = a_clamped - 128.0
+    yellow_excess = np.maximum(db - (3.8 * da2 + 9.0), 0.0)
+    b_clamped = b_clamped - 0.72 * yellow_excess
+
+    # Gently pull stark white highlights down to realistic muted concrete/sand highlights
+    L_cap = 208.0 if site == "huntington" else 226.0
+    L2 = np.where(L2 > L_cap, L_cap + 0.22 * (L2 - L_cap), L2)
+
+    lab_out = np.stack([np.clip(L2, 0.0, 255.0), a_clamped, b_clamped], axis=-1).astype(np.uint8)
+    out_bgr = cv2.cvtColor(lab_out, cv2.COLOR_LAB2BGR)
+
+    non_soil_after_pct = _measure_non_soil_chroma(out_bgr)
+
+    return out_bgr, {
+        "non_soil_before_pct": non_soil_before_pct,
+        "non_soil_after_pct": non_soil_after_pct,
+        "inpainted_pct": round(100.0 * float((inpaint_mask > 0).sum()) / max(h * w, 1), 2),
+        "inpainted_objects": inpainted_objs,
+        "lab_a_max": round(a_hi, 1),
+        "lab_b_max": round(b_hi, 1),
+    }
+
+
 def prepare_web_jpeg(
     src_path: Path,
     out_path: Path,
     max_dim: int = 1024,
     quality: int = 90,
-) -> Path:
-    """Compresses a packed photographic texture to web-friendly JPEG-90 (<= max_dim)."""
+    sanitize_soil: bool = True,
+    palette: Dict[str, dict] | None = None,
+    site: str = "huntington",
+) -> Tuple[Path, dict]:
+    """
+    Compresses a packed photographic texture to web-friendly JPEG-90 (<= max_dim),
+    optionally applying the two-stage Soil-Only Texture Sanitizer to strip vehicles,
+    cranes, tarps, foliage, and overlay text.
+    """
     out_path.parent.mkdir(parents=True, exist_ok=True)
     img = Image.open(src_path).convert("RGB")
     w, h = img.size
     if max(w, h) > max_dim:
         scale = max_dim / float(max(w, h))
         img = img.resize((int(round(w * scale)), int(round(h * scale))), Image.Resampling.LANCZOS)
+
+    san_stats: dict = {"sanitized": False}
+    if sanitize_soil:
+        bgr = cv2.cvtColor(np.array(img), cv2.COLOR_RGB2BGR)
+        clean_bgr, san_stats = sanitize_soil_texture(bgr, palette=palette, site=site)
+        san_stats["sanitized"] = True
+        img = Image.fromarray(cv2.cvtColor(clean_bgr, cv2.COLOR_BGR2RGB), mode="RGB")
+
     img.save(out_path, format="JPEG", quality=quality, subsampling=0, optimize=True)
-    return out_path
+    return out_path, san_stats
 
 
 def generate_natural_cutaway_texture(

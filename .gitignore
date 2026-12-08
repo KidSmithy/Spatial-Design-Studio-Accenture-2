@@ -83,3 +83,9 @@ sites_names_backup.json
 
 # Scratch Blender test output
 blender_soilworks/huntington_opencode_test/
+
+# AI boundary pipeline intermediates (masks, depth maps, comparison images)
+blender_soilworks/huntington/ai_boundary/
+
+# Unused Blender render previews (not referenced by the frontend)
+frontend/public/model-renders/

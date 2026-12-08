@@ -91,6 +91,8 @@ def _run_blender_worker(job_json_path: Path) -> None:
         res["blend_path"] = str(blend_path)
         res["glb_path"] = str(glb_path)
         res["build_seconds"] = round(time.time() - t0, 2)
+        if "texture_sanitization" in item:
+            res["texture_sanitization"] = item["texture_sanitization"]
         results.append(res)
         print(
             f"[BLENDER] {zone.upper():10s} {res['code']} "
@@ -107,7 +109,11 @@ def _run_blender_worker(job_json_path: Path) -> None:
 # ---------------------------------------------------------------------------
 # Stage 1: Texture & Palette Preparation (venv Python with OpenCV + Pillow)
 # ---------------------------------------------------------------------------
-def _prepare_huntington_textures(weeks: List[int], skip_existing: bool = False) -> Tuple[List[dict], Dict[str, dict]]:
+def _prepare_huntington_textures(
+    weeks: List[int],
+    skip_existing: bool = False,
+    sanitize_soil: bool = True,
+) -> Tuple[List[dict], Dict[str, dict]]:
     from maquette_textures import (
         extract_pixel_classifier_palette,
         generate_natural_cutaway_texture,
@@ -121,29 +127,47 @@ def _prepare_huntington_textures(weeks: List[int], skip_existing: bool = False) 
     tex_dir = HUNTINGTON_OUT_ROOT / "textures"
     tex_dir.mkdir(parents=True, exist_ok=True)
 
-    # Ensure prev-week raw_web.jpg also exists when building a subset of weeks
-    needed_raw_idxs = sorted(set(weeks) | {max(1, w - 1) for w in weeks})
-    for idx in needed_raw_idxs:
+    # Ensure prev-week raw_web.jpg and palette also exist when building a subset of weeks
+    needed_idxs = sorted(set(weeks) | {max(1, w - 1) for w in weeks})
+    palettes: Dict[str, dict] = {}
+    san_by_code: Dict[str, dict] = {}
+    for idx in needed_idxs:
         m = by_idx[idx]
         code = m["code"]
+        clean_png = Path(m["clean_plate_png"])
+        pal_path = tex_dir / f"{code}_palette.json"
+        if skip_existing and pal_path.exists():
+            pal = json.loads(pal_path.read_text(encoding="utf-8"))
+        else:
+            pal = extract_pixel_classifier_palette(clean_png, use_huntington_poly=True)
+            pal_path.write_text(json.dumps(pal, indent=2), encoding="utf-8")
+        palettes[code] = pal
+
         raw_out = tex_dir / f"{code}_raw_web.jpg"
         if not (skip_existing and raw_out.exists()):
-            prepare_web_jpeg(Path(m["raw_unwarped_png"]), raw_out, max_dim=1024, quality=90)
+            _, san_stats = prepare_web_jpeg(
+                Path(m["raw_unwarped_png"]),
+                raw_out,
+                max_dim=1024,
+                quality=90,
+                sanitize_soil=sanitize_soil,
+                palette=pal,
+                site="huntington",
+            )
+            san_by_code[code] = san_stats
+        else:
+            san_by_code[code] = {"sanitized": False, "skipped_existing": True}
 
     jobs: List[dict] = []
-    palettes: Dict[str, dict] = {}
     for idx in weeks:
         m = by_idx[idx]
         code = m["code"]
         clean_png = Path(m["clean_plate_png"])
         pal_path = tex_dir / f"{code}_palette.json"
         cut_out = tex_dir / f"{code}_cutaway_earth.jpg"
+        pal = palettes[code]
 
-        if skip_existing and pal_path.exists() and cut_out.exists():
-            pal = json.loads(pal_path.read_text(encoding="utf-8"))
-        else:
-            pal = extract_pixel_classifier_palette(clean_png, use_huntington_poly=True)
-            pal_path.write_text(json.dumps(pal, indent=2), encoding="utf-8")
+        if not (skip_existing and cut_out.exists()):
             avg_d = abs(float(m.get("analytical_volumetrics", {}).get("avg_depth_below_datum_m", 0.0)))
             generate_natural_cutaway_texture(
                 out_path=cut_out,
@@ -156,7 +180,7 @@ def _prepare_huntington_textures(weeks: List[int], skip_existing: bool = False) 
                 palette=pal,
             )
 
-        palettes[code] = pal
+        san = san_by_code.get(code, {})
         jobs.append(
             {
                 "zone": "huntington",
@@ -166,16 +190,27 @@ def _prepare_huntington_textures(weeks: List[int], skip_existing: bool = False) 
                 "palette_json_path": str(pal_path),
                 "blend_path": str(HUNTINGTON_OUT_ROOT / "blend" / f"huntington_{code}_v3.blend"),
                 "glb_path": str(HUNTINGTON_OUT_ROOT / "glb" / f"week{idx}.glb"),
+                "texture_sanitization": san,
             }
         )
+        san_str = ""
+        if san.get("sanitized"):
+            san_str = (
+                f"  non_soil={san['non_soil_before_pct']:.2f}%->{san['non_soil_after_pct']:.2f}%"
+                f" inp={san['inpainted_pct']:.1f}%"
+            )
         print(
             f"[TEX] HUNTINGTON {code}  sand={pal['sand']['rgb']} clay={pal['clay']['rgb']} "
-            f"dark={pal['dark_earth']['rgb']} conc={pal['concrete']['rgb']}"
+            f"dark={pal['dark_earth']['rgb']} conc={pal['concrete']['rgb']}{san_str}"
         )
     return jobs, palettes
 
 
-def _prepare_civil_textures(weeks: List[int], skip_existing: bool = False) -> Tuple[List[dict], Dict[str, dict]]:
+def _prepare_civil_textures(
+    weeks: List[int],
+    skip_existing: bool = False,
+    sanitize_soil: bool = True,
+) -> Tuple[List[dict], Dict[str, dict]]:
     from maquette_textures import (
         extract_civil_soil_palette,
         generate_natural_cutaway_texture,
@@ -188,29 +223,46 @@ def _prepare_civil_textures(weeks: List[int], skip_existing: bool = False) -> Tu
     tex_dir = CIVIL_OUT_ROOT / "textures"
     tex_dir.mkdir(parents=True, exist_ok=True)
 
-    needed_ortho_idxs = sorted(set(weeks) | {max(1, w - 1) for w in weeks})
-    for idx in needed_ortho_idxs:
+    needed_idxs = sorted(set(weeks) | {max(1, w - 1) for w in weeks})
+    palettes: Dict[str, dict] = {}
+    san_by_code: Dict[str, dict] = {}
+    for idx in needed_idxs:
         m = by_idx[idx]
         code = m["code"]
         ortho_src = CIVIL_TEX_SRC / f"{code}_dual_ortho_photo.png"
+        pal_path = tex_dir / f"{code}_palette.json"
+        if skip_existing and pal_path.exists():
+            pal = json.loads(pal_path.read_text(encoding="utf-8"))
+        else:
+            pal = extract_civil_soil_palette(ortho_src, CIVIL_PIT_MASK)
+            pal_path.write_text(json.dumps(pal, indent=2), encoding="utf-8")
+        palettes[code] = pal
+
         ortho_out = tex_dir / f"{code}_ortho_web.jpg"
         if not (skip_existing and ortho_out.exists()):
-            prepare_web_jpeg(ortho_src, ortho_out, max_dim=1024, quality=90)
+            _, san_stats = prepare_web_jpeg(
+                ortho_src,
+                ortho_out,
+                max_dim=1024,
+                quality=90,
+                sanitize_soil=sanitize_soil,
+                palette=pal,
+                site="civil",
+            )
+            san_by_code[code] = san_stats
+        else:
+            san_by_code[code] = {"sanitized": False, "skipped_existing": True}
 
     jobs: List[dict] = []
-    palettes: Dict[str, dict] = {}
     for idx in weeks:
         m = by_idx[idx]
         code = m["code"]
         ortho_src = CIVIL_TEX_SRC / f"{code}_dual_ortho_photo.png"
         pal_path = tex_dir / f"{code}_palette.json"
         cut_out = tex_dir / f"{code}_cutaway_earth.jpg"
+        pal = palettes[code]
 
-        if skip_existing and pal_path.exists() and cut_out.exists():
-            pal = json.loads(pal_path.read_text(encoding="utf-8"))
-        else:
-            pal = extract_civil_soil_palette(ortho_src, CIVIL_PIT_MASK)
-            pal_path.write_text(json.dumps(pal, indent=2), encoding="utf-8")
+        if not (skip_existing and cut_out.exists()):
             avg_d = abs(float(m.get("avg_pit_depth_m", 0.0)))
             generate_natural_cutaway_texture(
                 out_path=cut_out,
@@ -223,7 +275,7 @@ def _prepare_civil_textures(weeks: List[int], skip_existing: bool = False) -> Tu
                 palette=pal,
             )
 
-        palettes[code] = pal
+        san = san_by_code.get(code, {})
         jobs.append(
             {
                 "zone": "civil",
@@ -233,11 +285,18 @@ def _prepare_civil_textures(weeks: List[int], skip_existing: bool = False) -> Tu
                 "palette_json_path": str(pal_path),
                 "blend_path": str(CIVIL_OUT_ROOT / "blend" / f"civil_{code}_v3.blend"),
                 "glb_path": str(CIVIL_OUT_ROOT / "glb" / f"week{idx}.glb"),
+                "texture_sanitization": san,
             }
         )
+        san_str = ""
+        if san.get("sanitized"):
+            san_str = (
+                f"  non_soil={san['non_soil_before_pct']:.2f}%->{san['non_soil_after_pct']:.2f}%"
+                f" inp={san['inpainted_pct']:.1f}%"
+            )
         print(
             f"[TEX] CIVIL      {code}  sand={pal['sand']['rgb']} clay={pal['clay']['rgb']} "
-            f"dark={pal['dark_earth']['rgb']}"
+            f"dark={pal['dark_earth']['rgb']}{san_str}"
         )
     return jobs, palettes
 
@@ -433,6 +492,7 @@ def main() -> int:
     parser.add_argument("--weeks", type=str, default=None, help="Optional comma-separated week indices (e.g. 1,4,8)")
     parser.add_argument("--blender-exe", type=Path, default=DEFAULT_BLENDER_EXE)
     parser.add_argument("--skip-textures", action="store_true")
+    parser.add_argument("--no-sanitize-soil", action="store_true", help="Disable soil-only texture sanitization (debug)")
     parser.add_argument("--upload", action="store_true", help="Upload built GLBs to GCS after build/audit passes")
     parser.add_argument("--upload-only", action="store_true", help="Upload already-built local GLBs to GCS without rebuilding")
     parser.add_argument("--gcs-prefix-version", type=str, default="v3", help="Version prefix under models/<site>/ (default: v3)")
@@ -456,14 +516,19 @@ def main() -> int:
     t_start = time.time()
     all_jobs: List[dict] = []
 
-    print("=== Stage 1: Preparing Site-Specific Soil Palettes & JPEG-90 Textures ===")
+    sanitize_soil = not args.no_sanitize_soil
+    print(f"=== Stage 1: Preparing Site-Specific Soil Palettes & JPEG-90 Textures (sanitize_soil={sanitize_soil}) ===")
     if args.site in ("huntington", "all"):
         h_weeks = _parse_weeks_arg(args.weeks, 11)
-        h_jobs, _ = _prepare_huntington_textures(h_weeks, skip_existing=args.skip_textures)
+        h_jobs, _ = _prepare_huntington_textures(
+            h_weeks, skip_existing=args.skip_textures, sanitize_soil=sanitize_soil
+        )
         all_jobs.extend(h_jobs)
     if args.site in ("civil", "all"):
         c_weeks = _parse_weeks_arg(args.weeks, 9)
-        c_jobs, _ = _prepare_civil_textures(c_weeks, skip_existing=args.skip_textures)
+        c_jobs, _ = _prepare_civil_textures(
+            c_weeks, skip_existing=args.skip_textures, sanitize_soil=sanitize_soil
+        )
         all_jobs.extend(c_jobs)
 
     if not all_jobs:

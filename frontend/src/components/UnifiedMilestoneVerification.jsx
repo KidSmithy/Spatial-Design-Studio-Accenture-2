@@ -17,7 +17,6 @@ import {
   Eye,
   Compass,
 } from 'lucide-react';
-import BeforeAfterSlider from './BeforeAfterSlider';
 import ClipPlayer from './ClipPlayer';
 import CameraOfflinePlaceholder from './CameraOfflinePlaceholder';
 import ErrorBox from './ErrorBox';
@@ -566,18 +565,7 @@ export default function UnifiedMilestoneVerification({
         </div>
       </section>
 
-      {/* 5. Visual Evidence: Before vs Now Comparison Slider */}
-      {Number(milestone.week) > 1 && (
-        <section aria-label="Visual Progress Comparison Slider" className="space-y-2 pt-2 border-t border-line">
-          <BeforeAfterSlider
-            milestone={milestone}
-            baselineCameras={baselineCameras}
-            zone={zone}
-          />
-        </section>
-      )}
-
-      {/* 6. Action Footer: Daily Forensic Seek */}
+      {/* 5. Action Footer: Daily Forensic Seek */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line">
         <div className="flex items-center gap-2">
           <button

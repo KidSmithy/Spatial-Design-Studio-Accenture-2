@@ -143,6 +143,15 @@ function core(zone, data, v) {
     return { status: 'slipping', reason: `Was ${peak}% cleared, now ${current.pct}%. Cleared area is being lost.`, peak };
   }
 
+  // Zone 4 (Huntington) single-camera substructure requires Lead RTO on-site confirmation.
+  if (zone.id === 'huntington_cam' || zone.id === 'huntington') {
+    return {
+      status: 'unsure',
+      kind: 'single',
+      reason: 'Single-camera substructure: requires Lead RTO on-site confirmation for soil strata and foundation slab.',
+    };
+  }
+
   if (isCleared(current)) {
     if (v.run < CFG.clearedWeeks) {
       return { status: 'clearing', reason: `Cleared for ${v.run} of ${weeksText(CFG.clearedWeeks)}. Not counted as cleared yet.` };

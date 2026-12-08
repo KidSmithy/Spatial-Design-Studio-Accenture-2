@@ -38,6 +38,10 @@ if str(SCRIPTS_DIR) not in sys.path:
 PROJECT_ROOT = SCRIPTS_DIR.parents[1]
 HUNTINGTON_ROOT = PROJECT_ROOT / "blender_soilworks" / "huntington"
 HF_DIR = HUNTINGTON_ROOT / "heightfields"
+HUNT_AI_DIR = HUNTINGTON_ROOT / "ai_boundary"
+HUNT_PIT_MASK_PATH = HUNT_AI_DIR / "pit_mask_b2_patched.npy"
+HUNT_AI_JSON_PATH = HUNT_AI_DIR / "zone4_ai_boundary.json"
+HUNT_WORLD_NPZ_PATH = HUNT_AI_DIR / "zone4_world_masks.npz"
 
 
 def clear_scene_clean() -> None:
@@ -210,6 +214,640 @@ def build_minimal_site_context(
     make_box("DepthRuler_Pole", (px, py, base_z / 2.0), (0.20, 0.20, total_h + 0.2), mat_ruler, col)
     for z_tick in range(0, int(round(total_h)) + 1, 2):
         make_box(f"DepthTick_{z_tick}m", (px + 0.65, py, -float(z_tick)), (1.30, 0.14, 0.12), mat_ruler, col)
+
+
+def _build_huntington_collar_cells(
+    pit_mask: np.ndarray,
+    vis_z0: Optional[np.ndarray] = None,
+    dilate_iters: int = 0,
+    trim_synthetic_border: int = 3,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """
+    Converts Huntington's verified 85x81 Patched Option B2 pit vertex mask into:
+      - pit_cells (84x80): strictly in-pit, in-frame, interior cells (excluding the
+        3-cell synthetic cosine border ramp at r<3, r>=nr-3, c<3, c>=nc-3 that caused
+        razor-thin vertical barcode curtains on N/S/E/W edges!)
+      - collar_cells (84x80): clean carved silhouette matching pit_cells (dilate_iters=0
+        for Pure Zone 1 aesthetic) with 0 off-screen SE blind cells.
+    """
+    pit_cells = pit_mask[:-1, :-1] | pit_mask[:-1, 1:] | pit_mask[1:, :-1] | pit_mask[1:, 1:]
+    vis_cells: Optional[np.ndarray] = None
+    if vis_z0 is not None and vis_z0.shape == pit_mask.shape:
+        vis_cells = vis_z0[:-1, :-1] & vis_z0[:-1, 1:] & vis_z0[1:, :-1] & vis_z0[1:, 1:]
+        pit_cells = pit_cells & vis_cells
+
+    if trim_synthetic_border > 0:
+        b = int(trim_synthetic_border)
+        pit_cells[:b, :] = False
+        pit_cells[-b:, :] = False
+        pit_cells[:, :b] = False
+        pit_cells[:, -b:] = False
+
+    collar = pit_cells.copy()
+    for _ in range(dilate_iters):
+        p = np.pad(collar, 1, mode="constant", constant_values=False)
+        collar = (
+            p[:-2, :-2] | p[:-2, 1:-1] | p[:-2, 2:]
+            | p[1:-1, :-2] | p[1:-1, 1:-1] | p[1:-1, 2:]
+            | p[2:, :-2] | p[2:, 1:-1] | p[2:, 2:]
+        )
+    if vis_cells is not None:
+        collar &= vis_cells
+    if trim_synthetic_border > 0:
+        b = int(trim_synthetic_border)
+        collar[:b, :] = False
+        collar[-b:, :] = False
+        collar[:, :b] = False
+        collar[:, -b:] = False
+
+    # Keep single largest 4-connected component
+    comps = _connected_components_4(collar)
+    if len(comps) > 1:
+        biggest = max(comps, key=len)
+        new_collar = np.zeros_like(collar, dtype=bool)
+        for r, c in biggest:
+            new_collar[r, c] = True
+        collar = new_collar
+        pit_cells &= collar
+
+    # Remove diagonal pinches while never expanding outside vis_cells / inner box
+    allowed = np.ones_like(collar, dtype=bool)
+    if vis_cells is not None:
+        allowed &= vis_cells
+    if trim_synthetic_border > 0:
+        b = int(trim_synthetic_border)
+        allowed[:b, :] = False
+        allowed[-b:, :] = False
+        allowed[:, :b] = False
+        allowed[:, -b:] = False
+
+    collar = _remove_diagonal_pinches(collar, allowed.astype(np.float64))
+    if np.any(collar & ~allowed):
+        collar &= allowed
+        rows, cols = collar.shape
+        for _ in range(6):
+            changed = False
+            for r in range(rows - 1):
+                for c in range(cols - 1):
+                    a, b_ = collar[r, c], collar[r, c + 1]
+                    d, e = collar[r + 1, c], collar[r + 1, c + 1]
+                    if a and e and (not b_) and (not d):
+                        collar[r + 1, c + 1] = False
+                        changed = True
+                    elif b_ and d and (not a) and (not e):
+                        collar[r + 1, c] = False
+                        changed = True
+            if not changed:
+                break
+
+    return pit_cells & collar, collar
+
+
+def _build_huntington_masked_terrain_solid(
+    name: str,
+    Z: np.ndarray,
+    active_cells: np.ndarray,
+    site_w: float,
+    site_l: float,
+    base_z: float,
+    mat_top_photo: bpy.types.Material,
+    mat_cutaway_earth: bpy.types.Material,
+    mat_bottom: bpy.types.Material,
+    col: bpy.types.Collection,
+) -> Tuple[bpy.types.Object, float, int]:
+    """
+    Watertight carved stepped solid for Zone 4 (Huntington) using descending ys
+    (site_l/2 -> -site_l/2) with 2D tangential Laplacian smoothing on the carved outer
+    collar, untinted CCTV top photography, and classify_frame() cutaway earth skirt.
+    """
+    ny, nx = Z.shape
+    nr, nc = active_cells.shape
+    xs = np.linspace(-site_w / 2.0, site_w / 2.0, nx)
+    ys = np.linspace(site_l / 2.0, -site_l / 2.0, ny)
+    hw, hl = site_w / 2.0, site_l / 2.0
+    depth_span = max(abs(base_z), 1e-4)
+
+    X_s, Y_s = _smooth_active_xy_grid(active_cells, xs, ys, passes=3)
+
+    bm = bmesh.new()
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+    top_v: Dict[Tuple[int, int], bmesh.types.BMVert] = {}
+    bot_v: Dict[Tuple[int, int], bmesh.types.BMVert] = {}
+
+    def get_tv(r: int, c: int):
+        k = (r, c)
+        if k not in top_v:
+            top_v[k] = bm.verts.new((float(X_s[r, c]), float(Y_s[r, c]), float(Z[r, c])))
+        return top_v[k]
+
+    def get_bv(r: int, c: int):
+        k = (r, c)
+        if k not in bot_v:
+            bot_v[k] = bm.verts.new((float(X_s[r, c]), float(Y_s[r, c]), float(base_z)))
+        return bot_v[k]
+
+    def uv_top(r: int, c: int) -> Tuple[float, float]:
+        return (
+            float(np.clip((X_s[r, c] + hw) / site_w, 0.0, 1.0)),
+            float(np.clip((Y_s[r, c] + hl) / site_l, 0.0, 1.0)),
+        )
+
+    def z_to_v(z_val: float) -> float:
+        return float(np.clip((z_val - base_z) / depth_span, 0.0, 1.0))
+
+    def add_skirt(tv0, tv1, bv1, bv0, u_a, u_b):
+        f = bm.faces.new((tv0, tv1, bv1, bv0))
+        f.material_index = 1
+        for loop, uv in zip(
+            f.loops,
+            [(u_a, z_to_v(tv0.co.z)), (u_b, z_to_v(tv1.co.z)), (u_b, 0.0), (u_a, 0.0)],
+        ):
+            loop[uv_layer].uv = uv
+
+    for r in range(nr):
+        v0 = 1.0 - r / max(nr, 1)
+        v1 = 1.0 - (r + 1) / max(nr, 1)
+        for c in range(nc):
+            if not active_cells[r, c]:
+                continue
+            u0 = c / max(nc, 1)
+            u1 = (c + 1) / max(nc, 1)
+
+            # Top (+Z normal, descending ys)
+            f_top = bm.faces.new((get_tv(r + 1, c), get_tv(r + 1, c + 1), get_tv(r, c + 1), get_tv(r, c)))
+            f_top.material_index = 0
+            f_top.smooth = True
+            for loop, uv in zip(f_top.loops, [uv_top(r + 1, c), uv_top(r + 1, c + 1), uv_top(r, c + 1), uv_top(r, c)]):
+                loop[uv_layer].uv = uv
+
+            # Bottom (-Z normal)
+            f_bot = bm.faces.new((get_bv(r, c), get_bv(r, c + 1), get_bv(r + 1, c + 1), get_bv(r + 1, c)))
+            f_bot.material_index = 2
+
+            # Cutaway outer earth skirt walls (descending ys outward winding)
+            if r == 0 or not active_cells[r - 1, c]:
+                add_skirt(get_tv(r, c), get_tv(r, c + 1), get_bv(r, c + 1), get_bv(r, c), 1.0 - u0, 1.0 - u1)
+            if r == nr - 1 or not active_cells[r + 1, c]:
+                add_skirt(get_tv(r + 1, c + 1), get_tv(r + 1, c), get_bv(r + 1, c), get_bv(r + 1, c + 1), u1, u0)
+            if c == 0 or not active_cells[r, c - 1]:
+                add_skirt(get_tv(r + 1, c), get_tv(r, c), get_bv(r, c), get_bv(r + 1, c), 1.0 - v1, 1.0 - v0)
+            if c == nc - 1 or not active_cells[r, c + 1]:
+                add_skirt(get_tv(r, c + 1), get_tv(r + 1, c + 1), get_bv(r + 1, c + 1), get_bv(r, c + 1), v0, v1)
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.edges.ensure_lookup_table()
+    non_manifold = sum(1 for e in bm.edges if not e.is_manifold)
+    volume_m3 = float(bm.calc_volume(signed=False))
+
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+
+    obj = bpy.data.objects.new(name, mesh)
+    obj.data.materials.append(mat_top_photo)
+    obj.data.materials.append(mat_cutaway_earth)
+    obj.data.materials.append(mat_bottom)
+    obj["volume_m3"] = round(volume_m3, 2)
+    obj["non_manifold_edges"] = non_manifold
+    link_to_collection(obj, col)
+    return obj, volume_m3, non_manifold
+
+
+def _bilinear_sample_grid(Z: np.ndarray, xs: np.ndarray, ys: np.ndarray, x: float, y: float) -> float:
+    """Bilinearly samples Z(x, y) supporting ascending xs and either ascending or descending ys."""
+    ny, nx = Z.shape
+    fx = float(np.interp(x, xs, np.arange(nx, dtype=np.float64)))
+    if ys[0] > ys[-1]:
+        # Descending ys (Huntington)
+        fy = float(np.interp(y, ys[::-1], np.arange(ny - 1, -1, -1, dtype=np.float64)))
+    else:
+        fy = float(np.interp(y, ys, np.arange(ny, dtype=np.float64)))
+    c0 = int(np.clip(math.floor(fx), 0, nx - 2))
+    r0 = int(np.clip(math.floor(fy), 0, ny - 2))
+    tx = float(np.clip(fx - c0, 0.0, 1.0))
+    ty = float(np.clip(fy - r0, 0.0, 1.0))
+    z00 = float(Z[r0, c0])
+    z01 = float(Z[r0, c0 + 1])
+    z10 = float(Z[r0 + 1, c0])
+    z11 = float(Z[r0 + 1, c0 + 1])
+    return (1.0 - ty) * ((1.0 - tx) * z00 + tx * z01) + ty * ((1.0 - tx) * z10 + tx * z11)
+
+
+def _build_draped_polygon_rim(
+    name: str,
+    pts_xy: List[List[float]],
+    Z: np.ndarray,
+    xs: np.ndarray,
+    ys: np.ndarray,
+    width: float,
+    above: float,
+    below: float,
+    inward_inset: float,
+    mat: bpy.types.Material,
+    col: bpy.types.Collection,
+    step_m: float = 0.65,
+) -> Optional[bpy.types.Object]:
+    """
+    Builds a single continuous watertight sleek rim ribbon (Zone 1 Civil aesthetic)
+    draped directly onto the actual terrain surface Z(x, y) so it NEVER floats in
+    mid-air across excavated cutaways or notches.
+    """
+    if len(pts_xy) < 3:
+        return None
+    inset_pts = _offset_ccw_polygon_inward(pts_xy, inward_inset)
+    # Resample perimeter densely so the ribbon follows terrain elevation smoothly
+    ring: List[Vector] = []
+    n_in = len(inset_pts)
+    for i in range(n_in):
+        p0 = inset_pts[i]
+        p1 = inset_pts[(i + 1) % n_in]
+        seg_len = (p1 - p0).length
+        n_steps = max(1, int(round(seg_len / max(step_m, 0.25))))
+        for s in range(n_steps):
+            t = s / n_steps
+            p = p0.lerp(p1, t)
+            ring.append(Vector((p.x, p.y, 0.0)))
+
+    m = len(ring)
+    if m < 3:
+        return None
+
+    # Smooth sampled Z slightly along the loop to eliminate 1-cell jagged steps
+    raw_z = [_bilinear_sample_grid(Z, xs, ys, p.x, p.y) for p in ring]
+    z_vals = raw_z[:]
+    for _ in range(2):
+        z_vals = [0.25 * z_vals[(i - 1) % m] + 0.50 * z_vals[i] + 0.25 * z_vals[(i + 1) % m] for i in range(m)]
+
+    hw = width * 0.5
+    bm = bmesh.new()
+    top_out, top_in, bot_out, bot_in = [], [], [], []
+    for i in range(m):
+        p_prev = ring[(i - 1) % m]
+        p_curr = ring[i]
+        p_next = ring[(i + 1) % m]
+        e0 = (p_curr - p_prev).normalized()
+        e1 = (p_next - p_curr).normalized()
+        n0 = Vector((-e0.y, e0.x, 0.0))  # inward for CCW
+        n1 = Vector((-e1.y, e1.x, 0.0))
+        miter = n0 + n1
+        if miter.length < 1e-4:
+            in_vec = n0 * hw
+        else:
+            m_unit = miter.normalized()
+            scale = min(1.35, 1.0 / max(float(m_unit.dot(n0)), 0.65))
+            in_vec = m_unit * (hw * scale)
+
+        zc = z_vals[i]
+        zt = zc + above
+        zb = zc - below
+        po = p_curr - in_vec
+        pi = p_curr + in_vec
+        top_out.append(bm.verts.new((po.x, po.y, zt)))
+        top_in.append(bm.verts.new((pi.x, pi.y, zt)))
+        bot_out.append(bm.verts.new((po.x, po.y, zb)))
+        bot_in.append(bm.verts.new((pi.x, pi.y, zb)))
+
+    for i in range(m):
+        j = (i + 1) % m
+        bm.faces.new((top_out[i], top_out[j], top_in[j], top_in[i]))
+        bm.faces.new((bot_in[i], bot_in[j], bot_out[j], bot_out[i]))
+        bm.faces.new((bot_out[i], bot_out[j], top_out[j], top_out[i]))
+        bm.faces.new((bot_in[j], bot_in[i], top_in[i], top_in[j]))
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    obj.data.materials.append(mat)
+    link_to_collection(obj, col)
+    return obj
+
+
+def _extract_ordered_boundary_loop(
+    active_cells: np.ndarray,
+    X_s: np.ndarray,
+    Y_s: np.ndarray,
+    Z: np.ndarray,
+) -> List[Tuple[float, float, float]]:
+    """
+    Extracts the ordered CCW outer boundary vertex loop (x, y, z) directly from
+    the smoothed active_cells grid so the gold rim matches the carved terrain edge 1:1.
+    """
+    nr, nc = active_cells.shape
+    # Directed boundary edges oriented CCW around active region (for descending ys!)
+    nxt: Dict[Tuple[int, int], Tuple[int, int]] = {}
+    for r in range(nr):
+        for c in range(nc):
+            if not active_cells[r, c]:
+                continue
+            # North edge (top of cell, y higher): CCW goes East -> West: (r, c+1) -> (r, c)
+            if r == 0 or not active_cells[r - 1, c]:
+                nxt[(r, c + 1)] = (r, c)
+            # South edge (bottom of cell, y lower): CCW goes West -> East: (r+1, c) -> (r+1, c+1)
+            if r == nr - 1 or not active_cells[r + 1, c]:
+                nxt[(r + 1, c)] = (r + 1, c + 1)
+            # West edge (left of cell, x lower): CCW goes North -> South: (r, c) -> (r+1, c)
+            if c == 0 or not active_cells[r, c - 1]:
+                nxt[(r, c)] = (r + 1, c)
+            # East edge (right of cell, x higher): CCW goes South -> North: (r+1, c+1) -> (r, c+1)
+            if c == nc - 1 or not active_cells[r, c + 1]:
+                nxt[(r + 1, c + 1)] = (r, c + 1)
+
+    if not nxt:
+        return []
+
+    visited = set()
+    best_loop: List[Tuple[int, int]] = []
+    for start in nxt:
+        if start in visited:
+            continue
+        loop: List[Tuple[int, int]] = []
+        cur = start
+        while cur in nxt and cur not in visited:
+            visited.add(cur)
+            loop.append(cur)
+            cur = nxt[cur]
+        if len(loop) > len(best_loop):
+            best_loop = loop
+
+    return [(float(X_s[r, c]), float(Y_s[r, c]), float(Z[r, c])) for (r, c) in best_loop]
+
+
+def _build_draped_loop_rim(
+    name: str,
+    loop_xyz: List[Tuple[float, float, float]],
+    width: float,
+    above: float,
+    below: float,
+    mat: bpy.types.Material,
+    col: bpy.types.Collection,
+) -> Optional[bpy.types.Object]:
+    """
+    Builds a single sleek watertight gold rim ribbon hugging the exact carved
+    terrain boundary loop (zero overhang, zero floating gaps, zero vertical spikes).
+    """
+    m = len(loop_xyz)
+    if m < 4:
+        return None
+
+    # Gentle 2-pass smoothing on Z & XY so the rim flows like an architectural brass edge
+    pts = [Vector((p[0], p[1], p[2])) for p in loop_xyz]
+    for _ in range(2):
+        pts = [
+            0.25 * pts[(i - 1) % m] + 0.50 * pts[i] + 0.25 * pts[(i + 1) % m]
+            for i in range(m)
+        ]
+
+    # Ensure CCW in XY
+    signed_area = 0.5 * sum(pts[i].x * pts[(i + 1) % m].y - pts[(i + 1) % m].x * pts[i].y for i in range(m))
+    sign = 1.0 if signed_area >= 0.0 else -1.0
+
+    bm = bmesh.new()
+    top_out, top_in, bot_out, bot_in = [], [], [], []
+    for i in range(m):
+        p_prev = pts[(i - 1) % m]
+        p_curr = pts[i]
+        p_next = pts[(i + 1) % m]
+        e0 = Vector((p_curr.x - p_prev.x, p_curr.y - p_prev.y, 0.0))
+        e1 = Vector((p_next.x - p_curr.x, p_next.y - p_curr.y, 0.0))
+        e0 = e0.normalized() if e0.length > 1e-5 else Vector((1.0, 0.0, 0.0))
+        e1 = e1.normalized() if e1.length > 1e-5 else e0
+        n0 = Vector((-e0.y * sign, e0.x * sign, 0.0))  # inward
+        n1 = Vector((-e1.y * sign, e1.x * sign, 0.0))
+        miter = n0 + n1
+        if miter.length < 1e-4:
+            in_unit = n0
+            scale = 1.0
+        else:
+            in_unit = miter.normalized()
+            scale = min(1.30, 1.0 / max(float(in_unit.dot(n0)), 0.68))
+
+        # Place ribbon strictly flush on the top outer edge extending INWARD by `width`
+        po = Vector((p_curr.x, p_curr.y, 0.0))
+        pi = po + in_unit * (width * scale)
+        zt = p_curr.z + above
+        zb = p_curr.z - below
+        top_out.append(bm.verts.new((po.x, po.y, zt)))
+        top_in.append(bm.verts.new((pi.x, pi.y, zt)))
+        bot_out.append(bm.verts.new((po.x, po.y, zb)))
+        bot_in.append(bm.verts.new((pi.x, pi.y, zb)))
+
+    for i in range(m):
+        j = (i + 1) % m
+        bm.faces.new((top_out[i], top_out[j], top_in[j], top_in[i]))
+        bm.faces.new((bot_in[i], bot_in[j], bot_out[j], bot_out[i]))
+        bm.faces.new((bot_out[i], bot_out[j], top_out[j], top_out[i]))
+        bm.faces.new((bot_in[j], bot_in[i], top_in[i], top_in[j]))
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+    obj = bpy.data.objects.new(name, mesh)
+    obj.data.materials.append(mat)
+    link_to_collection(obj, col)
+    return obj
+
+
+def build_huntington_polygon_context(
+    code: str,
+    collar_cells: np.ndarray,
+    Z_cur: np.ndarray,
+    site_w: float,
+    site_l: float,
+    base_z: float,
+    col: bpy.types.Collection,
+) -> None:
+    """
+    Pure Zone 1 Civil aesthetic for Zone 4:
+      - Single sleek warm-gold AI rim (`Datum_Curb_PitRim_MXX`) traced directly along
+        the exact smoothed carved perimeter of `collar_cells` (1:1 flush fit!)
+      - Minimalist gold depth ruler pole cleanly tucked just inside the NW corner
+    """
+    ny, nx = Z_cur.shape
+    xs = np.linspace(-site_w / 2.0, site_w / 2.0, nx)
+    ys = np.linspace(site_l / 2.0, -site_l / 2.0, ny)
+    X_s, Y_s = _smooth_active_xy_grid(collar_cells, xs, ys, passes=3)
+    loop_xyz = _extract_ordered_boundary_loop(collar_cells, X_s, Y_s, Z_cur)
+
+    mat_ai_rim = make_pbr_mat(
+        "Mat_Datum_Gold",
+        (0.88, 0.72, 0.24, 1.0),
+        roughness=0.34,
+        metallic=0.40,
+        emission_rgba=(0.88, 0.72, 0.24, 1.0),
+        emission_strength=0.12,
+    )
+    _build_draped_loop_rim(
+        f"Datum_Curb_PitRim_{code}",
+        loop_xyz,
+        width=0.28,
+        above=0.18,
+        below=0.14,
+        mat=mat_ai_rim,
+        col=col,
+    )
+
+    # Stand cleanly just outside the SW corner (exact Zone 1 Civil style!)
+    px, py = -17.5, -20.2
+    total_h = abs(base_z)
+    make_box("DepthRuler_Pole", (px, py, base_z / 2.0), (0.20, 0.20, total_h + 0.2), mat_ai_rim, col)
+    for z_tick in range(0, int(round(total_h)) + 1, 2):
+        make_box(f"DepthTick_{z_tick}m", (px - 0.55, py, -float(z_tick)), (1.10, 0.14, 0.12), mat_ai_rim, col)
+
+
+def _offset_ccw_polygon_inward(pts_xy: List[List[float]], dist: float) -> List[Vector]:
+    """Computes mitered inward-offset vertices for a CCW 2D polygon."""
+    n = len(pts_xy)
+    pts = [Vector((float(p[0]), float(p[1]), 0.0)) for p in pts_xy]
+    # Ensure CCW orientation
+    signed_area = 0.5 * sum(pts[i].x * pts[(i + 1) % n].y - pts[(i + 1) % n].x * pts[i].y for i in range(n))
+    sign = 1.0 if signed_area >= 0.0 else -1.0
+
+    out: List[Vector] = []
+    for i in range(n):
+        p_prev = pts[(i - 1) % n]
+        p_curr = pts[i]
+        p_next = pts[(i + 1) % n]
+        e0 = (p_curr - p_prev).normalized()
+        e1 = (p_next - p_curr).normalized()
+        n0 = Vector((-e0.y * sign, e0.x * sign, 0.0))
+        n1 = Vector((-e1.y * sign, e1.x * sign, 0.0))
+        miter = n0 + n1
+        if miter.length < 1e-4:
+            out.append(p_curr + n0 * dist)
+        else:
+            m_unit = miter.normalized()
+            denom = max(float(m_unit.dot(n0)), 0.62)
+            out.append(p_curr + m_unit * (dist / denom))
+    return out
+
+
+def build_huntington_polygon_shoring(
+    milestone_idx: int,
+    wall_toe_proxy: dict,
+    pit_rim_xy: List[List[float]],
+    concrete_rgb: Tuple[int, int, int],
+    col: bpy.types.Collection,
+) -> float:
+    """
+    Extrudes mitered watertight concrete shoring wall segments (`Wall_Shoring_SegXX`)
+    directly along the 12-vertex Patched Option B2 stepped perimeter:
+      - M01     : No shoring walls
+      - M02     : North & West segments only
+      - M03     : North + West + East segments
+      - M04-M11 : Full stepped perimeter (skipping West haul-ramp opening Y in [2.5, 7.6] on M06-M08)
+    """
+    if milestone_idx < 2 or len(pit_rim_xy) < 3:
+        return 0.0
+
+    mat_wall = make_pbr_mat("Mat_Maquette_ShoringConcrete", rgb255_to_linear_rgba(concrete_rgb), roughness=0.84)
+
+    if milestone_idx == 2:
+        d_north, d_south = 0.85, 0.85
+    elif milestone_idx == 3:
+        d_north, d_south = 1.60, 1.50
+    else:
+        n_meas = abs(float(wall_toe_proxy.get("north_z_m", -2.5)))
+        ws_meas = abs(float(wall_toe_proxy.get("west_south_z_m", -2.5)))
+        d_north = min(7.2, max(1.2, n_meas + 0.35))
+        d_south = min(7.2, max(1.2, ws_meas + 0.35))
+    d_max = max(d_north, d_south)
+
+    # Mitered outer (0.35m inside rim) and inner (0.85m inside rim -> 0.50m thick) contours
+    # Flush inside Datum_Curb_Perimeter along all real retaining walls
+    outer_pts = _offset_ccw_polygon_inward(pit_rim_xy, 0.35)
+    inner_pts = _offset_ccw_polygon_inward(pit_rim_xy, 0.85)
+    n = len(pit_rim_xy)
+    z_top = 0.16
+    total_vol = 0.0
+
+    for i in range(n):
+        j = (i + 1) % n
+        r0 = Vector((float(pit_rim_xy[i][0]), float(pit_rim_xy[i][1]), 0.0))
+        r1 = Vector((float(pit_rim_xy[j][0]), float(pit_rim_xy[j][1]), 0.0))
+        d_edge = r1 - r0
+        if d_edge.length < 1e-4:
+            continue
+        # Outward normal for CCW polygon
+        out_n = Vector((d_edge.y, -d_edge.x, 0.0)).normalized()
+        is_se_cutaway = (out_n.x > 0.40 and out_n.y < -0.40)
+        if is_se_cutaway:
+            # SE bevel is the camera FOV cross-section cutaway (no physical retaining wall across open pit)
+            continue
+        is_south = out_n.y < -0.45
+        is_east = out_n.x > 0.70
+        is_west = out_n.x < -0.50
+
+        if milestone_idx == 2 and (is_south or is_east):
+            continue
+        if milestone_idx == 3 and is_south:
+            continue
+
+        o0, o1 = outer_pts[i].copy(), outer_pts[j].copy()
+        in0, in1 = inner_pts[i].copy(), inner_pts[j].copy()
+
+        # On M06-M08, leave the West diagonal haul-ramp gap open across Y in [2.5, 7.6]
+        if milestone_idx in (6, 7, 8) and is_west:
+            y_lo, y_hi = min(r0.y, r1.y), max(r0.y, r1.y)
+            ramp_lo, ramp_hi = 2.5, 7.6
+            if y_lo >= ramp_lo - 0.1 and y_hi <= ramp_hi + 0.1:
+                continue
+            if y_lo < ramp_lo < y_hi and y_hi <= ramp_hi + 0.2:
+                # Trim the upper (ramp) portion, keeping the lower Y <= ramp_lo stub
+                t_cut = (ramp_lo - r0.y) / (r1.y - r0.y)
+                if r0.y > r1.y:
+                    o0 = o0.lerp(o1, t_cut)
+                    in0 = in0.lerp(in1, t_cut)
+                else:
+                    o1 = o0.lerp(o1, t_cut)
+                    in1 = in0.lerp(in1, t_cut)
+
+        mid_y = 0.5 * (o0.y + o1.y)
+        if mid_y > 5.0:
+            d_seg = d_north
+        elif mid_y < -5.0:
+            d_seg = d_south
+        else:
+            d_seg = d_max
+        z_bot = -d_seg
+
+        bm = bmesh.new()
+        bo0 = bm.verts.new((o0.x, o0.y, z_bot))
+        bo1 = bm.verts.new((o1.x, o1.y, z_bot))
+        bi1 = bm.verts.new((in1.x, in1.y, z_bot))
+        bi0 = bm.verts.new((in0.x, in0.y, z_bot))
+        to0 = bm.verts.new((o0.x, o0.y, z_top))
+        to1 = bm.verts.new((o1.x, o1.y, z_top))
+        ti1 = bm.verts.new((in1.x, in1.y, z_top))
+        ti0 = bm.verts.new((in0.x, in0.y, z_top))
+        for quad in (
+            (to0, to1, ti1, ti0),
+            (bi0, bi1, bo1, bo0),
+            (bo0, bo1, to1, to0),
+            (bi1, bi0, ti0, ti1),
+            (bo1, bi1, ti1, to1),
+            (bi0, bo0, to0, ti0),
+        ):
+            bm.faces.new(quad)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        vol = float(bm.calc_volume(signed=False))
+        nm = sum(1 for e in bm.edges if not e.is_manifold)
+
+        seg_name = f"Wall_Shoring_Seg{i:02d}"
+        mesh = bpy.data.meshes.new(seg_name)
+        bm.to_mesh(mesh)
+        bm.free()
+
+        obj = bpy.data.objects.new(seg_name, mesh)
+        obj.data.materials.append(mat_wall)
+        obj["volume_m3"] = round(vol, 2)
+        obj["non_manifold_edges"] = nm
+        link_to_collection(obj, col)
+        total_vol += vol
+
+    return round(total_vol, 2)
 
 
 # ---------------------------------------------------------------------------
@@ -506,10 +1144,12 @@ def build_solid_earth_delta_block(
     min_cell_height: float = 0.02,
     z_visual_offset: float = 0.02,
     min_vol_m3: float = 5.0,
+    pit_cells: Optional[np.ndarray] = None,
 ) -> Tuple[Optional[bpy.types.Object], float, int, dict]:
     """
     Watertight 100% OPAQUE hole-filled & boundary-smoothed weekly Cut/Fill solid:
       - Zero contour lines, zero arena cage
+      - Optional `pit_cells` mask clips excavation/fill strictly inside the AI pit footprint
       - Top & bottom faces (mat 0): 100% untinted raw CCTV video frame
       - Vertical thickness walls (mat 1): `classify_frame()` natural earth strata
     """
@@ -519,11 +1159,29 @@ def build_solid_earth_delta_block(
     hw, hl = site_w / 2.0, site_l / 2.0
     depth_span = max(abs(base_z), 1e-4)
 
+    if pit_cells is not None:
+        Z_u_in = Z_upper.copy()
+        Z_l_in = Z_lower.copy()
+        vert_in_pit = np.zeros_like(Z_upper, dtype=bool)
+        vert_in_pit[:-1, :-1] |= pit_cells
+        vert_in_pit[:-1, 1:] |= pit_cells
+        vert_in_pit[1:, :-1] |= pit_cells
+        vert_in_pit[1:, 1:] |= pit_cells
+        Z_l_in = np.where(vert_in_pit, Z_l_in, Z_u_in)
+    else:
+        Z_u_in, Z_l_in = Z_upper, Z_lower
+
     active, Z_top_clean, Z_bot_clean, clean_stats = _clean_delta_mask_and_heights(
-        Z_upper, Z_lower, min_cell_height=min_cell_height
+        Z_u_in, Z_l_in, min_cell_height=min_cell_height
     )
+    if pit_cells is not None:
+        active &= pit_cells
     if not np.any(active):
         return None, 0.0, 0, clean_stats
+    if pit_cells is not None:
+        active = _remove_diagonal_pinches(
+            active, np.maximum(Z_top_clean[:-1, :-1] - Z_bot_clean[:-1, :-1], 0.0)
+        )
 
     nr, nc = active.shape
     Z_top_eff = Z_top_clean + z_visual_offset
@@ -822,8 +1480,29 @@ def build_huntington_maquette(
 
     cams = setup_overcast_studio_and_cameras(col_studio)
 
-    # 1. Minimal Site-mode context only (thin 0m curb + interior NW pole — ZERO arena cage!)
-    build_minimal_site_context(site_w, site_l, base_z, col_ctx)
+    # Load verified Patched Option B2 AI pit boundary (if present; falls back cleanly to rectangle)
+    use_carved_ai = HUNT_PIT_MASK_PATH.exists() and HUNT_AI_JSON_PATH.exists()
+    pit_cells: Optional[np.ndarray] = None
+    collar_cells: Optional[np.ndarray] = None
+    pit_rim_xy: List[List[float]] = []
+    if use_carved_ai:
+        pit_mask_b2 = np.load(HUNT_PIT_MASK_PATH).astype(bool)
+        ai_meta = json.loads(HUNT_AI_JSON_PATH.read_text(encoding="utf-8"))
+        pit_rim_xy = ai_meta.get("pit_rim_world_xy_m", [])
+        vis_z0 = None
+        if HUNT_WORLD_NPZ_PATH.exists():
+            with np.load(HUNT_WORLD_NPZ_PATH) as znpz:
+                if "vis_z0" in znpz:
+                    vis_z0 = znpz["vis_z0"].astype(bool)
+        pit_cells, collar_cells = _build_huntington_collar_cells(
+            pit_mask_b2, vis_z0=vis_z0, dilate_iters=0, trim_synthetic_border=3
+        )
+
+    # 1. Pure Zone 1 Civil aesthetic: single flush gold AI rim + minimalist SW depth pole (no double shells!)
+    if use_carved_ai and collar_cells is not None:
+        build_huntington_polygon_context(code, collar_cells, Z_cur, site_w, site_l, base_z, col_ctx)
+    else:
+        build_minimal_site_context(site_w, site_l, base_z, col_ctx)
 
     # 2. Carved Earth Block (100% untinted CCTV floor + classify_frame() earth cutaway skirt)
     # Dedicated material names on Cut/Fill sharing packed JPEG datablocks (zero duplicate texture bytes!)
@@ -831,14 +1510,31 @@ def build_huntington_maquette(
     mat_cutaway_earth = make_image_pbr_mat("Mat_Maquette_Cutaway_Earth", cutaway_tex, roughness=0.84, specular=0.08)
     mat_bottom = make_pbr_mat("Mat_Maquette_BaseBottom", (0.14, 0.16, 0.19, 1.0), roughness=0.90)
 
-    _, terrain_vol, terrain_nm = build_maquette_terrain_solid(
-        f"MoGe2_Terrain_{code}", Z_cur, site_w, site_l, base_z, mat_cur_photo, mat_cutaway_earth, mat_bottom, col_terrain
-    )
+    if use_carved_ai and collar_cells is not None:
+        _, terrain_vol, terrain_nm = _build_huntington_masked_terrain_solid(
+            f"MoGe2_Terrain_{code}",
+            Z_cur,
+            collar_cells,
+            site_w,
+            site_l,
+            base_z,
+            mat_cur_photo,
+            mat_cutaway_earth,
+            mat_bottom,
+            col_terrain,
+        )
+    else:
+        _, terrain_vol, terrain_nm = build_maquette_terrain_solid(
+            f"MoGe2_Terrain_{code}", Z_cur, site_w, site_l, base_z, mat_cur_photo, mat_cutaway_earth, mat_bottom, col_terrain
+        )
 
-    # 3. Shoring Walls matched to classify_frame() concrete RGB
-    shoring_vol = build_shoring_walls(milestone_idx, m_cur["wall_toe_proxy_m"], site_w, site_l, concrete_rgb, col_shoring)
+    # 3. Shoring walls omitted in Pure Zone 1 carved mode so real photorealistic CCTV retaining walls shine!
+    if use_carved_ai:
+        shoring_vol = 0.0
+    else:
+        shoring_vol = build_shoring_walls(milestone_idx, m_cur["wall_toe_proxy_m"], site_w, site_l, concrete_rgb, col_shoring)
 
-    # 4. Clean Hole-Filled, Boundary-Smoothed 100% Opaque Weekly Cut & Fill Solids (No Contours!)
+    # 4. Clean Hole-Filled, Boundary-Smoothed 100% Opaque Weekly Cut & Fill Solids (Strictly In-Pit!)
     wk_cut_obj, wk_cut_vol, wk_cut_nm, cut_clean = None, 0.0, 0, {"holes_filled": 0, "islands_pruned": 0}
     wk_fill_obj, wk_fill_vol, wk_fill_nm, fill_clean = None, 0.0, 0, {"holes_filled": 0, "islands_pruned": 0}
     if milestone_idx > 1:
@@ -849,10 +1545,12 @@ def build_huntington_maquette(
         wk_cut_obj, wk_cut_vol, wk_cut_nm, cut_clean = build_solid_earth_delta_block(
             f"Weekly_Cut_Removed_{code}", Z_prev, Z_cur, site_w, site_l, base_z, mat_cut_top, mat_cut_side, col_weekly,
             min_vol_m3=5.0,
+            pit_cells=pit_cells,
         )
         wk_fill_obj, wk_fill_vol, wk_fill_nm, fill_clean = build_solid_earth_delta_block(
             f"Weekly_Fill_Stockpile_{code}", Z_cur, Z_prev, site_w, site_l, base_z, mat_fill_top, mat_fill_side, col_weekly,
             min_vol_m3=5.0,
+            pit_cells=pit_cells,
         )
 
     bpy.ops.file.pack_all()
@@ -909,6 +1607,8 @@ def build_huntington_maquette(
         "zone": "huntington",
         "milestone_index": milestone_idx,
         "code": code,
+        "carved_ai_boundary": use_carved_ai,
+        "collar_cells_active": int(collar_cells.sum()) if collar_cells is not None else int((Z_cur.shape[0] - 1) * (Z_cur.shape[1] - 1)),
         "terrain_vol_m3": round(terrain_vol, 2),
         "terrain_non_manifold": terrain_nm,
         "shoring_vol_m3": shoring_vol,
