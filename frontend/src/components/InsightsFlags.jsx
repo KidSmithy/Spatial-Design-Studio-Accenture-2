@@ -99,16 +99,23 @@ function FlagItem({ f }) {
   );
 }
 
-/** "Flagged on site" under the trend chart: the flags on the weeks in this period. */
-export function FlagList({ flags, dates, error }) {
+/** "Flagged on site" card at the top of Insights: the flags on the weeks in this period. */
+export function FlagList({ flags, dates, error, className = '' }) {
   const shown = flags
     .filter((f) => dates.includes(f.week_date))
     .sort((a, b) => b.week_date.localeCompare(a.week_date) || a.id - b.id);
+  const open = shown.filter((f) => f.status !== 'resolved').length;
   return (
-    <div className="mt-5 border-t border-line pt-4">
+    <section aria-label="Flagged on site" className={className}>
       <div className="flex items-center justify-between gap-3">
         <p className="text-[13px] font-semibold text-muted">
-          Flagged on site{shown.length > 0 && <span className="ml-1.5 rounded-full bg-canvas px-2 py-0.5 text-xs text-ink">{shown.length}</span>}
+          Flagged on site
+          {shown.length > 0 && (
+            <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-bold ${open ? 'bg-critical/10 text-critical' : 'bg-positive/10 text-positive-ink'}`}>
+              {open ? `${open} open` : 'all resolved'}
+              {shown.length > open && open ? ` · ${shown.length - open} resolved` : ''}
+            </span>
+          )}
         </p>
         <span className="flex items-center gap-1.5 text-xs text-muted" title="Updates every 15 seconds from the Lead RTO's Telegram bot">
           <span className="h-1.5 w-1.5 rounded-full bg-positive" aria-hidden="true" />
@@ -118,14 +125,14 @@ export function FlagList({ flags, dates, error }) {
       {error && flags.length === 0 ? (
         <p className="mt-3 text-xs text-muted">Flags unavailable: {error.message}</p>
       ) : shown.length === 0 ? (
-        <p className="mt-3 text-xs text-muted">No flags this period.</p>
+        <p className="mt-2 text-sm text-muted">No flags for this period.</p>
       ) : (
-        <ul className="mt-3 space-y-2">
+        <ul className="mt-3 grid grid-cols-1 gap-2 lg:grid-cols-2">
           {shown.map((f) => (
             <FlagItem key={f.id} f={f} />
           ))}
         </ul>
       )}
-    </div>
+    </section>
   );
 }

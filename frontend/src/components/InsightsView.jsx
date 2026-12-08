@@ -627,7 +627,6 @@ function TrendCard({ series, events, flags = { data: [], error: null } }) {
     stackAt[f.week_date] = k + 1;
     return { f, cy: 8 + k * 13 };
   });
-  const periodDates = series.filter((p) => p.in_period).map((p) => p.date);
   return (
     <section aria-label="Progress over this period" className={`${CARD} h-full`}>
       <CardHead
@@ -667,7 +666,6 @@ function TrendCard({ series, events, flags = { data: [], error: null } }) {
         ))}
       </svg>
       {series.some((p) => !p.in_period) && <p className="mt-1 text-xs text-muted">White dot: the week before this period, for comparison</p>}
-      <FlagList flags={flags.data} dates={periodDates} error={flags.error} />
     </section>
   );
 }
@@ -829,6 +827,14 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
 
       {data && milestone && (
         <>
+          {/* 0. The Lead RTO's flags for this period, first so they are seen (live from Supabase / Telegram) */}
+          <FlagList
+            className={CARD}
+            flags={siteFlags.data}
+            error={siteFlags.error}
+            dates={data.series.filter((p) => p.in_period).map((p) => p.date)}
+          />
+
           {/* 1. The answer first: summary and what changed */}
           <div className="grid grid-cols-12 gap-4">
             <div className="col-span-12 xl:col-span-5">
