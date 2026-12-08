@@ -148,28 +148,6 @@ def week_summary(s: dict) -> str:
     ])
 
 
-def zone_view(site_name: str, zone: dict, readings: Sequence[dict], flags: Sequence[dict]) -> str:
-    """A zone's progress (its camera's reading) and its open flags."""
-    lines = [f"<b>{e(site_name)}</b> · {e(zone['name'])}"]
-    if readings:
-        last = readings[-1]
-        prev = readings[-2]["percent"] if len(readings) > 1 else None
-        change = f"  ({signed(last['percent'] - prev)} since week {readings[-2]['week']})" if prev is not None else ""
-        lines += [f"<i>{e(last['camera_label'])} · week {last['week']}, {day(last['date'])}</i>", "",
-                  f"📈 {_progress_word(last['percent'])}{change}"]
-        if not last["counted"]:
-            lines.append("     <i>not counted in the site figure that week (view unreliable)</i>")
-    else:
-        lines += ["", "📈 Progress: <b>not measured</b>", "     <i>no camera covers this zone</i>"]
-    lines.append("")
-    if flags:
-        lines += [f"🚩 {len(flags)} open flag{'s' if len(flags) != 1 else ''}"] + [flag_short(f, with_id=True) for f in list(flags)[:9]]
-        lines += ["", "Tap a flag 👇"]
-    else:
-        lines.append("✅ No open flags in this zone")
-    return "\n".join(lines)
-
-
 def status(site: dict, flags: Sequence[dict]) -> str:
     l = site["latest"]
     if l is None:
@@ -184,7 +162,7 @@ def status(site: dict, flags: Sequence[dict]) -> str:
         *confidence_line(l["confidence"]),
         count,
         "",
-        "Tap a zone or a week for more 👇",
+        "Tap a week for more 👇",
     ])
 
 
@@ -229,7 +207,7 @@ def _progress_word(pct: float) -> str:
     return "✅ <b>Completed</b>" if pct >= 99.95 else f"<b>{num(pct)}%</b> done"
 
 
-NEW_ISSUE_HINT = "<i>New issue on site? Send a photo with the caption</i> <code>/flag z2 what you see</code>"
+NEW_ISSUE_HINT = "<i>New issue on site? Send a photo with the caption</i> <code>/flag what you see</code>"
 
 
 def flags_list(site_name: str, flags: Sequence[dict], week: Optional[int] = None) -> str:
@@ -359,7 +337,7 @@ def photo_saved_for_note(f: dict, photos: int) -> str:
 
 def loose_photo() -> str:
     return ("📷 To save a photo, open a flag and tap <b>📷 Photo / note</b> (or <b>✅ Resolve</b>), then send it.\n"
-            "To report a new issue, send the photo with a caption like <code>/flag z2 debris at gate</code>.")
+            "To report a new issue, send the photo with a caption like <code>/flag debris at the gate</code>.")
 
 
 # ---- monthly claim (finance) ------------------------------------------------------------------
@@ -476,7 +454,7 @@ HELP = """<b>How to use this bot</b>
 
 2️⃣ Pick the site.
 
-3️⃣ Tap the buttons for more: zones, weeks, months, or what to do with a flag or claim.
+3️⃣ Tap the buttons for more: weeks, months, or what to do with a flag or claim.
 
 🏠 <b>Menu</b> on any screen takes you back to the start.
 You can also type a question, e.g. <i>how far is zone 4 this week?</i>"""

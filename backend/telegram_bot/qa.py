@@ -6,7 +6,7 @@ one last opened in the bot), so answers can never mix sites up. The model is tol
 and that the JSON is all it may use; anything missing is "not measured".
 
 Cost: the cheap model (BOT_QA_MODEL), a small context (the last BOT_QA_MAX_WEEKS weeks plus any week
-the question names, per-zone camera readings for those weeks, open flags only), answers capped at
+the question names, open flags only), answers capped at
 BOT_QA_MAX_OUTPUT_TOKENS, and one ai_queries row per question with the token counts.
 The Gemini key comes only from GEMINI_API_KEY in the environment.
 """
@@ -34,8 +34,8 @@ Rules:
 - If the data does not contain the answer, reply exactly: "not measured" and, in one short sentence,
   say what is missing.
 - No forecasts or predictions ("when will it finish?" -> "not measured: the data has no forecast").
-- Progress is percent cleared/demolished since the camera baseline. A zone's progress is the reading
-  of the camera covering it (zones.readings); a zone with no camera has no progress figure.
+- Progress is percent cleared/demolished since the camera baseline, for the whole site. There are no
+  sub-areas: questions about a part of the site get "not measured: progress is for the whole site".
 - You have no payment data: payment or claim questions get "not measured here: tap /finance for the monthly claim".
 - Mention the confidence score and its reasons when a figure rests on a week with confidence below 80%.
 - Be brief: lead with the answer (the number first), then at most 2 short lines of context.
@@ -60,19 +60,8 @@ def site_context(summaries: SummaryService, site_id: str, question: str = "") ->
         "confidence_reasons": [x["message"] for x in r["confidence"]["reasons"]],
     } for r in rows if r["week"] in keep]
 
-    zones = []
-    for z in store.list_zones(site_id):
-        entry = {"zone": z["name"], "id": z["id"]}
-        if z.get("camera_id"):
-            entry["camera"] = z["camera_id"]
-            entry["readings"] = [{"week": x["week"], "progress_percent": x["percent"], "counted_in_site_figure": x["counted"]}
-                                 for x in summaries.zone_readings(site_id, z["camera_id"]) if x["week"] in keep]
-        else:
-            entry["readings"] = "not measured (no camera covers this zone)"
-        zones.append(entry)
-
     flags = [{
-        "id": f["id"], "week": f.get("week"), "zone": f.get("zone_id"), "type": f["type"], "status": f.get("status"),
+        "id": f["id"], "week": f.get("week"), "type": f["type"], "status": f.get("status"),
         "message": f["message"][:200], "deferred_until": f.get("deferred_until"),
         "dispute_reason": f.get("dispute_reason"), "rto_corrected_value": f.get("corrected_value"),
     } for f in store.list_flags(site_id) if f["type"] != "payment_mismatch"][:15]
@@ -81,7 +70,6 @@ def site_context(summaries: SummaryService, site_id: str, question: str = "") ->
         "site": {k: site[k] for k in ("id", "name", "description", "start_date", "end_date")},
         "weeks_included": f"the last {len(recent)} measured weeks" + (f" plus weeks {sorted(named - recent)}" if named - recent else ""),
         "weeks": weeks,
-        "zones": zones,
         "open_flags": flags,
     }
     if site_id in ("huntington", "civil"):

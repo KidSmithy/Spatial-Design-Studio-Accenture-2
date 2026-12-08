@@ -207,18 +207,11 @@ class BotLogic:
         only = [x for x in every if not self._finished(x)] if cmd == "status" else every
         return self.resolve_site(s, u, [only[0]["id"]])
 
-    def _flags(self, site_id: str, zone_id: Optional[str] = None, week: Optional[int] = None) -> List[dict]:
-        """Open flags the bot shows (payment checks are left to the dashboard)."""
+    def _flags(self, site_id: str, week: Optional[int] = None) -> List[dict]:
+        """Open flags the bot shows (payment checks are left to the dashboard). Each site (Zone 1-4) is one
+        area: the zones table only holds unsurveyed placeholder splits, so the bot does not use it."""
         rows = self.store.list_flags(site_id, week=week)
-        return [f for f in rows if f["type"] not in HIDDEN_FLAG_TYPES and (zone_id is None or f.get("zone_id") == zone_id)]
-
-    def _zone(self, site: dict, token: str) -> dict:
-        zones = {z["id"]: z for z in self.store.list_zones(site["id"])}
-        num = re.sub(r"(?i)^(zone|z)", "", token)
-        zid = token.lower() if token.lower() in zones else f"{site['id']}-z{num}"
-        if zid not in zones:
-            raise BotError(f"Unknown zone '{fmt.e(token)}'. Zones: " + ", ".join(z.split("-z")[-1] for z in zones))
-        return zones[zid]
+        return [f for f in rows if f["type"] not in HIDDEN_FLAG_TYPES]
 
     # ---- buttons ----------------------------------------------------------------------------
 
@@ -264,32 +257,13 @@ class BotLogic:
         sid = site["id"]
         [overview] = self.summaries.sites([sid])
         flags = self._flags(sid)
-        per_zone = {}
-        for f in flags:
-            per_zone[f.get("zone_id")] = per_zone.get(f.get("zone_id"), 0) + 1
-        zone_taps = [(f"📍 {z['name']}" + (f" ({per_zone[z['id']]})" if per_zone.get(z["id"]) else ""), f"zone {sid} {z['id']}")
-                     for z in self.store.list_zones(sid)]
         week_row = []
         if overview["latest"]:
             latest, first = overview["latest"]["week"], self._weeks(sid)[0]
             week_row = [(f"📅 Week {latest}", f"week {sid} {latest}")] \
                 + ([(f"🔍 Week {first} → {latest}", f"compare {sid} {first} {latest}")] if first != latest else [])
-        buttons = self._rows(*[zone_taps[i:i + 3] for i in range(0, len(zone_taps), 3)],
-                             week_row, self._home_row(u, sid, overview=False))
+        buttons = self._rows(week_row, self._home_row(u, sid, overview=False))
         return Result(fmt.status(overview, flags), site_id=sid, buttons=buttons)
-
-    def zone(self, s: Sender, args: List[str]) -> Result:
-        """/zone civil 2: that zone's progress (if a camera covers it) and its open flags."""
-        u = self._require(s)
-        site, rest = self.resolve_site(s, u, args)
-        if not rest:
-            raise BotError("Which zone? e.g. /zone 2")
-        z = self._zone(site, rest[0])
-        readings = self.summaries.zone_readings(site["id"], z["camera_id"]) if z.get("camera_id") else []
-        flags = self._flags(site["id"], zone_id=z["id"])
-        taps = [(f"{fmt.flag_icon(f)} #{f['id']}", f"view {f['id']}") for f in flags[:9]]
-        buttons = self._rows(*[taps[i:i + 3] for i in range(0, len(taps), 3)], self._home_row(u, site["id"]))
-        return Result(fmt.zone_view(site["name"], z, readings, flags), site_id=site["id"], buttons=buttons)
 
     def week(self, s: Sender, args: List[str]) -> Result:
         u = self._require(s)
@@ -327,16 +301,13 @@ class BotLogic:
         return Result(fmt.compare(site["name"], sa, sb, flags), site_id=sid, buttons=buttons)
 
     def flags(self, s: Sender, args: List[str]) -> Result:
-        """/flags [site] [zone 2 | week number | done]."""
+        """/flags [site] [week number | done]."""
         u = self._require(s)
         found = self._site_for(s, u, "flags", args)
         if isinstance(found, Result):
             return found
         site, rest = found
         sid = site["id"]
-        if rest and re.match(r"(?i)^(z|zone)\d*$", rest[0]):
-            token = rest[0] + (rest[1] if re.fullmatch(r"(?i)zone", rest[0]) and len(rest) > 1 else "")
-            return self.zone(s, [sid, token])
         if rest and rest[0].lower() in ("done", "resolved"):
             done = [f for f in self.store.list_flags(sid, include_resolved=True)
                     if f["resolved"] and f["type"] not in HIDDEN_FLAG_TYPES]
@@ -378,12 +349,10 @@ class BotLogic:
     def _card(self, u: dict, flag: dict, header: str = "") -> Result:
         sid, fid = flag["site_id"], flag["id"]
         site = self.store.get_site(sid)
-        zones = {z["id"]: z["name"] for z in self.store.list_zones(sid)}
-        text = fmt.flag_card(site["name"], flag, zones.get(flag.get("zone_id")), self.flag_service.creator_name(flag),
+        text = fmt.flag_card(site["name"], flag, None, self.flag_service.creator_name(flag),
                              self.flag_service.events(flag), self.flag_service.photo_count(flag))
         acts = [(ACTION_LABEL[a], f"{a} {fid}") for a in actions_for(flag["status"]) if a in ACTION_LABEL]
-        back = ([(f"‹ {zones[flag['zone_id']]}", f"zone {sid} {flag['zone_id']}")] if flag.get("zone_id") in zones
-                else [("‹ Flags", f"flags {sid}")])
+        back = [("‹ Flags", f"flags {sid}")]
         taps = acts + [("📷 Photo / note", f"addto {fid}")]
         buttons = self._rows(*[taps[i:i + 2] for i in range(0, len(taps), 2)],
                              back + self._home_row(u, sid, overview=False))
@@ -649,11 +618,11 @@ class BotLogic:
     def flag(self, s: Sender, args: List[str], photo: Optional[bytes] = None, photo_id: Optional[str] = None) -> Result:
         u = self._require(s)
         site, rest = self.resolve_site(s, u, args)
-        if len(rest) < 2:
-            raise BotError("Usage: /flag &lt;zone&gt; &lt;message&gt; (send a photo with this as its caption to attach it)")
-        zone = self._zone(site, rest[0])
-        message = " ".join(rest[1:])
-        flag = self.store.add_flag({"site_id": site["id"], "zone_id": zone["id"], "type": "site_report",
+        message = " ".join(rest).strip()
+        if not message:
+            raise BotError("Usage: /flag &lt;what you see&gt;, e.g. <code>/flag debris at the gate</code> "
+                           "(send a photo with this as its caption to attach it)")
+        flag = self.store.add_flag({"site_id": site["id"], "type": "site_report",
                                     "severity": "warning", "source": "telegram", "created_by": s.user_id,
                                     "message": message})
         stored = ""
@@ -666,7 +635,7 @@ class BotLogic:
         _, notices = self.flag_service.reported(flag, s.user_id, u["name"] or s.name)
         told = f" and {len(notices)} other Lead RTO{'s' if len(notices) != 1 else ''}" if notices else ""
         return Result(f"📍 <b>Report #{flag['id']} saved</b>{stored}\n"
-                      f"{fmt.e(site['name'])} · {fmt.e(zone['name'])}\n<i>{fmt.e(message)}</i>\n\n"
+                      f"{fmt.e(site['name'])}\n<i>{fmt.e(message)}</i>\n\n"
                       f"Sent to the dashboard{told}.", site_id=site["id"],
                       notify=[notice_message(n) for n in notices],
                       buttons=[[("Open report", f"view {flag['id']}"), ("🚩 Flags", f"flags {site['id']}")]])
@@ -686,7 +655,7 @@ class BotLogic:
             "help": lambda: Result(fmt.HELP, buttons=[[("🏠 Menu", "menu")]]),
             "sites": lambda: self.sites(s), "status": lambda: self.status(s, args),
             "week": lambda: self.week(s, args), "compare": lambda: self.compare(s, args),
-            "flags": lambda: self.flags(s, args), "zone": lambda: self.zone(s, args),
+            "flags": lambda: self.flags(s, args),
             "flag": lambda: self.flag(s, args, photo, photo_id), "view": lambda: self.view(s, args),
             "acknowledge": lambda: self.acknowledge(s, args), "ack": lambda: self.acknowledge(s, args),
             "dispute": lambda: self.dispute(s, args), "nodval": lambda: self.no_value(s, args),

@@ -185,7 +185,7 @@ A private-chat bot for the **Lead RTO only**, with three jobs:
   certification or **questions** with a reason. A QS certifies; nothing releases money.
 
 Everything is written to Supabase and shows on the dashboard: flags on the **Flags** tab (status, history,
-photos, per zone), claim decisions on the Overview's monthly payment panel. Actions taken on the dashboard
+photos), claim decisions on the Overview's monthly payment panel. Actions taken on the dashboard
 are messaged back to the Lead RTOs on Telegram.
 
 ### Setup
@@ -242,7 +242,7 @@ reported flags added since. `audit_log` is kept. Needs `20261208000001_demo_chec
 |---|---|---|
 | Access | Message the bot from an account that isn't whitelisted | Reply: "⛔ Not authorised" with that account's id |
 | Sites in progress | `/sites` | Only unfinished sites are listed, with progress and week; finished ones are counted at the bottom |
-| Site → zone → flag | `/sites` → tap Civil → tap **📍 Zone 1** → tap the flag | Zone 1 shows the camera's progress and its open flags |
+| Menu → site → flag | `/start` → **🚩 3. Flags** → tap Zone 1 → tap a flag | The flag card with what to do next. Each site (Zone 1–4) is one area; there are no sub-zones |
 | Acknowledge | On a flag, tap **👍 Acknowledge** | Dashboard → Flags: status *Acknowledged*, a history line marked Telegram |
 | Dispute | Tap **❌ Dispute**, type the reason, then type a % (or tap *No corrected value*) | Dashboard shows *Disputed*, the reason and the RTO's figure; the AI reading is unchanged |
 | Defer | Tap **⏸ Defer**, tap **+10 days** (or type `15 Dec`), type the reason | Dashboard shows *Deferred till …* |
@@ -252,9 +252,9 @@ reported flags added since. `audit_log` is kept. Needs `20261208000001_demo_chec
 | Recommend | On the claim, tap **✅ Recommend** → **Yes, recommend** | Overview → monthly payment: *Recommended by …*; the other Lead RTOs get a message |
 | Question | Tap **❓ Question**, type what is wrong | Overview shows *Questioned* with the reason. If new scans change the amount later, both places say so |
 | Dashboard → Telegram (claim) | On the Overview's monthly payment panel, tap **Recommend for certification** or **Question** | Every Lead RTO for that site gets a message with an **Open claim** button |
-| New issue | `/flag z3 debris at gate`, or a photo with that as its caption | A new open flag in zone 3 |
+| New issue | `/flag debris at gate`, or a photo with that as its caption | A new open flag on the site last opened |
 | Dashboard → Telegram | On the dashboard, enter your name, open a flag and acknowledge or add a note | Every whitelisted Lead RTO for that site gets a Telegram message with an **Open flag** button |
-| Question | Type `what changed in zone 2 between week 54 and week 56?` (after opening Civil) | A short answer from Civil's data only; one row in `ai_queries` with the token counts |
+| Question | Type `what changed between week 54 and week 56?` (after opening Civil) | A short answer from Civil's data only; one row in `ai_queries` with the token counts |
 
 Status rules: open → acknowledged → disputed / deferred → resolved. Disputed and deferred flags can go back
 to acknowledged; only the dashboard can reopen a resolved flag. Recomputing the system flags never

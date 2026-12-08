@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  AlertTriangle, CheckCircle2, MessageSquare, RotateCcw, MapPin, Camera, RefreshCw, Bot, Monitor,
+  AlertTriangle, CheckCircle2, MessageSquare, RotateCcw, Camera, RefreshCw, Bot, Monitor,
   ThumbsUp, XCircle, PauseCircle, ImagePlus, FileText,
 } from 'lucide-react';
 import { api } from '../api';
@@ -94,11 +94,7 @@ function StatusBadge({ flag }) {
   );
 }
 
-function zoneName(zones, id) {
-  return zones.find((z) => z.id === id)?.name || (id ? id.split('-').pop().toUpperCase() : null);
-}
-
-function FlagRow({ flag, zones, selected, onSelect }) {
+function FlagRow({ flag, selected, onSelect }) {
   return (
     <button
       type="button"
@@ -113,7 +109,6 @@ function FlagRow({ flag, zones, selected, onSelect }) {
           <span className="font-bold text-ink">#{flag.id}</span>
           <span>{TYPE_LABEL[flag.type] || flag.type}</span>
           {flag.week != null && <span>Wk {flag.week}</span>}
-          {flag.zone_id && <span className="inline-flex items-center gap-0.5"><MapPin className="w-3 h-3" />{zoneName(zones, flag.zone_id)}</span>}
           {flag.photo_count > 0 && <span className="inline-flex items-center gap-0.5"><Camera className="w-3 h-3" />{flag.photo_count}</span>}
         </span>
         <span className="block text-sm text-ink line-clamp-2">{flag.message}</span>
@@ -130,7 +125,7 @@ function Photo({ upload }) {
       <img src={upload.url} alt={upload.note || `Photo from ${upload.uploaded_by_name}`}
         className="h-28 w-full rounded-lg border border-line object-cover group-hover:border-accent" />
       <span className="block text-[10px] text-muted mt-0.5 truncate">
-        {upload.drawing_ref ? `${upload.drawing_ref} · ` : ''}{upload.uploaded_by_name}, {when(upload.created_at)}
+        {upload.drawing_ref ? `${upload.drawing_ref} Â· ` : ''}{upload.uploaded_by_name}, {when(upload.created_at)}
       </span>
     </a>
   );
@@ -191,7 +186,7 @@ function ActionForm({ action, flag, busy, onSubmit, onCancel, onPhoto, photos })
   );
 }
 
-function FlagDetail({ siteId, flag, zones, name, onChanged }) {
+function FlagDetail({ siteId, flag, name, onChanged }) {
   const [history, setHistory] = useState({ data: null, error: null });
   const [form, setForm] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -271,32 +266,31 @@ function FlagDetail({ siteId, flag, zones, name, onChanged }) {
           <span className="font-bold text-ink">#{flag.id}</span>
           <span className="text-muted">{TYPE_LABEL[flag.type] || flag.type}</span>
           {flag.week != null && <span className="text-muted">Week {flag.week}</span>}
-          {flag.zone_id && <span className="inline-flex items-center gap-1 text-muted"><MapPin className="w-3 h-3" />{zoneName(zones, flag.zone_id)}</span>}
           <StatusBadge flag={flag} />
         </div>
         <p className="text-sm text-ink leading-relaxed">{flag.message}</p>
         <p className="text-[11px] text-muted">
-          {flag.created_by_name ? `Reported by ${flag.created_by_name}` : flag.type === 'site_report' ? 'On-site report' : 'Raised by the system'} · {when(flag.created_at)}
+          {flag.created_by_name ? `Reported by ${flag.created_by_name}` : flag.type === 'site_report' ? 'On-site report' : 'Raised by the system'} Â· {when(flag.created_at)}
         </p>
       </div>
 
       {flag.status === 'disputed' && (
         <div className="rounded-lg bg-warn/10 px-3 py-2 text-sm">
           <span className="font-semibold text-warn-ink">Disputed{flag.status_changed_by ? ` by ${flag.status_changed_by}` : ''}:</span>{' '}
-          <span className="italic">“{flag.dispute_reason}”</span>
+          <span className="italic">â€œ{flag.dispute_reason}â€</span>
           {flag.corrected_value != null && <span className="block text-ink">RTO's figure: <b>{flag.corrected_value}%</b> (the AI reading is kept)</span>}
         </div>
       )}
       {flag.status === 'deferred' && (
         <div className="rounded-lg bg-concrete/15 px-3 py-2 text-sm">
           <span className="font-semibold text-muted-ink">Deferred until {day(flag.deferred_until)}:</span>{' '}
-          <span className="italic">“{flag.defer_reason}”</span>
+          <span className="italic">â€œ{flag.defer_reason}â€</span>
         </div>
       )}
       {flag.status === 'resolved' && (
         <div className="rounded-lg bg-positive/10 px-3 py-2 text-sm text-positive">
           Resolved{flag.status_changed_by && flag.status_changed_by !== 'system' ? ` by ${flag.status_changed_by}` : ' automatically (no longer applies)'}
-          {flag.resolution_note && <span className="block italic text-ink/80">“{flag.resolution_note}”</span>}
+          {flag.resolution_note && <span className="block italic text-ink/80">â€œ{flag.resolution_note}â€</span>}
         </div>
       )}
 
@@ -320,7 +314,7 @@ function FlagDetail({ siteId, flag, zones, name, onChanged }) {
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold text-ink">{item.uploaded_by_name}</span>
-                      <span className="text-muted text-xs">added a {item.url ? 'photo' : 'note'}{item.drawing_ref ? ` · ${item.drawing_ref}` : ''}</span>
+                      <span className="text-muted text-xs">added a {item.url ? 'photo' : 'note'}{item.drawing_ref ? ` Â· ${item.drawing_ref}` : ''}</span>
                       <SourceBadge source={item.source} />
                       <span className="text-[11px] text-muted">{when(item.created_at)}</span>
                     </div>
@@ -339,7 +333,7 @@ function FlagDetail({ siteId, flag, zones, name, onChanged }) {
                     <span className="font-semibold text-ink">{item.actor_name}</span>
                     <span className="text-muted text-xs">
                       {a.verb}{item.deferred_until ? ` until ${day(item.deferred_until)}` : ''}
-                      {item.corrected_value != null ? ` · says ${item.corrected_value}%` : ''}
+                      {item.corrected_value != null ? ` Â· says ${item.corrected_value}%` : ''}
                     </span>
                     <SourceBadge source={item.source} />
                     <span className="text-[11px] text-muted">{when(item.created_at)}</span>
@@ -388,52 +382,10 @@ function FlagDetail({ siteId, flag, zones, name, onChanged }) {
   );
 }
 
-function SiteUpdates({ siteId, zones, zoneFilter }) {
-  const [state, setState] = useState({ data: null, error: null });
-  const load = useCallback(async () => {
-    const q = new URLSearchParams({ general_only: 'true', limit: '24' });
-    if (zoneFilter) q.set('zone_id', zoneFilter);
-    try {
-      setState({ data: await api(`/api/sites/${siteId}/uploads?${q}`), error: null });
-    } catch (error) {
-      setState({ data: null, error });
-    }
-  }, [siteId, zoneFilter]);
-  useEffect(() => {
-    load();
-    const t = setInterval(load, POLL_MS);
-    return () => clearInterval(t);
-  }, [load]);
-
-  return (
-    <section aria-label="Site updates" className="bg-panel border border-line rounded-xl p-4 space-y-3">
-      <h3 className="text-xs font-bold uppercase tracking-wide text-muted">
-        Site updates from the Lead RTO{zoneFilter ? ` · ${zoneName(zones, zoneFilter)}` : ''}
-      </h3>
-      {state.error && <ErrorBox error={state.error} />}
-      {state.data && state.data.length === 0 && <p className="text-xs text-muted">Nothing yet. Photos sent to the bot appear here.</p>}
-      <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
-        {(state.data || []).map((u) => (
-          <div key={u.id} className="text-xs space-y-1">
-            {u.url ? <Photo upload={u} /> : (
-              <div className="h-28 rounded-lg border border-line bg-canvas p-2 overflow-hidden text-ink">{u.note}</div>
-            )}
-            <span className="block text-muted truncate">
-              {u.zone_id ? zoneName(zones, u.zone_id) : 'Whole site'}{u.url && u.note ? ` · ${u.note}` : ''}
-            </span>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 export default function FlagsPage({ siteId }) {
   const [flags, setFlags] = useState({ data: null, error: null, loading: true });
-  const [zones, setZones] = useState([]);
   const [activity, setActivity] = useState([]);
   const [view, setView] = useState('active');
-  const [zoneFilter, setZoneFilter] = useState('');
   const [selectedId, setSelectedId] = useState(null);
   const [name, setName] = useState(readName);
 
@@ -451,10 +403,6 @@ export default function FlagsPage({ siteId }) {
   }, [siteId]);
 
   useEffect(() => {
-    api(`/api/sites/${siteId}/zones`).then(setZones).catch(() => setZones([]));
-  }, [siteId]);
-
-  useEffect(() => {
     load();
     const t = setInterval(load, POLL_MS);
     return () => clearInterval(t);
@@ -469,7 +417,7 @@ export default function FlagsPage({ siteId }) {
     }
   };
 
-  const all = useMemo(() => (flags.data || []).filter((f) => !zoneFilter || f.zone_id === zoneFilter), [flags.data, zoneFilter]);
+  const all = useMemo(() => flags.data || [], [flags.data]);
   const counts = useMemo(() => {
     const c = { active: 0 };
     all.forEach((f) => {
@@ -496,12 +444,6 @@ export default function FlagsPage({ siteId }) {
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <label htmlFor="zone-filter" className="text-xs text-muted">Zone</label>
-          <select id="zone-filter" value={zoneFilter} onChange={(e) => { setZoneFilter(e.target.value); setSelectedId(null); }}
-            className="text-sm rounded-lg border border-line bg-panel px-2 py-1">
-            <option value="">All zones</option>
-            {zones.map((z) => <option key={z.id} value={z.id}>{z.name}</option>)}
-          </select>
           <label htmlFor="rto-name" className="text-xs text-muted">Posting as</label>
           <input id="rto-name" value={name} onChange={(e) => saveName(e.target.value)} maxLength={80} placeholder="Your name"
             className="text-sm rounded-lg border border-line bg-panel px-2 py-1 w-36 focus:outline-none focus:border-accent" />
@@ -524,14 +466,14 @@ export default function FlagsPage({ siteId }) {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className="lg:col-span-4 space-y-2 max-h-[75vh] overflow-y-auto pr-1">
-          {flags.loading && <p className="text-xs text-muted">Loading flags…</p>}
+          {flags.loading && <p className="text-xs text-muted">Loading flagsâ€¦</p>}
           {!flags.loading && shown.length === 0 && <p className="text-sm text-muted">No flags here.</p>}
-          {shown.map((f) => <FlagRow key={f.id} flag={f} zones={zones} selected={selected?.id === f.id} onSelect={setSelectedId} />)}
+          {shown.map((f) => <FlagRow key={f.id} flag={f} selected={selected?.id === f.id} onSelect={setSelectedId} />)}
         </div>
 
         <div className="lg:col-span-5">
           {selected ? (
-            <FlagDetail siteId={siteId} flag={selected} zones={zones} name={name} onChanged={load} />
+            <FlagDetail siteId={siteId} flag={selected} name={name} onChanged={load} />
           ) : (
             <div className="bg-panel border border-line rounded-xl p-5 text-sm text-muted">Pick a flag to see its history.</div>
           )}
@@ -546,12 +488,12 @@ export default function FlagsPage({ siteId }) {
               return (
                 <li key={ev.id}>
                   <button type="button"
-                    onClick={() => { const f = byId[ev.flag_id]; if (f) { setView(f.status === 'resolved' ? 'resolved' : 'active'); setZoneFilter(''); setSelectedId(f.id); } }}
+                    onClick={() => { const f = byId[ev.flag_id]; if (f) { setView(f.status === 'resolved' ? 'resolved' : 'active'); setSelectedId(f.id); } }}
                     className="text-left w-full text-xs hover:bg-canvas rounded p-1 -m-1">
                     <span className="font-semibold text-ink">{ev.actor_name}</span>{' '}
                     <span className={a.cls}>{a.verb}</span>{' '}
                     <span className="font-mono text-ink">#{ev.flag_id}</span>
-                    {ev.reason && <span className="block text-muted italic truncate">“{ev.reason}”</span>}
+                    {ev.reason && <span className="block text-muted italic truncate">â€œ{ev.reason}â€</span>}
                     <span className="flex items-center gap-2 mt-0.5"><SourceBadge source={ev.source} /><span className="text-muted">{when(ev.created_at)}</span></span>
                   </button>
                 </li>
@@ -560,8 +502,6 @@ export default function FlagsPage({ siteId }) {
           </ol>
         </aside>
       </div>
-
-      <SiteUpdates siteId={siteId} zones={zones} zoneFilter={zoneFilter} />
     </section>
   );
 }

@@ -101,29 +101,22 @@ def test_flags_hide_payment_checks(env):
     assert "<b>Demo Site</b>" in text and "Payment" not in text and "payment" not in text
 
 
-def test_status_offers_zones_and_zone_shows_camera_progress(env):
-    bot, store, _ = env
-    report = bot.handle(dm(RTO), "flag", ["z1", "debris", "left", "at", "gate"])
+def test_status_has_no_sub_zones(env):
+    """Each site (Zone 1-4) is one area: the zones table only holds unsurveyed placeholder splits."""
+    bot, _, _ = env
     r = bot.handle(dm(RTO), "status", [])
     flat = [d for row in r.buttons for _, d in row]
-    assert "zone demo demo-z1" in flat and "zone demo demo-z5" in flat and "payment" not in " ".join(flat)
-    assert ("📍 Zone 1 (1)", "zone demo demo-z1") in [b for row in r.buttons for b in row]
-    z1 = bot.handle(dm(RTO), "zone", ["demo", "demo-z1"])
-    assert "Zone 1" in z1.reply and "Camera 1 · week 3" in z1.reply and "<b>40%</b> done" in z1.reply
-    rid = next(f["id"] for f in store.flags if f["type"] == "site_report")
-    assert "debris left at gate" in z1.reply and f"view {rid}" in str(z1.buttons)
-    z2 = bot.handle(dm(RTO), "zone", ["2"]).reply
-    assert "<b>0%</b> done" in z2 and "not counted" in z2               # cam2 was blocked and excluded
-    z3 = bot.handle(dm(RTO), "flags", ["zone", "3"]).reply
-    assert "not measured" in z3 and "no camera covers" in z3 and "No open flags in this zone" in z3
+    assert not any(d.startswith("zone") for d in flat) and "📍" not in str(r.buttons)
+    assert flat == ["week demo 3", "compare demo 1 3", "menu"]
+    assert "Unknown command" in bot.handle(dm(RTO), "zone", ["2"]).reply
 
 
 def test_rto_report_with_photo_is_stored_and_other_rtos_are_told(env):
     bot, store, photos = env
-    r = bot.handle(dm(RTO, "Rita"), "flag", ["z3", "stockpile", "blocking", "drain"], photo=b"jpegbytes", photo_id="u1")
+    r = bot.handle(dm(RTO, "Rita"), "flag", ["stockpile", "blocking", "drain"], photo=b"jpegbytes", photo_id="u1")
     flag = next(f for f in store.flags if f["type"] == "site_report")
     [up] = store.uploads
-    assert flag["zone_id"] == "demo-z3" and up["flag_id"] == flag["id"] and up["zone_id"] == "demo-z3"
+    assert flag["message"] == "stockpile blocking drain" and not flag.get("zone_id") and up["flag_id"] == flag["id"]
     assert photos[up["storage_path"]] == b"jpegbytes" and up["storage_path"].startswith("demo/")
     assert "Report #" in r.reply and "📷" in r.reply
     assert [n.chat_id for n in r.notify] == [LEAD] and "New report" in r.notify[0].text   # not back to Rita
@@ -377,9 +370,9 @@ def test_strangers_photos_are_refused(env):
     assert "Not authorised" in bot.take_photo(dm(STRANGER), b"x", None, "s1").reply and not store.uploads
 
 
-def test_flag_unknown_zone(env):
+def test_flag_needs_a_message(env):
     bot, _, _ = env
-    assert "Unknown zone" in bot.handle(dm(RTO), "flag", ["9", "x", "y"]).reply
+    assert "Usage: /flag" in bot.handle(dm(RTO), "flag", []).reply
 
 
 def test_photo_failure_is_reported(env):

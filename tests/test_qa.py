@@ -27,9 +27,7 @@ def test_context_holds_one_site_only(svc):
     text = json.dumps(ctx)
     assert ctx["site"]["id"] == "demo" and "OTHER SITE SECRET" not in text and "Other Site" not in text
     assert "debris not cleared" in text and "rate" not in text and "S$" not in text
-    z2 = next(z for z in ctx["zones"] if z["id"] == "demo-z2")
-    assert z2["readings"] == [{"week": 3, "progress_percent": 0.0, "counted_in_site_figure": False}]
-    assert "no camera" in next(z for z in ctx["zones"] if z["id"] == "demo-z3")["readings"]
+    assert "zones" not in ctx                                  # no sub-areas: progress is for the whole site
 
 
 def test_context_is_limited_to_recent_and_named_weeks(svc, monkeypatch):
