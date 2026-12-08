@@ -3,7 +3,7 @@
 > **Site**: Zone 4 — Huntington Apartments (`40.0 m × 42.19 m`, `1,687.6 m²`, calibrated `0.016 px` rooftop CCTV camera, `f = 727.94 px`)  
 > **Primary Model (Winner)**: **`MoGe-2 ViT-L (2026)`** (`Ruicheng/moge-2-vitl-normal`) — **Composite Score `59.6 / 100`** (swept 7 of 8 independent metrics)  
 > **Secondary Cross-Check (Confidence Band)**: **`Depth Pro (2024)`** (`apple/DepthPro-hf`) — **Composite Score `56.3 / 100`**  
-> **Related Docs**: [BENCHMARK_EVAL_REPORT.md](file:///c:/Users/Rald999/Documents/GitHub/Spatial-Design-Studio-Accenture-2/blender_soilworks/huntington_v2_optical/benchmark_2026/BENCHMARK_EVAL_REPORT.md) | [Huntington pipeline](./huntington.md)
+> **Related Docs**: [BENCHMARK_EVAL_REPORT.md](../reports/BENCHMARK_EVAL_REPORT.md) | [Huntington pipeline](./huntington.md)
 
 ---
 
@@ -64,27 +64,27 @@ To avoid circular self-evaluation or synthetic texture bias, every model was tes
 - **`DAv2-Large (2024)` & `DA3 Metric-L (2026)` (`38.9` / `32.4`)**: Severe oblique-angle depth stretching in the far/deep South pit (`66.9%` and `82.1%` anchored volume errors; `2.59–2.96 m` blind center RMSE).
 - **`UniDepthV2-L (2026)` (`36.4`)**: Collapsed on Track 2 SSI shape (`r_pit = 0.000`, `δ₁ = 0.0%`) and produced high surface noise on real footage (`1.488 m` ring RMSE, `3.210 m` `M09` slab `σ_Z`).
 
-Visual diagnostic figures for this comparison (stored in [blender_soilworks/huntington_v2_optical/benchmark_2026/](file:///c:/Users/Rald999/Documents/GitHub/Spatial-Design-Studio-Accenture-2/blender_soilworks/huntington_v2_optical/benchmark_2026/BENCHMARK_EVAL_REPORT.md)):
+Visual diagnostic figures for this comparison (stored in [blender_soilworks/huntington_v2_optical/benchmark_2026/](../reports/BENCHMARK_EVAL_REPORT.md)):
 
 #### 3.3.1 Six-Model Top-Down DEM Comparison (`S09` Lab GT & Real `M09`)
 `MoGe-2 ViT-L` (2nd column) faithfully reproduces the West spoil mound, flat North concrete slab, concrete core walls, and recessed South footing pit (`6,660` vs. `6,678 m³` = **`0.3%` error**), whereas `MapAnything` smears the slope and `DAv2` / `DA3` over-deepen the South pit.
 
-![6-Model Top-Down DEM Comparison Grid](blender_soilworks/huntington_v2_optical/benchmark_2026/benchmark_6model_comparison_grid.png)
+![6-Model Top-Down DEM Comparison Grid](../images/huntington/benchmark_6model_comparison_grid.png)
 
 #### 3.3.2 Interior Pit 3D Relief on Real `M09`
 `MoGe-2` preserves crisp interior slopes, the spoil mound, central divider wall, and recessed South pad, while `MapAnything [Ring]` blurs the spoil mound and inverts the recessed pad.
 
-![Interior Pit Relief Comparison on Real M09](blender_soilworks/huntington_v2_optical/benchmark_2026/visual_pit_interior_comparison.png)
+![Interior Pit Relief Comparison on Real M09](../images/huntington/visual_pit_interior_comparison.png)
 
 #### 3.3.3 Controlled Procedural-PBR Lab Scene (`S09`, `0.66 mm` Exact Z-Buffer GT)
 Geometry-matched procedural soil, concrete, soldier piles, and asphalt road rendered from the exact calibrated rooftop camera.
 
-![Procedural-PBR Synthetic Lab S09 Reference](blender_soilworks/huntington_v2_optical/synthetic_gt/S09_rgb.png)
+![Procedural-PBR Synthetic Lab S09 Reference](../images/huntington/S09_rgb.png)
 
 #### 3.3.4 11-Week North-Wall-Anchored Real Excavation Curves
 Comparing all 6 models across `M01`–`M11` on real Huntington footage (showing the legacy OpenCV `M04` shadow spike that Gemini multimodal wall-toe auditing eliminates in Step 5).
 
-![11-Week North-Wall-Anchored Cumulative Net Curves](blender_soilworks/huntington_v2_optical/benchmark_2026/benchmark_6model_curves.png)
+![11-Week North-Wall-Anchored Cumulative Net Curves](../images/huntington/benchmark_6model_curves.png)
 
 ---
 
@@ -141,7 +141,7 @@ Even after street-ring affine locking, monocular depth models compress absolute 
 5. After light `(3 × 3)` Gaussian denoising and physical clamping (`[-2.1 m, +2.8 m]` relative to the wall-toe envelope), we fuse the macro envelope with `MoGe-2`'s micro-relief and apply a smooth perimeter retaining-wall taper (`wall_taper`) that pins the site boundary cleanly to `Z = 0.00 m`:
    $$Z_{\text{vis}} = \text{clip}\!\left((z_{\text{env}} + \Delta z_{\text{rel,clamped}}) \cdot \text{wall\_taper},\; -7.65,\; +1.20\right)$$
 
-![Gemini Multimodal solvePnP Calibrated-Ruler Wall-Toe Audit on M07](blender_soilworks/huntington/wall_toe_verification/M07_gemini_wall_toe.png)
+![Gemini Multimodal solvePnP Calibrated-Ruler Wall-Toe Audit on M07](../images/huntington/M07_gemini_wall_toe.png)
 
 ### Step 6 — Concrete-Deck Subgrade Separation (`MoGe-2` 3D Surface Normals)
 From `M08`–`M11`, poured concrete basement slabs and rising core walls appear inside the pit. A naive heightfield would treat the rising concrete deck as "backfilled soil."
@@ -150,7 +150,7 @@ From `M08`–`M11`, poured concrete basement slabs and rising core walls appear 
 - On `deck_mask` cells, we preserve the previously excavated soil subgrade depth rather than letting the concrete deck reduce cumulative excavation:
   $$Z_{\text{soil},k} = \begin{cases} \min(Z_{\text{soil},k-1},\; Z_{\text{vis},k}) & \text{if } \text{deck\_mask} \\ Z_{\text{vis},k} & \text{otherwise} \end{cases}$$
 
-![Static Street Ring Flatness and MoGe-2 3D Surface Normals](blender_soilworks/huntington_v2_optical/benchmark_2026/visual_explainer_ring_and_normals.png)
+![Static Street Ring Flatness and MoGe-2 3D Surface Normals](../images/huntington/visual_explainer_ring_and_normals.png)
 
 ### Step 7 — Quad-Prism Volumetric Integration & `Depth Pro` Confidence Intervals
 Finally, exact **quad-prism integration** over all `84 × 80 = 6,720` grid cells computes:
@@ -161,15 +161,15 @@ Finally, exact **quad-prism integration** over all `84 × 80 = 6,720` grid cells
 #### Color-Coded 3D Depth Surface (`M09` Peak Excavation — `0 m` to `-6.5 m`)
 Each color directly encodes metric excavation depth below street datum (`0 m` red perimeter → `-2 m` yellow → `-4 m` green/cyan spoil ramp → `-5 m` blue flat slab → `-6 m+` deep purple South footing pit):
 
-![MoGe-2 3D Color-Coded Depth Surface at Peak Excavation M09](blender_soilworks/huntington/renders/M09_moge2_3d_depth_colormap.png)
+![MoGe-2 3D Color-Coded Depth Surface at Peak Excavation M09](../images/huntington/M09_moge2_3d_depth_colormap.png)
 
 #### 3-Panel Elevation DEM & Weekly Cut/Fill Heatmap (`M08`)
 Side-by-side view of the calibrated rooftop CCTV plate (left), color-coded `MoGe-2` top-down elevation DEM (middle), and pure-NumPy weekly Cut (Red) / Fill (Green) volumetric diff (right):
 
-![M08 Top-Down MoGe-2 Elevation DEM and Weekly Cut/Fill Heatmap](blender_soilworks/huntington/renders/M08_dem_depth_and_cutfill.png)
+![M08 Top-Down MoGe-2 Elevation DEM and Weekly Cut/Fill Heatmap](../images/huntington/M08_dem_depth_and_cutfill.png)
 
 #### Watertight Blender 3D Groundworks CAD Cutaway (`M09`)
-![Resulting Watertight MoGe-2 3D Groundworks CAD Cutaway at Peak Excavation M09](blender_soilworks/huntington/renders/M09_isometric_cutaway.png)
+![Resulting Watertight MoGe-2 3D Groundworks CAD Cutaway at Peak Excavation M09](../images/huntington/M09_isometric_cutaway.png)
 
 ---
 

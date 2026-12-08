@@ -64,7 +64,7 @@ To prove which 2026 depth stack is genuinely best, we executed a **non-circular 
 **Production Stack Locked In**:
 1. **Primary 3D Interior Geometry & Surface Normals**: **`MoGe-2 ViT-L (2026)`** (`Ruicheng/moge-2-vitl-normal`)
 2. **Secondary Confidence-Band Cross-Check (`±%` CI)**: **`Depth Pro (2024)`** (`apple/DepthPro-hf`)
-3. **Full Benchmark Report & Diagnostic Figures**: [`blender_soilworks/huntington_v2_optical/benchmark_2026/BENCHMARK_EVAL_REPORT.md`](./blender_soilworks/huntington_v2_optical/benchmark_2026/BENCHMARK_EVAL_REPORT.md)
+3. **Full Benchmark Report & Diagnostic Figures**: [`blender_soilworks/huntington_v2_optical/benchmark_2026/BENCHMARK_EVAL_REPORT.md`](../reports/BENCHMARK_EVAL_REPORT.md)
 
 ---
 

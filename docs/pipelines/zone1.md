@@ -35,7 +35,7 @@ In [`scripts/zone1_clean_plates.py`](../../scripts/zone1_clean_plates.py):
   - `W05` (`2025-11-05`) – `W09` (`2025-12-03`): synchronized `cam1 + cam2` pairs.
 - Erased transient dump trucks, excavators, and loaders while rejecting night/rain frames (`blender_soilworks/civil_dual_optical/clean_plates/`).
 
-![Zone 1 9-Week Dual-Camera Clean Plates](./blender_soilworks/civil_dual_optical/clean_plates/clean_plates_grid.jpg)
+![Zone 1 9-Week Dual-Camera Clean Plates](../images/zone1/clean_plates_grid.jpg)
 
 ---
 
@@ -50,7 +50,7 @@ In [`scripts/zone1_dual_calibrate.py`](../../scripts/zone1_dual_calibrate.py):
 
 | Camera 1 (`cam1`) — `#5 SAM 2.1 + Hybrid` Boundary | Camera 2 (`cam2`) — `127.1°` Stereo Reprojection |
 |---|---|
-| ![Cam1 AI Pit Boundary Overlay](./blender_soilworks/civil_dual_optical/calibration/calib_cam1_overlay.png) | ![Cam2 AI Pit Boundary Overlay](./blender_soilworks/civil_dual_optical/calibration/calib_cam2_overlay.png) |
+| ![Cam1 AI Pit Boundary Overlay](../images/zone1/calib_cam1_overlay.png) | ![Cam2 AI Pit Boundary Overlay](../images/zone1/calib_cam2_overlay.png) |
 
 ---
 
@@ -92,11 +92,11 @@ Unlike Huntington (a 4-sided rectangle bounded by straight concrete shoring wall
 **Selected Production Boundary**: **`#5 SAM 2.1 + Hybrid (Gemini Robotics-ER 2 + MoGe-2 3D Depth)`** applied via [`scripts/zone1_apply_ai_boundary.py`](../../scripts/zone1_apply_ai_boundary.py) using visibility-aware dual-cam 3D fusion (`cam1` trusted under `cam2`'s oak canopy; `cam2` completing foreground edges near `cam1`'s frame border) and monotonic cumulative weekly union (`M_WXX = union(M_W02..M_WXX)`):
 - **Zero concrete-terrace spill** (unlike `#2`'s early `W02` terrace bleed), clean far-left bank to `x = 0`, clean SW peninsula carve, and full East sloped ramp capture.
 - **Master Site Block (`W09`)**: **`912.7 m²`** (`25` vertices, `103 × 85` grid spanning `X ∈ [-28.0, +28.0] m`, `Y ∈ [-16.0, +30.0] m`).
-- Full report & visual overlays: [`blender_soilworks/civil_dual_optical/ai_boundary/AI_PIT_BOUNDARY_BENCHMARK.md`](./blender_soilworks/civil_dual_optical/ai_boundary/AI_PIT_BOUNDARY_BENCHMARK.md).
+- Full report & visual overlays: [`blender_soilworks/civil_dual_optical/ai_boundary/AI_PIT_BOUNDARY_BENCHMARK.md`](../reports/AI_PIT_BOUNDARY_BENCHMARK.md).
 
-![W06 AI Pit Boundary Contenders Comparison on Cam1](./blender_soilworks/civil_dual_optical/ai_boundary/w06_contenders_comparison_cam1.png)
+![W06 AI Pit Boundary Contenders Comparison on Cam1](../images/zone1/w06_contenders_comparison_cam1.png)
 
-![W06 Top 4 AI Contenders Reprojected on Cam2](./blender_soilworks/civil_dual_optical/ai_boundary/w06_top_contenders_cam2.png)
+![W06 Top 4 AI Contenders Reprojected on Cam2](../images/zone1/w06_top_contenders_cam2.png)
 
 ---
 
@@ -122,11 +122,11 @@ In [`scripts/zone1_fuse_heightfields.py`](../../scripts/zone1_fuse_heightfields.
 
 ### 9-Week Clean-Earthworks DEM Audit (`cam1` | `cam2` | Top-Down DEM | Weekly Cut/Fill)
 
-![Zone 1 9-Week Dual-Camera Clean-Earthworks DEM Audit](./blender_soilworks/civil_dual_optical/diagnostics/zone1_9week_depth_audit.png)
+![Zone 1 9-Week Dual-Camera Clean-Earthworks DEM Audit](../images/zone1/zone1_9week_depth_audit.png)
 
 ### `MoGe-2` Vertical Excavation Depth (`Z`: `0.0 m` → `-2.4 m`) Overlaid on Real Frames
 
-![Zone 1 9-Week MoGe-2 Vertical Excavation Depth Overlay](./blender_soilworks/civil_dual_optical/diagnostics/zone1_moge2_image_overlay_9weeks.jpg)
+![Zone 1 9-Week MoGe-2 Vertical Excavation Depth Overlay](../images/zone1/zone1_moge2_image_overlay_9weeks.jpg)
 
 ---
 
@@ -138,9 +138,9 @@ In [`scripts/zone1_fuse_heightfields.py`](../../scripts/zone1_fuse_heightfields.
 
 | `W06` Isometric Cutaway (`678 m²` Active, `982.9 m³`) | `W09` Isometric Cutaway (`913 m²` Active, `997.0 m³`) |
 |---|---|
-| ![Zone 1 W06 Live Blender MCP Isometric Cutaway](./blender_soilworks/civil/renders/W06_isometric_cutaway.png) | ![Zone 1 W09 Live Blender MCP Isometric Cutaway](./blender_soilworks/civil/renders/W09_isometric_cutaway.png) |
+| ![Zone 1 W06 Live Blender MCP Isometric Cutaway](../images/zone1/W06_isometric_cutaway.png) | ![Zone 1 W09 Live Blender MCP Isometric Cutaway](../images/zone1/W09_isometric_cutaway.png) |
 
-![Zone 1 9-Week Live Blender MCP Verification Grid](./blender_soilworks/civil/renders/zone1_9week_verification_grid.png)
+![Zone 1 9-Week Live Blender MCP Verification Grid](../images/zone1/zone1_9week_verification_grid.png)
 - **Plan 3 — Cloud Production Pipeline & Frontend Updates (COMPLETE & VERIFIED)**:
   - **One-Time GCS Seeder (`scripts/seed_zone1_cloud_assets.py`)**: Uploaded all `55` Zone 1 assets (`models/civil/week1..9.glb` + `volumetrics/civil/*`) to `gs://spatial-design-studio-media/` and staged cutaway JPEGs in `frontend/public/model-renders/civil/`.
   - **Multi-Zone Pure-NumPy Service & ADK Flows 1 & 3 (`backend/services/volumetric_service.py`, `backend/agents/adk_soilworks.py`, `backend/agents/adk_assistant.py`, `backend/telegram_bot/qa.py`)**: Ran `scripts/run_adk_soilworks_pipeline.py --zone civil` from a cleared `SCRATCH_DIR` (zero local fallback), publishing `9` 3-panel 2D DEM Cut/Fill Heatmaps (`frames/civil/milestone_01..09_dem_diff.png`) to GCS and `10` rows (`volumetrics_run:civil` + `volumetrics_milestone:civil:01..09`) to Supabase. Verified live `GET /api/volumetrics?zone=civil`, Flow 3 `VolumetricAssistant` chat + heatmap attachment, and zero regression on `huntington` (`11` milestones, `8,011.0 m³`).
