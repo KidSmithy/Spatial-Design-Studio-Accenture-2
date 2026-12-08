@@ -223,6 +223,19 @@ are messaged back to the Lead RTOs on Telegram.
    messages end in "(demo)". Run it again to put them back to open; `--remove` closes them. History and
    photos are append-only, so they stay.
 
+### Demo reset (showcase)
+
+Save the state before a demo and put it back afterwards, so a live demo (resolve a flag, recommend a
+claim) can be repeated and the proof-of-concept data stays as it was:
+
+```powershell
+python -m backend.scripts.demo_checkpoint save       # before the demo
+python -m backend.scripts.demo_checkpoint restore    # after it: lists what will change, then asks
+```
+
+Restoring puts every flag back as saved and removes the flag history, claim reviews, photos and
+reported flags added since. `audit_log` is kept. Needs `20261208000001_demo_checkpoints.sql`.
+
 ### How to test each flow
 
 | Flow | In Telegram | Then check |
