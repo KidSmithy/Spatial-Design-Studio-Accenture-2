@@ -3,8 +3,16 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { Box } from 'lucide-react';
+import { Box, Scissors, ArrowLeftRight, RotateCcw, Layers } from 'lucide-react';
 import { computeSlabThicknessStats, buildDepthArrowBar, disposeDepthArrowBar } from '../utils/depthArrowBar';
+import {
+  createClippingController,
+  updateClippingPlane,
+  disposeClippingController,
+  attachWeeklyLayers,
+  detachWeeklyLayers,
+} from '../utils/clippingSection';
+import { loadZoneStrataPack, buildWeeklyLayerStack } from '../utils/weeklyLayers';
 import { resolveBackendUrl } from '../api';
 import {
   SPIDLE_STAGES,
@@ -27,7 +35,7 @@ const SITE_MODELS = {
   // One Blender earthworks model per dashboard week (M01..M11), v3 minimalist maquette GLBs.
   // Optical estimate with no LiDAR, so the volumes carry the ±11.5% lab error stated in the Blender README.
   huntington: ({ week, date }) => ({
-    url: resolveBackendUrl(`/media/models/huntington/v3/week${week}.glb`),
+    url: resolveBackendUrl(`/media/models/huntington/v6/week${week}.glb`),
     caption: `Blender model M${String(week).padStart(2, '0')}${date ? ` · ${date}` : ''}`,
     chip: 'Optical estimate, no LiDAR',
   }),
@@ -208,6 +216,16 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
   const [shown, setShown] = useState({});
   const [focusMode, setFocusMode] = useState('site'); // Earthworks exclusive focus: 'site' | 'cut' | 'fill'
   const [focusStats, setFocusStats] = useState(null);
+  const [clipEnabled, setClipEnabled] = useState(false);
+  const [clipAxis, setClipAxis] = useState('x'); // 'x' (E–W) | 'z' (N–S) | 'y' (Depth)
+  const [clipFraction, setClipFraction] = useState(0.5);
+  const [clipFlipped, setClipFlipped] = useState(false);
+  const [clipStats, setClipStats] = useState(null);
+  const [layersEnabled, setLayersEnabled] = useState(false);
+  const [explodeFactor, setExplodeFactor] = useState(0.45);
+  const [hiddenWeeks, setHiddenWeeks] = useState({});
+  const [layerSummary, setLayerSummary] = useState([]);
+  const [layersVersion, setLayersVersion] = useState(0);
   const isEarthworks = zone === 'huntington' || zone === 'civil';
   const parts = PARTS_BY_SITE[zone] || DEMOLITION_PARTS;
   const isShown = (key) => shown[key] !== false;
@@ -216,12 +234,22 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
     setShown({});
     setFocusMode('site');
     setFocusStats(null);
+    setClipEnabled(false);
+    setClipStats(null);
+    setLayersEnabled(false);
+    setHiddenWeeks({});
+    setLayerSummary([]);
   }, [zone]);
+
+  useEffect(() => {
+    setHiddenWeeks({});
+  }, [week]);
 
   // Scene, camera and renderer are created once and reused across weeks, so the view angle is kept.
   useEffect(() => {
     const mount = mountRef.current;
-    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, stencil: true });
+    renderer.localClippingEnabled = true;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     // Lighting for textured (PBR) models: soft light from all around, a sun that casts soft shadows,
     // and tone mapping that keeps material colours true.
@@ -271,13 +299,32 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
     };
     tick();
 
-    three.current = { renderer, scene, camera, controls, sun, model: null, depthBar: null, framedZone: null };
+    three.current = {
+      renderer,
+      scene,
+      camera,
+      controls,
+      sun,
+      model: null,
+      depthBar: null,
+      clipController: null,
+      layerStack: null,
+      framedZone: null,
+    };
     return () => {
       cancelAnimationFrame(raf);
       observer.disconnect();
       if (three.current?.depthBar) {
         scene.remove(three.current.depthBar);
         disposeDepthArrowBar(three.current.depthBar);
+      }
+      if (three.current?.clipController) {
+        scene.remove(three.current.clipController.sectionGroup);
+        disposeClippingController(three.current.clipController);
+      }
+      if (three.current?.layerStack) {
+        scene.remove(three.current.layerStack.group);
+        three.current.layerStack.dispose();
       }
       controls.dispose();
       renderer.dispose();
@@ -306,6 +353,16 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
           t.scene.remove(t.depthBar);
           disposeDepthArrowBar(t.depthBar);
           t.depthBar = null;
+        }
+        if (t.clipController) {
+          t.scene.remove(t.clipController.sectionGroup);
+          disposeClippingController(t.clipController);
+          t.clipController = null;
+        }
+        if (t.layerStack) {
+          t.scene.remove(t.layerStack.group);
+          t.layerStack.dispose();
+          t.layerStack = null;
         }
         t.model = gltf.scene;
         t.scene.add(gltf.scene);
@@ -349,6 +406,11 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
         });
         setPresent(found);
         if (isEarthworks) {
+          const clipCtrl = createClippingController(gltf.scene);
+          if (clipCtrl) {
+            t.scene.add(clipCtrl.sectionGroup);
+            t.clipController = clipCtrl;
+          }
           setFocusMode((prev) => {
             if (prev === 'cut' && !found.cut) return 'site';
             if (prev === 'fill' && !found.fill) return 'site';
@@ -470,6 +532,95 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
     }
   }, [shown, focusMode, present, status, parts, isEarthworks]);
 
+  // Lazily load and build zero-overlap cumulative weekly excavation layers (W02..WN) when enabled in Site tab.
+  useEffect(() => {
+    const t = three.current;
+    const shouldBuild = isEarthworks && status === 'ready' && week >= 2 && layersEnabled;
+    if (!t || !shouldBuild) {
+      if (t?.layerStack) {
+        detachWeeklyLayers(t.clipController);
+        t.scene.remove(t.layerStack.group);
+        t.layerStack.dispose();
+        t.layerStack = null;
+        setLayerSummary([]);
+        setLayersVersion((v) => v + 1);
+      }
+      return undefined;
+    }
+
+    let cancelled = false;
+    loadZoneStrataPack(zone)
+      .then((pack) => {
+        if (cancelled || !three.current || three.current !== t) return;
+        if (t.layerStack) {
+          detachWeeklyLayers(t.clipController);
+          t.scene.remove(t.layerStack.group);
+          t.layerStack.dispose();
+          t.layerStack = null;
+        }
+        const stack = buildWeeklyLayerStack(pack, week, {
+          cutawayTexture: t.clipController?.cutawayTexture || null,
+          terrainBounds: t.clipController?.terrainBounds || null,
+        });
+        t.scene.add(stack.group);
+        t.layerStack = stack;
+        if (t.clipController) {
+          attachWeeklyLayers(t.clipController, stack);
+        }
+        setLayerSummary(stack.summary);
+        setLayersVersion((v) => v + 1);
+      })
+      .catch(() => {
+        if (!cancelled) setLayerSummary([]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [zone, week, isEarthworks, status, layersEnabled]);
+
+  // Sync stacked/exploded weekly layers AND interactive Three.js clipping plane (Site tab only for Zone 1 & Zone 4).
+  useEffect(() => {
+    const t = three.current;
+    if (!t) return;
+
+    const layersActive = isEarthworks && focusMode === 'site' && layersEnabled && status === 'ready' && week >= 2;
+    if (t.layerStack) {
+      t.layerStack.setExplodeAndVisibility({
+        enabled: layersActive,
+        explode: explodeFactor,
+        hiddenWeeks,
+      });
+    }
+
+    if (!t.clipController) {
+      setClipStats(null);
+      return;
+    }
+    const clipActive = isEarthworks && focusMode === 'site' && clipEnabled && status === 'ready';
+    const stats = updateClippingPlane(t.clipController, {
+      enabled: clipActive,
+      axis: clipAxis,
+      fraction: clipFraction,
+      flipped: clipFlipped,
+    });
+    setClipStats(stats);
+  }, [
+    layersEnabled,
+    explodeFactor,
+    hiddenWeeks,
+    layersVersion,
+    clipEnabled,
+    clipAxis,
+    clipFraction,
+    clipFlipped,
+    focusMode,
+    isEarthworks,
+    status,
+    week,
+    shown,
+  ]);
+
   return (
     <section aria-label="3D model of this week" className="space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -521,7 +672,7 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
               )}
               {focusMode === 'site' &&
                 parts
-                  .filter((p) => (p.key === 'walls' || p.key === 'rim') && present[p.key])
+                  .filter((p) => (p.key === 'walls' || p.key === 'rim' || p.key === 'deck') && present[p.key])
                   .map((p) => (
                     <button
                       key={p.key}
@@ -536,6 +687,44 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
                       {p.label}
                     </button>
                   ))}
+              {focusMode === 'site' && week >= 2 && (
+                <button
+                  type="button"
+                  aria-pressed={layersEnabled}
+                  onClick={() => {
+                    setLayersEnabled((prev) => {
+                      const next = !prev;
+                      if (next) {
+                        setExplodeFactor(clipEnabled ? 0.0 : 0.45);
+                      }
+                      return next;
+                    });
+                  }}
+                  className={`flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-mono transition ${
+                    layersEnabled
+                      ? 'border-accent text-accent bg-accent/10 font-semibold'
+                      : 'border-line/60 text-muted hover:text-ink hover:border-line'
+                  }`}
+                >
+                  <Layers className="w-3 h-3" />
+                  Weekly layers
+                </button>
+              )}
+              {focusMode === 'site' && (
+                <button
+                  type="button"
+                  aria-pressed={clipEnabled}
+                  onClick={() => setClipEnabled((v) => !v)}
+                  className={`flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-mono transition ${
+                    clipEnabled
+                      ? 'border-accent text-accent bg-accent/10 font-semibold'
+                      : 'border-line/60 text-muted hover:text-ink hover:border-line'
+                  }`}
+                >
+                  <Scissors className="w-3 h-3" />
+                  Section cut
+                </button>
+              )}
             </>
           ) : (
             parts.filter((p) => present[p.key]).map((p) => (
@@ -567,6 +756,31 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
             {model.chip}
           </span>
         )}
+        {status === 'ready' && isEarthworks && focusMode === 'site' && clipEnabled && clipStats && (
+          <span className="absolute bottom-2 left-2 bg-ink/85 text-white text-[10px] font-mono px-2.5 py-1 rounded pointer-events-none">
+            {clipStats.axis === 'y' ? (
+              <>
+                Depth Slice: <b>{clipStats.coordM.toFixed(2)} m</b> · {clipStats.belowPct}% pit floor deeper · Max {clipStats.minElevM.toFixed(2)} m
+              </>
+            ) : (
+              <>
+                Section {clipStats.axis === 'x' ? 'E–W' : 'N–S'}:{' '}
+                <b>
+                  {clipStats.coordM >= 0 ? '+' : ''}
+                  {clipStats.coordM.toFixed(1)} m
+                </b>
+                {clipStats.activeLayerCount > 0 ? ` · ${clipStats.activeLayerCount} wk layers` : ''}
+                {clipStats.sampleCount > 0 ? (
+                  <>
+                    {' '}· Floor {clipStats.minElevM.toFixed(2)} m to {clipStats.maxElevM.toFixed(2)} m (Avg {clipStats.avgElevM.toFixed(2)} m) · Span {clipStats.spanM.toFixed(1)} m
+                  </>
+                ) : (
+                  ' · Outside pit floor'
+                )}
+              </>
+            )}
+          </span>
+        )}
         {status === 'ready' && isEarthworks && focusStats && (
           <span className="absolute bottom-2 left-2 bg-ink/85 text-white text-[10px] font-mono px-2.5 py-1 rounded pointer-events-none">
             {focusStats.mode === 'cut' ? 'Weekly Cut' : 'Weekly Fill'}: <b>{focusStats.volumeM3.toLocaleString()} m³</b> · Min {focusStats.minM.toFixed(2)} m · Avg {focusStats.avgM.toFixed(2)} m · Max {focusStats.maxM.toFixed(2)} m
@@ -589,6 +803,167 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
           </div>
         )}
       </div>
+      {isEarthworks && focusMode === 'site' && layersEnabled && week >= 2 && (
+        <div
+          aria-label="Weekly excavation layers controls"
+          className="space-y-2 rounded-lg border border-line bg-canvas/80 px-3 py-2 text-[11px] font-mono"
+        >
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="text-muted font-semibold uppercase tracking-wider text-[10px]">
+              Explode
+            </span>
+            <input
+              type="range"
+              aria-label="Explode weekly excavation layers"
+              min={0}
+              max={1}
+              step={0.01}
+              value={explodeFactor}
+              onChange={(e) => setExplodeFactor(parseFloat(e.target.value))}
+              className="flex-1 min-w-[140px] accent-accent cursor-pointer"
+            />
+            <span className="w-16 text-right text-ink tabular-nums">
+              {explodeFactor <= 0.01 ? 'Stacked' : `${Math.round(explodeFactor * 100)}%`}
+            </span>
+            <div className="inline-flex rounded border border-line bg-panel p-0.5">
+              <button
+                type="button"
+                onClick={() => setExplodeFactor(0)}
+                className={`px-2 py-0.5 rounded text-[10px] transition ${
+                  explodeFactor <= 0.01 ? 'bg-accent text-white font-semibold' : 'text-muted hover:text-ink'
+                }`}
+              >
+                Stack
+              </button>
+              <button
+                type="button"
+                onClick={() => setExplodeFactor(0.55)}
+                className={`px-2 py-0.5 rounded text-[10px] transition ${
+                  explodeFactor > 0.01 ? 'bg-accent text-white font-semibold' : 'text-muted hover:text-ink'
+                }`}
+              >
+                Explode
+              </button>
+            </div>
+          </div>
+
+          {layerSummary.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-line/60">
+              <span className="text-[10px] text-muted mr-1">Excavated slabs:</span>
+              {layerSummary.map((l) => {
+                const visible = !hiddenWeeks[l.week];
+                return (
+                  <button
+                    key={l.week}
+                    type="button"
+                    aria-pressed={visible}
+                    title={`${l.code}${l.date ? ` (${l.date})` : ''} — ${l.volumeM3.toLocaleString()} m³ removed`}
+                    onClick={() =>
+                      setHiddenWeeks((prev) => ({
+                        ...prev,
+                        [l.week]: !prev[l.week],
+                      }))
+                    }
+                    className={`px-2 py-0.5 rounded border text-[10px] transition ${
+                      visible
+                        ? 'border-line text-ink bg-panel font-semibold hover:border-accent/60'
+                        : 'border-line/40 text-muted bg-canvas opacity-50 line-through'
+                    }`}
+                  >
+                    {l.code}
+                  </button>
+                );
+              })}
+              {Object.values(hiddenWeeks).some(Boolean) && (
+                <button
+                  type="button"
+                  onClick={() => setHiddenWeeks({})}
+                  className="px-2 py-0.5 rounded border border-line/60 text-[10px] text-accent hover:bg-accent/10 transition"
+                >
+                  Show all
+                </button>
+              )}
+            </div>
+          )}
+        </div>
+      )}
+      {isEarthworks && focusMode === 'site' && clipEnabled && (
+        <div
+          aria-label="Section clipping plane controls"
+          className="flex flex-wrap items-center gap-2.5 rounded-lg border border-line bg-canvas/80 px-3 py-2 text-[11px] font-mono"
+        >
+          <div className="inline-flex rounded border border-line bg-panel p-0.5">
+            {[
+              { id: 'x', label: 'E–W' },
+              { id: 'z', label: 'N–S' },
+              { id: 'y', label: 'Depth' },
+            ].map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                aria-pressed={clipAxis === opt.id}
+                onClick={() => setClipAxis(opt.id)}
+                className={`px-2 py-0.5 rounded text-[11px] transition ${
+                  clipAxis === opt.id
+                    ? 'bg-accent text-white font-semibold'
+                    : 'text-muted hover:text-ink'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-1 min-w-[160px] items-center gap-2">
+            <input
+              type="range"
+              aria-label="Clipping plane position"
+              min={0.02}
+              max={0.98}
+              step={0.005}
+              value={clipFraction}
+              onChange={(e) => setClipFraction(parseFloat(e.target.value))}
+              className="flex-1 accent-accent cursor-pointer"
+            />
+            <span className="w-14 text-right text-ink tabular-nums">
+              {clipStats
+                ? clipStats.axis === 'y'
+                  ? `${clipStats.coordM.toFixed(2)}m`
+                  : `${clipStats.coordM >= 0 ? '+' : ''}${clipStats.coordM.toFixed(1)}m`
+                : `${Math.round(clipFraction * 100)}%`}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setClipFlipped((v) => !v)}
+              aria-pressed={clipFlipped}
+              title="Flip kept side of section plane"
+              className={`flex items-center gap-1 px-2 py-1 rounded border transition ${
+                clipFlipped
+                  ? 'border-accent text-accent bg-accent/10 font-semibold'
+                  : 'border-line text-ink bg-panel hover:border-accent/60'
+              }`}
+            >
+              <ArrowLeftRight className="w-3 h-3" />
+              Flip
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setClipFraction(0.5);
+                setClipFlipped(false);
+              }}
+              title="Re-center section plane"
+              className="flex items-center gap-1 px-2 py-1 rounded border border-line text-muted bg-panel hover:text-ink transition"
+            >
+              <RotateCcw className="w-3 h-3" />
+              Reset
+            </button>
+          </div>
+        </div>
+      )}
       <p className="text-[11px] font-mono text-muted">
         {zone === 'huntington'
           ? 'Drag to rotate, scroll to zoom. Optical earthworks model (MoGe-2 depth, wall-toe anchored); volumes are estimates within the stated confidence band.'

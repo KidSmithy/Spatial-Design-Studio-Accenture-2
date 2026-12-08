@@ -19,6 +19,9 @@ Idempotently uploads all Zone 1 verified assets to Google Cloud Storage:
 """
 from __future__ import annotations
 
+import argparse
+import base64
+import hashlib
 import mimetypes
 import shutil
 import sys
@@ -40,18 +43,29 @@ HF_DIR = OPT_ROOT / "heightfields"
 CLEAN_DIR = OPT_ROOT / "clean_plates"
 MANIFEST_JSON = HF_DIR / "milestones_manifest.json"
 GLB_DIR = CIVIL_ROOT / "glb"
+V3_GLB_DIR = CIVIL_ROOT / "v3_maquette" / "glb"
 WEB_JPG_DIR = CIVIL_ROOT / "renders" / "web_jpg"
 FE_RENDER_DIR = PROJECT_ROOT / "frontend" / "public" / "model-renders" / "civil"
 
 
-def upload_blob(bucket, local_path: Path, gcs_key: str, force_ctype: str | None = None) -> str:
+def _local_md5_b64(path: Path) -> str:
+    h = hashlib.md5()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            h.update(chunk)
+    return base64.b64encode(h.digest()).decode("ascii")
+
+
+def upload_blob(bucket, local_path: Path, gcs_key: str, force_ctype: str | None = None, force: bool = False) -> str:
     if not local_path.exists():
         raise FileNotFoundError(f"Missing local input file for GCS seed: {local_path}")
     blob = bucket.blob(gcs_key)
     size = local_path.stat().st_size
-    if blob.exists() and blob.size == size:
-        print(f"  [GCS exists] {gcs_key} ({size:,} B)", flush=True)
-        return "exists"
+    if not force and blob.exists():
+        blob.reload()
+        if blob.size == size and blob.md5_hash == _local_md5_b64(local_path):
+            print(f"  [GCS exists] {gcs_key} ({size:,} B)", flush=True)
+            return "exists"
     ctype = force_ctype or mimetypes.guess_type(local_path.name)[0] or "application/octet-stream"
     blob.upload_from_filename(str(local_path), content_type=ctype)
     print(f"  [GCS upload] {gcs_key} ({size:,} B)", flush=True)
@@ -59,6 +73,9 @@ def upload_blob(bucket, local_path: Path, gcs_key: str, force_ctype: str | None 
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Seed Zone 1 (civil) verified assets to GCS & frontend renders")
+    parser.add_argument("--force", action="store_true", help="Force re-upload all blobs even if MD5 matches")
+    args = parser.parse_args()
     bm_jsons = sorted(BM_DIR.glob("*.json"))
     if not bm_jsons:
         raise FileNotFoundError(f"No benchmark JSON found in {BM_DIR}")
@@ -77,6 +94,9 @@ def main() -> None:
     for w in range(1, 10):
         code = f"W{w:02d}"
         uploads.append((GLB_DIR / f"week{w}.glb", f"models/civil/week{w}.glb", "model/gltf-binary"))
+        v3_glb = V3_GLB_DIR / f"week{w}.glb"
+        if v3_glb.exists():
+            uploads.append((v3_glb, f"models/civil/v3/week{w}.glb", "model/gltf-binary"))
         uploads.append((HF_DIR / f"pit_mask_{code}.npy", f"{vol_prefix}/heightfields/pit_mask_{code}.npy", "application/octet-stream"))
         uploads.append((HF_DIR / f"{code}_fused_heightfield.npy", f"{vol_prefix}/heightfields/{code}_fused_heightfield.npy", "application/octet-stream"))
         uploads.append((HF_DIR / f"{code}_mapanything_heightfield.npy", f"{vol_prefix}/heightfields/{code}_mapanything_heightfield.npy", "application/octet-stream"))
@@ -88,7 +108,7 @@ def main() -> None:
     print(f"[GCS Seed] Syncing {len(uploads)} Zone 1 (civil) files to gs://{bucket.name}/ ...", flush=True)
     n_up = 0
     for local_p, key, ctype in uploads:
-        st = upload_blob(bucket, local_p, key, force_ctype=ctype)
+        st = upload_blob(bucket, local_p, key, force_ctype=ctype, force=args.force)
         if st == "uploaded":
             n_up += 1
 

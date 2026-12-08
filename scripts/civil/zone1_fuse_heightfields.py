@@ -45,6 +45,7 @@ OPT_ROOT = PROJECT_ROOT / "blender_soilworks" / "civil_dual_optical"
 CLEAN_DIR = OPT_ROOT / "clean_plates"
 CAL_DIR = OPT_ROOT / "calibration"
 RAW_DIR = OPT_ROOT / "raw_depths_dual"
+VEH_DIR = OPT_ROOT / "vehicle_masks"
 HF_DIR = OPT_ROOT / "heightfields"
 DIAG_DIR = OPT_ROOT / "diagnostics"
 
@@ -61,21 +62,48 @@ MILESTONES = [
 ]
 
 
-def reject_rig_and_canopy_spikes(grid: np.ndarray, pit_mask: np.ndarray) -> np.ndarray:
-    """Mask above-grade rig/crane/tree spikes inside pit_mask and return cleaned grid (with NaNs at masked cells)."""
+def load_vehicle_depth_mask(code: str, cam: str) -> np.ndarray | None:
+    """Load dilated SAM 2.1 vehicle/clutter depth-exclusion mask if present (W07-W09)."""
+    p = VEH_DIR / f"{code}_{cam}_vehicle_depth_mask.png"
+    if not p.exists():
+        return None
+    m = cv2.imread(str(p), cv2.IMREAD_GRAYSCALE)
+    return (m > 127) if m is not None else None
+
+
+def reject_rig_and_canopy_spikes(
+    grid: np.ndarray,
+    pit_mask: np.ndarray,
+    z_prev: np.ndarray | None = None,
+    pit_mask_prev: np.ndarray | None = None,
+) -> np.ndarray:
+    """Mask above-grade rig/crane/tree spikes (and residual W07-W09 vehicle rises) inside pit_mask."""
     out = grid.copy()
     # Any cell inside the pit above +0.35 m is a drilling rig, crane boom, or tree canopy
     spike = pit_mask & np.isfinite(out) & (out > 0.35)
     out[spike] = np.nan
 
-    # Also detect sharp isolated positive bumps (> +0.85 m above local 7x7 median)
+    # Detect isolated positive bumps above local median
     valid = np.isfinite(out)
     if np.any(valid):
         med_fill = float(np.nanmedian(out))
         tmp = np.where(valid, out, med_fill).astype(np.float32)
-        loc_med = cv2.medianBlur(tmp, 5)
-        iso = pit_mask & valid & ((out - loc_med) > 0.85)
-        out[iso] = np.nan
+        if z_prev is not None:
+            # W07-W09: wider 11x11 (~6 m) pure-NumPy median catches truck/rig chassis widths below grade
+            pad = np.pad(tmp, 5, mode="edge")
+            win = np.lib.stride_tricks.sliding_window_view(pad, (11, 11))
+            loc_med = np.median(win, axis=(-2, -1)).astype(np.float32)
+            iso = pit_mask & valid & ((out - loc_med) > 0.55)
+            out[iso] = np.nan
+            # Also reject sharp unmasked positive rises vs clean prior week inside prior pit footprint
+            if pit_mask_prev is not None:
+                rise = pit_mask_prev & np.isfinite(out) & ((out - z_prev) > 0.65)
+                out[rise] = np.nan
+        else:
+            # Preserve exact W01-W06 behavior
+            loc_med = cv2.medianBlur(tmp, 5)
+            iso = pit_mask & valid & ((out - loc_med) > 0.85)
+            out[iso] = np.nan
     return out
 
 
@@ -111,6 +139,10 @@ def fuse_model_for_week(
     img2_bgr: np.ndarray | None,
     g1_w01_ref: np.ndarray | None = None,
     fixed_c1_ab: Tuple[float, float] | None = None,
+    veh_mask_c1: np.ndarray | None = None,
+    veh_mask_c2: np.ndarray | None = None,
+    z_prev_clean: np.ndarray | None = None,
+    pit_mask_prev: np.ndarray | None = None,
 ) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     bounds = cal["site_bounds_m"]
     gs = cal["grid_spec"]
@@ -129,9 +161,12 @@ def fuse_model_for_week(
         d1_anc = anchor_depth_map(
             d1_raw, d0_c1, Xw0_c1, Yw0_c1, rays_c1,
             x_min, x_max, y_min, y_max, anchor_cps, "cam1",
+            exclude_mask=veh_mask_c1,
             fixed_ab=(fixed_c1_ab if w <= 3 else None),
         )
-    g1_raw, cnt1 = backproject_grid(d1_anc, rays_c1, x_min, x_max, y_min, y_max, nx, ny)
+    g1_raw, cnt1 = backproject_grid(
+        d1_anc, rays_c1, x_min, x_max, y_min, y_max, nx, ny, exclude_mask=veh_mask_c1
+    )
     if w <= 3 and g1_w01_ref is not None:
         # Differential height vs W01 bare flat site cancels single-camera pitch tilt
         g1 = np.where(np.isfinite(g1_raw) & np.isfinite(g1_w01_ref), g1_raw - g1_w01_ref, g1_raw)
@@ -139,19 +174,21 @@ def fuse_model_for_week(
         g1 = np.clip(g1, -2.0, 0.15)
     else:
         g1 = g1_raw.copy()
-    g1 = reject_rig_and_canopy_spikes(g1, pit_mask)
+    g1 = reject_rig_and_canopy_spikes(g1, pit_mask, z_prev=z_prev_clean, pit_mask_prev=pit_mask_prev)
 
     agreement = np.full((ny, nx), np.nan, dtype=np.float32)
 
     if f"{key_prefix}_cam2_depth" in npz.files and img2_bgr is not None:
         c2_excl = canopy_mask_cam2(img2_bgr)
+        if veh_mask_c2 is not None:
+            c2_excl = c2_excl | veh_mask_c2
         d2_raw = npz[f"{key_prefix}_cam2_depth"]
         d2_anc = anchor_depth_map(
             d2_raw, d0_c2, Xw0_c2, Yw0_c2, rays_c2,
             x_min, x_max, y_min, y_max, anchor_cps, "cam2", exclude_mask=c2_excl
         )
         g2, cnt2 = backproject_grid(d2_anc, rays_c2, x_min, x_max, y_min, y_max, nx, ny, exclude_mask=c2_excl)
-        g2 = reject_rig_and_canopy_spikes(g2, pit_mask)
+        g2 = reject_rig_and_canopy_spikes(g2, pit_mask, z_prev=z_prev_clean, pit_mask_prev=pit_mask_prev)
 
         both = np.isfinite(g1) & np.isfinite(g2)
         agreement[both] = np.abs(g1[both] - g2[both])
@@ -166,19 +203,26 @@ def fuse_model_for_week(
     else:
         g_fused = g1
 
-    # Inpaint occluded holes (e.g. under rig/canopy) cleanly
+    # Reconstruct double-occluded holes (e.g. directly beneath drilling rig tracks / crane chassis)
     miss = (~np.isfinite(g_fused)).astype(np.uint8)
     if np.any(miss):
-        med = float(np.nanmedian(g_fused[pit_mask])) if np.any(np.isfinite(g_fused[pit_mask])) else -1.0
-        g_fill = np.where(np.isfinite(g_fused), g_fused, med).astype(np.float32)
-        g_fused = cv2.inpaint(g_fill, miss, 4, cv2.INPAINT_TELEA)
+        if z_prev_clean is not None:
+            # Smooth temporal delta-blending anchored to prior clean surface (W06 / W_{t-1}):
+            # preserves stepped bench geometry under parked machinery while keeping real cuts outside.
+            valid = np.isfinite(g_fused)
+            delta = np.where(valid, g_fused - z_prev_clean, 0.0).astype(np.float32)
+            delta_fill = cv2.inpaint(delta, miss, 6, cv2.INPAINT_TELEA)
+            delta_fill = cv2.GaussianBlur(delta_fill, (5, 5), 1.2)
+            g_fused = np.where(valid, g_fused, z_prev_clean + delta_fill).astype(np.float32)
+        else:
+            med = float(np.nanmedian(g_fused[pit_mask])) if np.any(np.isfinite(g_fused[pit_mask])) else -1.0
+            g_fill = np.where(np.isfinite(g_fused), g_fused, med).astype(np.float32)
+            g_fused = cv2.inpaint(g_fill, miss, 4, cv2.INPAINT_TELEA)
 
     # Light spatial smoothing inside pit to suppress single-pixel noise while keeping benches crisp
     g_smooth = cv2.GaussianBlur(g_fused.astype(np.float32), (3, 3), 0.7)
 
     # Clamp everything outside pit_mask (outer apron & central oak terrace) to Z = 0.0 m
-    # with a 1-pixel soft rim blend
-    rim = cv2.dilate(pit_mask.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
     g_final = np.where(pit_mask, np.clip(g_smooth, -5.5, 0.2), 0.0).astype(np.float32)
     # On W01 (initial bare site before bulk cut), exact zero datum baseline
     if w == 1:
@@ -322,6 +366,13 @@ def main() -> None:
     c1_ab_pri = fit_cam1_ab_median("moge2", d0_c1, Xw0_c1, Yw0_c1, rays_c1, bounds["x_min"], bounds["x_max"], bounds["y_min"], bounds["y_max"], anchor_cps)
     c1_ab_sec = fit_cam1_ab_median("mapanything_mv", d0_c1, Xw0_c1, Yw0_c1, rays_c1, bounds["x_min"], bounds["x_max"], bounds["y_min"], bounds["y_max"], anchor_cps)
 
+    # Snapshot pre-existing W07..W09 heightfields (if any) for before/after diagnostic comparison
+    z_before: Dict[str, np.ndarray] = {}
+    for w_old in (7, 8, 9):
+        p_old = HF_DIR / f"W0{w_old}_fused_heightfield.npy"
+        if p_old.exists():
+            z_before[f"W0{w_old}"] = np.load(str(p_old)).astype(np.float32)
+
     for m_idx, _, _ in MILESTONES:
         code = f"W{m_idx:02d}"
         npz = np.load(str(RAW_DIR / f"{code}_depths.npz"))
@@ -329,17 +380,26 @@ def main() -> None:
         img2 = cv2.imread(str(p2)) if p2.exists() else None
 
         wm = weekly_masks[code]
+        vm_c1 = load_vehicle_depth_mask(code, "cam1") if m_idx >= 7 else None
+        vm_c2 = load_vehicle_depth_mask(code, "cam2") if m_idx >= 7 else None
+        prev_code = f"W{m_idx - 1:02d}"
+        zp_prev = z_pri[prev_code] if m_idx >= 7 else None
+        zs_prev = z_sec[prev_code] if m_idx >= 7 else None
+        wm_prev = weekly_masks[prev_code] if m_idx >= 7 else None
+
         zp, agree, raw1_p = fuse_model_for_week(
             m_idx, "moge2", npz, cal,
             rays_c1, d0_c1, Xw0_c1, Yw0_c1,
             rays_c2, d0_c2, Xw0_c2, Yw0_c2,
-            anchor_cps, wm, img2, g1_w01_ref=w01_ref_pri, fixed_c1_ab=c1_ab_pri
+            anchor_cps, wm, img2, g1_w01_ref=w01_ref_pri, fixed_c1_ab=c1_ab_pri,
+            veh_mask_c1=vm_c1, veh_mask_c2=vm_c2, z_prev_clean=zp_prev, pit_mask_prev=wm_prev,
         )
         zs, _, raw1_s = fuse_model_for_week(
             m_idx, "mapanything_mv", npz, cal,
             rays_c1, d0_c1, Xw0_c1, Yw0_c1,
             rays_c2, d0_c2, Xw0_c2, Yw0_c2,
-            anchor_cps, wm, img2, g1_w01_ref=w01_ref_sec, fixed_c1_ab=c1_ab_sec
+            anchor_cps, wm, img2, g1_w01_ref=w01_ref_sec, fixed_c1_ab=c1_ab_sec,
+            veh_mask_c1=vm_c1, veh_mask_c2=vm_c2, z_prev_clean=zs_prev, pit_mask_prev=wm_prev,
         )
         z_pri[code] = zp
         z_sec[code] = zs
@@ -404,6 +464,44 @@ def main() -> None:
         writer.writerows(rows)
 
     render_9week_audit_sheet(rows, z_pri, cal, pit_mask, weekly_masks, DIAG_DIR / "zone1_9week_depth_audit.png")
+
+    # Render Before vs After diagnostic for W07-W09 vehicle removal if prior heightfields existed
+    if len(z_before) == 3:
+        pw, ph = 420, 260
+        hdr_h = 30
+        row_h = ph + hdr_h + 6
+        cmp = np.full((46 + 3 * row_h, pw * 3 + 8, 3), 18, dtype=np.uint8)
+        cv2.putText(
+            cmp,
+            "Zone 1 W07-W09 Vehicle Removal DEM Diff (Left: Before | Center: After SAM 2.1 | Right: Removed Mound Height)",
+            (14, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.56, (240, 244, 248), 2, cv2.LINE_AA
+        )
+        for idx, code in enumerate(("W07", "W08", "W09")):
+            y0 = 46 + idx * row_h
+            fy = y0 + hdr_h
+            zb = z_before[code]
+            za = z_pri[code]
+            wm = weekly_masks[code]
+            removed = np.maximum(zb - za, 0.0)
+            cv2.rectangle(cmp, (0, y0), (cmp.shape[1], y0 + hdr_h), (30, 34, 42), -1)
+            cv2.putText(
+                cmp,
+                f"{code} | Before >=0m cells: {int((zb[wm] >= 0.0).sum())} -> After >=0m cells: {int((za[wm] >= 0.0).sum())} | Max mound removed: {float(removed[wm].max()):.2f} m",
+                (12, y0 + 20), cv2.FONT_HERSHEY_SIMPLEX, 0.48, (150, 225, 255), 1, cv2.LINE_AA
+            )
+            for col_i, arr in enumerate((zb, za)):
+                zn = np.clip((arr - (-3.5)) / (0.2 - (-3.5)), 0.0, 1.0)
+                cm = cv2.applyColorMap((zn[::-1, :] * 255.0).astype(np.uint8), cv2.COLORMAP_TURBO)
+                cm[~pit_mask[::-1, :]] = (24, 26, 30)
+                cm[pit_mask[::-1, :] & (~wm[::-1, :])] = (48, 52, 58)
+                cmp[fy : fy + ph, col_i * (pw + 4) : col_i * (pw + 4) + pw] = cv2.resize(cm, (pw, ph), interpolation=cv2.INTER_NEAREST)
+            # Removed mound heatmap (0m..2.0m)
+            rn = np.clip(removed[::-1, :] / 1.8, 0.0, 1.0)
+            rcm = cv2.applyColorMap((rn * 255.0).astype(np.uint8), cv2.COLORMAP_INFERNO)
+            rcm[~wm[::-1, :]] = (24, 26, 30)
+            cmp[fy : fy + ph, 2 * (pw + 4) : 2 * (pw + 4) + pw] = cv2.resize(rcm, (pw, ph), interpolation=cv2.INTER_NEAREST)
+        cv2.imwrite(str(DIAG_DIR / "zone1_w07_w09_vehicle_removal_diff.png"), cmp)
+
     print(f"\n[DONE] Fused heightfields, manifest, CSV & 9-week audit saved under {OPT_ROOT}")
 
 

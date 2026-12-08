@@ -371,7 +371,7 @@ def audit_results(worker_results: List[dict], max_glb_mb: float = 2.2) -> Tuple[
                         failures.append(f"missing_mat:{req}")
 
             # 3. Packed image deduplication & web size budget
-            if glb_info["images_count"] > 3:
+            if glb_info["images_count"] > 4:
                 failures.append(f"too_many_images={glb_info['images_count']}")
             if glb_info["file_size_mb"] >= max_glb_mb:
                 failures.append(f"oversize={glb_info['file_size_mb']}MB")

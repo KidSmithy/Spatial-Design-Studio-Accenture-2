@@ -76,11 +76,15 @@ function StagePane({ week, label, date }) {
 }
 
 // Side-by-side earthworks models: the week 1 baseline (bare site) next to the week selected above.
-export default function CivilStageViewer({ milestoneDate, milestoneWeek, milestones = [] }) {
-  const [leftMode, setLeftMode] = useState('first'); // left pane: first week or the previous week
+export default function CivilStageViewer({ milestoneDate, milestoneWeek, milestones = [], mode = 'week', previousMilestone }) {
+  const [leftMode, setLeftMode] = useState('first'); // left pane: first week or the previous period
+  const isMonth = mode === 'month';
   const dateOfWeek = (w) => milestones.find((m) => m.week === w)?.date;
   const current = Math.min(Math.max(Number(milestoneWeek) || 1, 1), WEEKS);
-  const leftWeek = leftMode === 'previous' ? Math.max(1, current - 1) : 1;
+  const previousWeek = Number(previousMilestone?.week) || null;
+  const previousDisabled = !previousWeek || previousWeek >= current;
+  const showPrevious = leftMode === 'previous' && !previousDisabled;
+  const leftWeek = showPrevious ? Math.max(1, Math.min(previousWeek, current - 1)) : 1;
   useEffect(() => {
     import('@google/model-viewer');
   }, []);
@@ -97,10 +101,10 @@ export default function CivilStageViewer({ milestoneDate, milestoneWeek, milesto
         </span>
       </div>
 
-      <CompareToggle value={leftMode} onChange={setLeftMode} previousDisabled={current <= 1} />
+      <CompareToggle value={leftMode} onChange={setLeftMode} previousDisabled={previousDisabled} firstLabel="First week" previousLabel={isMonth ? 'Month earlier' : 'Week earlier'} />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <StagePane week={leftWeek} label={leftMode === 'previous' ? `Week ${leftWeek} (previous)` : 'Week 1 (baseline)'} date={dateOfWeek(leftWeek)} />
+        <StagePane week={leftWeek} label={showPrevious ? `Week ${leftWeek} (${isMonth ? 'month' : 'week'} earlier)` : 'Week 1 (baseline)'} date={dateOfWeek(leftWeek)} />
         <StagePane week={current} label={`Week ${milestoneWeek ?? '?'}`} date={milestoneDate} />
       </div>
 

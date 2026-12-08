@@ -42,6 +42,7 @@ HUNT_AI_DIR = HUNTINGTON_ROOT / "ai_boundary"
 HUNT_PIT_MASK_PATH = HUNT_AI_DIR / "pit_mask_b2_patched.npy"
 HUNT_AI_JSON_PATH = HUNT_AI_DIR / "zone4_ai_boundary.json"
 HUNT_WORLD_NPZ_PATH = HUNT_AI_DIR / "zone4_world_masks.npz"
+HUNT_BBOX_CANDIDATES_NPZ = HUNT_AI_DIR / "zone4_m09_m11_bbox_candidates.npz"
 
 
 def clear_scene_clean() -> None:
@@ -413,6 +414,302 @@ def _build_huntington_masked_terrain_solid(
     return obj, volume_m3, non_manifold
 
 
+def _trim_huntington_vertex_mask(mask: np.ndarray, vis_z0: Optional[np.ndarray], border: int = 3) -> np.ndarray:
+    """Clips a Huntington (85x81) vertex mask to visible in-frame cells, leaving a clean `border`-cell 0m tabletop rim."""
+    out = mask.astype(bool).copy()
+    if vis_z0 is not None and vis_z0.shape == out.shape:
+        out &= vis_z0.astype(bool)
+    if border > 0:
+        b = int(border)
+        out[:b, :] = False
+        out[-b:, :] = False
+        out[:, :b] = False
+        out[:, -b:] = False
+    return out
+
+
+def _compute_huntington_progressive_shaved_series(
+    manifest: dict,
+    master_pit_v: np.ndarray,
+    t2_v_by_code: Dict[str, np.ndarray],
+) -> Dict[int, np.ndarray]:
+    """
+    1-Master-Block Progressive Shaving Sequence (M01..M11):
+      - Starts at M01 with a flat Z = 0.0m solid earth block (40.0m x 42.19m).
+      - Each week k = 2..11 strictly shaves downward from Week k-1 inside its active mask
+        (Z_k = min(Z_{k-1}, Z_raw_k)), keeping the outer tabletop pinned flat at Z = 0.0m.
+      - For M09..M11, North pit vertices outside the approved T2 South mask freeze at M08.
+    """
+    milestones = sorted(manifest["milestones"], key=lambda m: int(m["milestone_index"]))
+    ny, nx = master_pit_v.shape
+    Z_prev = np.zeros((ny, nx), dtype=np.float64)
+    series: Dict[int, np.ndarray] = {}
+    for m in milestones:
+        idx = int(m["milestone_index"])
+        code = m["code"]
+        Z_raw = np.flipud(np.load(m["heightfield_npy"]).astype(np.float64))
+        if idx == 1:
+            Z_cur = np.zeros((ny, nx), dtype=np.float64)
+        else:
+            active_v = t2_v_by_code.get(code, master_pit_v) if idx >= 9 else master_pit_v
+            Z_cur = Z_prev.copy()
+            Z_cur[active_v] = np.minimum(Z_prev[active_v], Z_raw[active_v])
+            Z_cur[~master_pit_v] = 0.0
+        series[idx] = Z_cur
+        Z_prev = Z_cur
+    return series
+
+
+def _build_huntington_tabletop_shaved_solid(
+    name: str,
+    Z: np.ndarray,
+    master_pit_v: np.ndarray,
+    active_v: np.ndarray,
+    site_w: float,
+    site_l: float,
+    base_z: float,
+    mat_top_photo: bpy.types.Material,
+    mat_cutaway_earth: bpy.types.Material,
+    mat_bottom: bpy.types.Material,
+    mat_grade_surround: bpy.types.Material,
+    mat_pit_drop_wall: bpy.types.Material,
+    mat_frozen_m08: Optional[bpy.types.Material],
+    col: bpy.types.Collection,
+) -> Tuple[bpy.types.Object, float, int]:
+    """
+    Single watertight 40.0m x 42.19m tabletop earthworks diorama solid (Z=0m surround,
+    carved pit interior punched cleanly down to Z_shaved, stratified outer cutaway walls,
+    clean matte pit drop walls with zero barcode texture stretching, and frozen M08 bare-earth
+    texture on the completed North pit floor in M09-M11).
+    """
+    ny, nx = Z.shape
+    xs = np.linspace(-site_w / 2.0, site_w / 2.0, nx)
+    ys = np.linspace(site_l / 2.0, -site_l / 2.0, ny)
+    depth_span = max(abs(base_z), 1e-4)
+
+    bm = bmesh.new()
+    uv_layer = bm.loops.layers.uv.new("UVMap")
+
+    top_verts = [[None] * nx for _ in range(ny)]
+    bot_verts = [[None] * nx for _ in range(ny)]
+    for r in range(ny):
+        for c in range(nx):
+            x, y = float(xs[c]), float(ys[r])
+            top_verts[r][c] = bm.verts.new((x, y, float(Z[r, c])))
+            bot_verts[r][c] = bm.verts.new((x, y, float(base_z)))
+
+    bm.verts.ensure_lookup_table()
+
+    for r in range(ny - 1):
+        v0 = 1.0 - r / (ny - 1)
+        v1 = 1.0 - (r + 1) / (ny - 1)
+        for c in range(nx - 1):
+            u0 = c / (nx - 1)
+            u1 = (c + 1) / (nx - 1)
+            f = bm.faces.new((top_verts[r + 1][c], top_verts[r + 1][c + 1], top_verts[r][c + 1], top_verts[r][c]))
+
+            in_master_cnt = (
+                int(master_pit_v[r, c])
+                + int(master_pit_v[r, c + 1])
+                + int(master_pit_v[r + 1, c])
+                + int(master_pit_v[r + 1, c + 1])
+            )
+            in_active_cnt = (
+                int(active_v[r, c])
+                + int(active_v[r, c + 1])
+                + int(active_v[r + 1, c])
+                + int(active_v[r + 1, c + 1])
+            )
+            zs_cell = (float(Z[r, c]), float(Z[r, c + 1]), float(Z[r + 1, c]), float(Z[r + 1, c + 1]))
+            cell_dz = max(zs_cell) - min(zs_cell)
+
+            if in_master_cnt == 0:
+                f.material_index = 3  # Clean muted architectural 0m tabletop surround
+                f.smooth = False
+            elif in_master_cnt < 4 and cell_dz > 0.35:
+                f.material_index = 4  # Clean matte steep pit drop wall (zero barcode texture stretch)
+                f.smooth = False
+            elif mat_frozen_m08 is not None and in_active_cnt < 4:
+                f.material_index = 5  # Frozen Week 8 clean bare-earth CCTV texture on North floor
+                f.smooth = True
+            else:
+                f.material_index = 0  # Live current-week sanitized CCTV photo on active pit floor
+                f.smooth = True
+
+            for loop, uv in zip(f.loops, [(u0, v1), (u1, v1), (u1, v0), (u0, v0)]):
+                loop[uv_layer].uv = uv
+
+    for r in range(ny - 1):
+        for c in range(nx - 1):
+            f = bm.faces.new((bot_verts[r][c], bot_verts[r][c + 1], bot_verts[r + 1][c + 1], bot_verts[r + 1][c]))
+            f.material_index = 2
+
+    def z_to_v(z_val: float) -> float:
+        return float(np.clip((z_val - base_z) / depth_span, 0.0, 1.0))
+
+    # 4 crisp straight outer diorama walls (0m -> -8m stratified earth cutaway)
+    for c in range(nx - 1):
+        u_r, u_l = 1.0 - c / (nx - 1), 1.0 - (c + 1) / (nx - 1)
+        vt0, vt1 = z_to_v(float(Z[0, c])), z_to_v(float(Z[0, c + 1]))
+        f = bm.faces.new((top_verts[0][c], top_verts[0][c + 1], bot_verts[0][c + 1], bot_verts[0][c]))
+        f.material_index = 1
+        for loop, uv in zip(f.loops, [(u_r, vt0), (u_l, vt1), (u_l, 0.0), (u_r, 0.0)]):
+            loop[uv_layer].uv = uv
+
+    for c in range(nx - 1):
+        u0, u1 = c / (nx - 1), (c + 1) / (nx - 1)
+        vt0, vt1 = z_to_v(float(Z[ny - 1, c])), z_to_v(float(Z[ny - 1, c + 1]))
+        f = bm.faces.new((top_verts[ny - 1][c + 1], top_verts[ny - 1][c], bot_verts[ny - 1][c], bot_verts[ny - 1][c + 1]))
+        f.material_index = 1
+        for loop, uv in zip(f.loops, [(u1, vt1), (u0, vt0), (u0, 0.0), (u1, 0.0)]):
+            loop[uv_layer].uv = uv
+
+    for r in range(ny - 1):
+        u0, u1 = r / (ny - 1), (r + 1) / (ny - 1)
+        vt0, vt1 = z_to_v(float(Z[r, 0])), z_to_v(float(Z[r + 1, 0]))
+        f = bm.faces.new((top_verts[r + 1][0], top_verts[r][0], bot_verts[r][0], bot_verts[r + 1][0]))
+        f.material_index = 1
+        for loop, uv in zip(f.loops, [(u1, vt1), (u0, vt0), (u0, 0.0), (u1, 0.0)]):
+            loop[uv_layer].uv = uv
+
+    for r in range(ny - 1):
+        u_r, u_l = 1.0 - r / (ny - 1), 1.0 - (r + 1) / (ny - 1)
+        vt0, vt1 = z_to_v(float(Z[r, nx - 1])), z_to_v(float(Z[r + 1, nx - 1]))
+        f = bm.faces.new((top_verts[r][nx - 1], top_verts[r + 1][nx - 1], bot_verts[r + 1][nx - 1], bot_verts[r][nx - 1]))
+        f.material_index = 1
+        for loop, uv in zip(f.loops, [(u_r, vt0), (u_l, vt1), (u_l, 0.0), (u_r, 0.0)]):
+            loop[uv_layer].uv = uv
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.edges.ensure_lookup_table()
+    non_manifold = sum(1 for e in bm.edges if not e.is_manifold)
+    volume_m3 = float(bm.calc_volume(signed=False))
+
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+
+    obj = bpy.data.objects.new(name, mesh)
+    obj.data.materials.append(mat_top_photo)
+    obj.data.materials.append(mat_cutaway_earth)
+    obj.data.materials.append(mat_bottom)
+    obj.data.materials.append(mat_grade_surround)
+    obj.data.materials.append(mat_pit_drop_wall)
+    if mat_frozen_m08 is not None:
+        obj.data.materials.append(mat_frozen_m08)
+    obj["volume_m3"] = round(volume_m3, 2)
+    obj["non_manifold_edges"] = non_manifold
+    link_to_collection(obj, col)
+    return obj, volume_m3, non_manifold
+
+
+def _build_huntington_north_deck_solid(
+    name: str,
+    deck_cells: np.ndarray,
+    site_w: float,
+    site_l: float,
+    z_top: float,
+    base_z: float,
+    mat_concrete_top: bpy.types.Material,
+    mat_concrete_wall: bpy.types.Material,
+    mat_bottom: bpy.types.Material,
+    col: bpy.types.Collection,
+) -> Tuple[Optional[bpy.types.Object], float, int]:
+    """
+    Watertight architectural matte concrete substructure block for M09-M11
+    (`master_collar_cells & ~south_open_pit`) rising near street grade (`z_top`)
+    so the ~5.5m vertical drop down to the South groundwork pit reads at true 1:1 scale.
+    """
+    nr, nc = deck_cells.shape
+    ny, nx = nr + 1, nc + 1
+    clean = deck_cells.copy()
+    # Keep large connected components (>= 25 cells) and remove diagonal pinches for 0 non-manifold edges
+    comps = _connected_components_4(clean)
+    filtered = np.zeros_like(clean, dtype=bool)
+    for comp in comps:
+        if len(comp) >= 25:
+            for r, c in comp:
+                filtered[r, c] = True
+    if not np.any(filtered):
+        return None, 0.0, 0
+    clean = _remove_diagonal_pinches(filtered, filtered.astype(np.float64))
+    # Eliminate any remaining checkerboard pinches strictly by dropping the lower-right corner
+    for _ in range(8):
+        changed = False
+        for r in range(nr - 1):
+            for c in range(nc - 1):
+                a, b_ = clean[r, c], clean[r, c + 1]
+                d, e = clean[r + 1, c], clean[r + 1, c + 1]
+                if a and e and (not b_) and (not d):
+                    clean[r + 1, c + 1] = False
+                    changed = True
+                elif b_ and d and (not a) and (not e):
+                    clean[r + 1, c] = False
+                    changed = True
+        if not changed:
+            break
+
+    xs = np.linspace(-site_w / 2.0, site_w / 2.0, nx)
+    ys = np.linspace(site_l / 2.0, -site_l / 2.0, ny)
+    X_s, Y_s = _smooth_active_xy_grid(clean, xs, ys, passes=2)
+
+    bm = bmesh.new()
+    top_v: Dict[Tuple[int, int], bmesh.types.BMVert] = {}
+    bot_v: Dict[Tuple[int, int], bmesh.types.BMVert] = {}
+
+    def get_tv(r: int, c: int):
+        k = (r, c)
+        if k not in top_v:
+            top_v[k] = bm.verts.new((float(X_s[r, c]), float(Y_s[r, c]), float(z_top)))
+        return top_v[k]
+
+    def get_bv(r: int, c: int):
+        k = (r, c)
+        if k not in bot_v:
+            bot_v[k] = bm.verts.new((float(X_s[r, c]), float(Y_s[r, c]), float(base_z)))
+        return bot_v[k]
+
+    for r in range(nr):
+        for c in range(nc):
+            if not clean[r, c]:
+                continue
+            f_top = bm.faces.new((get_tv(r + 1, c), get_tv(r + 1, c + 1), get_tv(r, c + 1), get_tv(r, c)))
+            f_top.material_index = 0
+            f_bot = bm.faces.new((get_bv(r, c), get_bv(r, c + 1), get_bv(r + 1, c + 1), get_bv(r + 1, c)))
+            f_bot.material_index = 2
+
+            if r == 0 or not clean[r - 1, c]:
+                f = bm.faces.new((get_tv(r, c), get_tv(r, c + 1), get_bv(r, c + 1), get_bv(r, c)))
+                f.material_index = 1
+            if r == nr - 1 or not clean[r + 1, c]:
+                f = bm.faces.new((get_tv(r + 1, c + 1), get_tv(r + 1, c), get_bv(r + 1, c), get_bv(r + 1, c + 1)))
+                f.material_index = 1
+            if c == 0 or not clean[r, c - 1]:
+                f = bm.faces.new((get_tv(r + 1, c), get_tv(r, c), get_bv(r, c), get_bv(r + 1, c)))
+                f.material_index = 1
+            if c == nc - 1 or not clean[r, c + 1]:
+                f = bm.faces.new((get_tv(r, c + 1), get_tv(r + 1, c + 1), get_bv(r + 1, c + 1), get_bv(r, c + 1)))
+                f.material_index = 1
+
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.edges.ensure_lookup_table()
+    nm = sum(1 for e in bm.edges if not e.is_manifold)
+    vol = float(bm.calc_volume(signed=False))
+
+    mesh = bpy.data.meshes.new(name)
+    bm.to_mesh(mesh)
+    bm.free()
+
+    obj = bpy.data.objects.new(name, mesh)
+    obj.data.materials.append(mat_concrete_top)
+    obj.data.materials.append(mat_concrete_wall)
+    obj.data.materials.append(mat_bottom)
+    obj["volume_m3"] = round(vol, 2)
+    obj["non_manifold_edges"] = nm
+    link_to_collection(obj, col)
+    return obj, vol, nm
+
+
 def _bilinear_sample_grid(Z: np.ndarray, xs: np.ndarray, ys: np.ndarray, x: float, y: float) -> float:
     """Bilinearly samples Z(x, y) supporting ascending xs and either ascending or descending ys."""
     ny, nx = Z.shape
@@ -689,8 +986,8 @@ def build_huntington_polygon_context(
         col=col,
     )
 
-    # Stand cleanly just outside the SW corner (exact Zone 1 Civil style!)
-    px, py = -17.5, -20.2
+    # Stand cleanly just outside the SW corner of the 40x42m tabletop diorama (0m flush with tabletop!)
+    px, py = -21.0, -21.4
     total_h = abs(base_z)
     make_box("DepthRuler_Pole", (px, py, base_z / 2.0), (0.20, 0.20, total_h + 0.2), mat_ai_rim, col)
     for z_tick in range(0, int(round(total_h)) + 1, 2):
@@ -1441,8 +1738,10 @@ def build_huntington_maquette(
     m_cur = next(m for m in manifest["milestones"] if m["milestone_index"] == milestone_idx)
     m_prev = next(m for m in manifest["milestones"] if m["milestone_index"] == max(1, milestone_idx - 1))
 
-    Z_cur = np.load(m_cur["heightfield_npy"]).astype(np.float64)
-    Z_prev = np.load(m_prev["heightfield_npy"]).astype(np.float64)
+    # huntington_moge2_prep.py saves row 0 = South (-hl) -> row ny-1 = North (+hl);
+    # flipud aligns row 0 = North (+hl) with pit_mask_b2_patched.npy, zone4_world_masks.npz, and raw_web.jpg.
+    Z_cur = np.flipud(np.load(m_cur["heightfield_npy"]).astype(np.float64))
+    Z_prev = np.flipud(np.load(m_prev["heightfield_npy"]).astype(np.float64))
     code, prev_code = m_cur["code"], m_prev["code"]
 
     tex_root = Path(tex_dir) if tex_dir else (HUNTINGTON_ROOT / "v3_maquette" / "textures")
@@ -1480,47 +1779,76 @@ def build_huntington_maquette(
 
     cams = setup_overcast_studio_and_cameras(col_studio)
 
-    # Load verified Patched Option B2 AI pit boundary (if present; falls back cleanly to rectangle)
+    # Load verified Patched Option B2 AI pit boundary & approved T2 South masks (M09-M11)
     use_carved_ai = HUNT_PIT_MASK_PATH.exists() and HUNT_AI_JSON_PATH.exists()
     pit_cells: Optional[np.ndarray] = None
     collar_cells: Optional[np.ndarray] = None
-    pit_rim_xy: List[List[float]] = []
+    master_pit_v: Optional[np.ndarray] = None
+    active_v: Optional[np.ndarray] = None
     if use_carved_ai:
         pit_mask_b2 = np.load(HUNT_PIT_MASK_PATH).astype(bool)
-        ai_meta = json.loads(HUNT_AI_JSON_PATH.read_text(encoding="utf-8"))
-        pit_rim_xy = ai_meta.get("pit_rim_world_xy_m", [])
         vis_z0 = None
         if HUNT_WORLD_NPZ_PATH.exists():
             with np.load(HUNT_WORLD_NPZ_PATH) as znpz:
                 if "vis_z0" in znpz:
                     vis_z0 = znpz["vis_z0"].astype(bool)
-        pit_cells, collar_cells = _build_huntington_collar_cells(
-            pit_mask_b2, vis_z0=vis_z0, dilate_iters=0, trim_synthetic_border=3
-        )
 
-    # 1. Pure Zone 1 Civil aesthetic: single flush gold AI rim + minimalist SW depth pole (no double shells!)
+        master_pit_v = _trim_huntington_vertex_mask(pit_mask_b2, vis_z0, border=3)
+        t2_v_by_code: Dict[str, np.ndarray] = {}
+        if HUNT_BBOX_CANDIDATES_NPZ.exists():
+            with np.load(HUNT_BBOX_CANDIDATES_NPZ) as cnpz:
+                for ck in ("M09", "M10", "M11"):
+                    if f"C_{ck}" in cnpz:
+                        t2_v_by_code[ck] = _trim_huntington_vertex_mask(cnpz[f"C_{ck}"].astype(bool), vis_z0, border=3)
+
+        # Compute strict 1-Master-Block progressive shaving series (Z_1 = 0m, Z_k = min(Z_{k-1}, Z_raw_k))
+        shaved_series = _compute_huntington_progressive_shaved_series(manifest, master_pit_v, t2_v_by_code)
+        Z_cur = shaved_series[milestone_idx]
+        Z_prev = shaved_series[max(1, milestone_idx - 1)]
+
+        active_v = t2_v_by_code.get(code, master_pit_v) if milestone_idx >= 9 else master_pit_v
+        pit_cells = active_v[:-1, :-1] & active_v[:-1, 1:] & active_v[1:, :-1] & active_v[1:, 1:]
+        pit_cells = _remove_diagonal_pinches(pit_cells, pit_cells.astype(np.float64))
+        collar_cells = pit_cells
+
+    # 1. Active AI Rim (traces full pit in M01-M08, shrinks to active South T2 groundwork pit in M09-M11) + 0m..-8m Depth Pole
     if use_carved_ai and collar_cells is not None:
-        build_huntington_polygon_context(code, collar_cells, Z_cur, site_w, site_l, base_z, col_ctx)
+        z_rim_ref = np.zeros_like(Z_cur) if milestone_idx <= 8 else Z_cur
+        build_huntington_polygon_context(code, collar_cells, z_rim_ref, site_w, site_l, base_z, col_ctx)
     else:
         build_minimal_site_context(site_w, site_l, base_z, col_ctx)
 
-    # 2. Carved Earth Block (100% untinted CCTV floor + classify_frame() earth cutaway skirt)
-    # Dedicated material names on Cut/Fill sharing packed JPEG datablocks (zero duplicate texture bytes!)
+    # 2. Single Watertight 40m x 42.19m Tabletop Diorama Block (0m muted surround + live CCTV pit floor + frozen M08 North floor)
     mat_cur_photo = make_image_pbr_mat("Mat_Maquette_PitFloor_Photo", cur_raw)
     mat_cutaway_earth = make_image_pbr_mat("Mat_Maquette_Cutaway_Earth", cutaway_tex, roughness=0.84, specular=0.08)
     mat_bottom = make_pbr_mat("Mat_Maquette_BaseBottom", (0.14, 0.16, 0.19, 1.0), roughness=0.90)
 
-    if use_carved_ai and collar_cells is not None:
-        _, terrain_vol, terrain_nm = _build_huntington_masked_terrain_solid(
+    if use_carved_ai and master_pit_v is not None and active_v is not None:
+        surround_rgb = tuple(min(255, int(v * 1.15)) for v in concrete_rgb)
+        wall_rgb = tuple(max(45, int(v * 0.80)) for v in concrete_rgb)
+        mat_grade_surround = make_pbr_mat("Mat_Maquette_GradeSurround", rgb255_to_linear_rgba(surround_rgb), roughness=0.86)
+        mat_pit_drop_wall = make_pbr_mat("Mat_Maquette_PitWall_Drop", rgb255_to_linear_rgba(wall_rgb), roughness=0.88)
+
+        mat_frozen_m08 = None
+        if milestone_idx >= 9:
+            m08_raw = tex_root / "M08_raw_web.jpg"
+            if m08_raw.exists():
+                mat_frozen_m08 = make_image_pbr_mat("Mat_Maquette_PitFloor_FrozenM08", m08_raw)
+
+        _, terrain_vol, terrain_nm = _build_huntington_tabletop_shaved_solid(
             f"MoGe2_Terrain_{code}",
             Z_cur,
-            collar_cells,
+            master_pit_v,
+            active_v,
             site_w,
             site_l,
             base_z,
             mat_cur_photo,
             mat_cutaway_earth,
             mat_bottom,
+            mat_grade_surround,
+            mat_pit_drop_wall,
+            mat_frozen_m08,
             col_terrain,
         )
     else:
@@ -1528,11 +1856,8 @@ def build_huntington_maquette(
             f"MoGe2_Terrain_{code}", Z_cur, site_w, site_l, base_z, mat_cur_photo, mat_cutaway_earth, mat_bottom, col_terrain
         )
 
-    # 3. Shoring walls omitted in Pure Zone 1 carved mode so real photorealistic CCTV retaining walls shine!
-    if use_carved_ai:
-        shoring_vol = 0.0
-    else:
-        shoring_vol = build_shoring_walls(milestone_idx, m_cur["wall_toe_proxy_m"], site_w, site_l, concrete_rgb, col_shoring)
+    # 3. Zero synthetic shoring/deck blocks — 100% pure progressive shaving from Week 1's master block
+    shoring_vol = 0.0
 
     # 4. Clean Hole-Filled, Boundary-Smoothed 100% Opaque Weekly Cut & Fill Solids (Strictly In-Pit!)
     wk_cut_obj, wk_cut_vol, wk_cut_nm, cut_clean = None, 0.0, 0, {"holes_filled": 0, "islands_pruned": 0}

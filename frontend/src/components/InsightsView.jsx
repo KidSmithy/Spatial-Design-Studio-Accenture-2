@@ -578,7 +578,7 @@ function FootageCard({ milestone, cameras, offlineCameras, isDemolition, onOpenC
   );
 }
 
-function ModelsCard({ zone, milestone, timelineMilestones }) {
+function ModelsCard({ zone, milestone, timelineMilestones, mode, previousMilestone }) {
   // Week 1 is the baseline, so a side-by-side against itself adds nothing: the comparison starts from week 2
   const hasStages = (zone === 'spidle' || zone === 'cambridge' || zone === 'huntington' || zone === 'civil') && Number(milestone?.week) > 1;
   const hasModel = SITES_WITH_MODELS.includes(zone) && milestone?.week;
@@ -590,10 +590,10 @@ function ModelsCard({ zone, milestone, timelineMilestones }) {
         title={hasVolumes && !hasStages && !hasModel ? 'Ground volumes (estimates)' : '3D models (estimates)'}
         sub="Fitted to the site video. Hidden sides and rubble volumes are estimates, so use them as a guide, not a measurement."
       />
-      {hasStages && zone === 'cambridge' && <CambridgeStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} milestones={timelineMilestones} />}
-      {hasStages && zone === 'spidle' && <SpidleStageViewer milestoneDate={milestone.date} />}
-      {hasStages && zone === 'huntington' && <HuntingtonStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} milestones={timelineMilestones} />}
-      {hasStages && zone === 'civil' && <CivilStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} milestones={timelineMilestones} />}
+      {hasStages && zone === 'cambridge' && <CambridgeStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} milestones={timelineMilestones} mode={mode} previousMilestone={previousMilestone} />}
+      {hasStages && zone === 'spidle' && <SpidleStageViewer milestoneDate={milestone.date} mode={mode} previousMilestone={previousMilestone} />}
+      {hasStages && zone === 'huntington' && <HuntingtonStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} milestones={timelineMilestones} mode={mode} previousMilestone={previousMilestone} />}
+      {hasStages && zone === 'civil' && <CivilStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} milestones={timelineMilestones} mode={mode} previousMilestone={previousMilestone} />}
       {hasModel && (
         <Suspense fallback={null}>
           <ModelViewer zone={zone} week={milestone.week} date={milestone.date} />
@@ -846,7 +846,7 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
 
           {/* 2. The evidence: video, before/after, 3D */}
           <FootageCard milestone={milestone} cameras={footageCameras} offlineCameras={offlineCameras} isDemolition={isDemolition} onOpenCameras={onOpenCameras} zone={zone} />
-          <ModelsCard zone={zone} milestone={milestone} timelineMilestones={milestones} />
+          <ModelsCard zone={zone} milestone={milestone} timelineMilestones={milestones} mode={mode} previousMilestone={refMilestone} />
 
           {/* Huntington only: compact weekly soil layers breakdown */}
           {zone === 'huntington' && milestones.length > 0 && (

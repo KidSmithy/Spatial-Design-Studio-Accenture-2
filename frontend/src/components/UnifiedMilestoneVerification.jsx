@@ -393,13 +393,13 @@ export default function UnifiedMilestoneVerification({
 
 
       {/* Huntington only: week 1 bare site next to the earthworks model for this milestone */}
-      {zone === 'huntington' && <HuntingtonStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} baselineDate={timelineMilestones[0]?.date} />}
+      {zone === 'huntington' && <HuntingtonStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} baselineDate={timelineMilestones[0]?.date} mode={mode} previousMilestone={refMilestone} />}
 
       {/* Cambridge only: week 1 intact building next to the demolition model for this milestone */}
-      {zone === 'cambridge' && <CambridgeStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} baselineDate={timelineMilestones[0]?.date} />}
+      {zone === 'cambridge' && <CambridgeStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} baselineDate={timelineMilestones[0]?.date} mode={mode} previousMilestone={refMilestone} />}
 
       {/* Spidle only: stage 1 intact building next to the stage closest to this milestone */}
-      {zone === 'spidle' && <SpidleStageViewer milestoneDate={milestone.date} />}
+      {zone === 'spidle' && <SpidleStageViewer milestoneDate={milestone.date} mode={mode} previousMilestone={refMilestone} />}
 
       {/* Loading & Error States for Synthesis */}
       {narrativeState?.loading && (

@@ -19,7 +19,7 @@ flowchart TD
     VID & RP1 --> AI["AI Pit Boundary Shootout (Zero-Leakage)<br/>Gemini Robotics-ER 2 + Gemini 3.8 Flash<br/>+ Runpod SAM 2.1 Hiera-Large (~$0.022)"]
     AI --> MASK["Selected: #5 SAM 2.1 + Hybrid (ER 2 + MoGe-2)<br/>Visibility-Aware Dual-Cam Fusion<br/>Master Block 912.7 m2 + Evolving W01..W09 Masks"]
 
-    CAL & BM1 & MASK --> HF["Clean-Earthworks Evolving Heightfields (103x85)<br/>Canopy & Drilling-Rig Spike Masking<br/>100% Monotonic W01->W09 (0.0 -> 997.0 m3)"]
+    CAL & BM1 & MASK --> HF["Clean-Earthworks Evolving Heightfields (103x85)<br/>Canopy + W07-W09 SAM 2.1 Vehicle/Clutter Masking<br/>W01->W09 (0.0 -> 1,169.8 m3, peak 1,233.9 m3)"]
     HF --> MCP["Plan 2: Live Blender MCP (Blender 5.0)<br/>Watertight .blend CAD + 4-Tone Strata + week1..9.glb"]
     MCP --> CLOUD["Plan 3 (Next): GCS + Supabase + Google ADK<br/>+ ModelViewer.jsx & DEM Cut/Fill Map"]
 ```
@@ -100,11 +100,16 @@ Unlike Huntington (a 4-sided rectangle bounded by straight concrete shoring wall
 
 ---
 
-## 6. Stage 6 — Clean-Earthworks Evolving-Mask Heightfields & 9-Week Volumetric Summary
+## 6. Stage 6 — Clean-Earthworks Evolving-Mask Heightfields, `W07`–`W09` SAM 2.1 Vehicle Removal & 9-Week Volumetric Summary
+
+In [`scripts/civil/zone1_vehicle_prompts.py`](../../scripts/civil/zone1_vehicle_prompts.py) and [`scripts/runpod/runpod_zone1_vehicle_sam2.py`](../../scripts/runpod/runpod_zone1_vehicle_sam2.py):
+- Detected **42 stationary machinery, vehicle, and site-clutter instances** across all 6 `W07`–`W09` clean plates (`cam1` & `cam2`: rotary drilling rig + full vertical mast, Grove mobile crane + boom, pickup trucks, telehandler, boom lift, skid-steer, red generator/trailer, grey site container, and steel beam rack) with `gemini-robotics-er-2-preview`, then generated pixel-accurate masks on a single self-terminating Runpod `NVIDIA GeForce RTX 4090` batch running `facebook/sam2.1-hiera-large` (`1.84 min ≈ $0.0272`, `Remaining pods: []`), plus adjacent cast-shadow detection and `9×9` depth safety dilation.
+
+![Zone 1 W07-W09 SAM 2.1 Vehicle and Clutter Masks](../images/zone1/vehicle_masks_verify_grid.png)
 
 In [`scripts/civil/zone1_fuse_heightfields.py`](../../scripts/civil/zone1_fuse_heightfields.py):
-- Fused **`MoGe-2 ViT-L [Dual-View]`** (primary) + **`MapAnything [Multi-View Posed]`** (secondary CI cross-check), rejecting `cam2` foreground oak canopy and `W07`–`W09` stationary rotary drilling-rig/crane spikes (`Z > +0.35 m`), removing `W01`–`W03` single-cam pitch tilt differentially against `W01`, and clamping `~pit_mask_WXX` cleanly to `Z = 0.0 m`.
-- Integrating over the shared `103 × 85` Master Site Block with evolving per-week masks yields **100% monotonic `W01` → `W09` excavation (`0.0 → 997.0 m³`)** and exact mass conservation (`|ΔCum_Net − (WkCut − WkFill)| < 0.5 m³`):
+- Fused **`MoGe-2 ViT-L [Dual-View]`** (primary) + **`MapAnything [Multi-View Posed]`** (secondary CI cross-check), rejecting `cam2` foreground oak canopy and excluding `W07`–`W09` SAM 2.1 vehicle/clutter masks **before** depth anchoring and 3D back-projection (so the unobstructed opposite camera at `127.1°` fills mast/boom shadows with real ground depth, while double-occluded track/chassis footprints use smooth temporal delta-blending anchored to prior clean `W06`/`W_{t-1}`), removing `W01`–`W03` single-cam pitch tilt differentially against `W01`, and clamping `~pit_mask_WXX` cleanly to `Z = 0.0 m`.
+- Eliminated up to **`2.31 m` phantom crane/rig mounds** in `W07`–`W09` (`W07` spurious fill cut by `76%`, from `185.5 m³` → `44.6 m³`) with exact mass conservation (`|ΔCum_Net − (WkCut − WkFill)| < 0.5 m³`):
 
 | Code | Date | Phase | Active Pit Area | Weekly Cut ($\text{m}^3$) | Weekly Fill ($\text{m}^3$) | Cum. Net ($\text{m}^3$) | CI Band `[Low..High]` ($\text{m}^3$) | Max Pit Depth |
 |---|---|---|---:|---:|---:|---:|---:|---:|
@@ -114,9 +119,11 @@ In [`scripts/civil/zone1_fuse_heightfields.py`](../../scripts/civil/zone1_fuse_h
 | `W04` | 2025-10-29 | Deep Pit Excavation & Stepped Bench Shaping | `517 m²` | `387.5` | `36.0` | `642.2` | `[0 .. 1,300]` | `2.31 m` |
 | `W05` | 2025-11-05 | Two-Tier Stepped Pit & Floor Grading | `596 m²` | `102.7` | `18.9` | `725.9` | `[516 .. 936]` | `2.37 m` |
 | `W06` | 2025-11-12 | Peak Pure Earthworks & Finished Stepped Pit | `678 m²` | `277.8` | `20.8` | `982.9` | `[734 .. 1,232]` | `2.74 m` |
-| `W07` | 2025-11-19 | Foundation Drilling Rig Mobilization & Trimming | `831 m²` | `188.7` | `185.5` | `986.1` | `[521 .. 1,451]` | `2.84 m` |
-| `W08` | 2025-11-26 | Active Shaft Boring & Localized Pit Work | `845 m²` | `99.6` | `91.3` | `994.4` | `[758 .. 1,231]` | `2.94 m` |
-| `W09` | 2025-12-03 | Drilling Rig & Mobile Crane Operations | `913 m²` | `133.9` | `131.2` | `997.0` | `[815 .. 1,179]` | `2.63 m` |
+| `W07` | 2025-11-19 | Foundation Drilling Rig Mobilization & Trimming | `831 m²` | `284.1` | `44.6` | `1,222.4` | `[668 .. 1,776]` | `3.14 m` |
+| `W08` | 2025-11-26 | Active Shaft Boring & Localized Pit Work | `845 m²` | `71.5` | `60.0` | `1,233.9` | `[804 .. 1,664]` | `2.99 m` |
+| `W09` | 2025-12-03 | Drilling Rig & Mobile Crane Operations | `913 m²` | `88.0` | `152.0` | `1,169.8` | `[957 .. 1,383]` | `2.68 m` |
+
+![Zone 1 W07-W09 Vehicle Removal Before vs After DEM Diff](../images/zone1/zone1_w07_w09_vehicle_removal_diff.png)
 
 > **Accuracy & No-LiDAR Disclosure**: All figures carry `"calibration_mode": "dual_cam_hfloor_decomp_multicue_no_lidar"`. No ground-truth site LiDAR or civil CAD survey exists for Zone 1; volumes are dual-camera optical DEM estimates grounded to `88.01 m` stereo geometry (`±2.2%` scale IQR) and reported with `[Low..High]` confidence bands against `MapAnything [Multi-View Posed]`.
 
@@ -134,9 +141,9 @@ In [`scripts/civil/zone1_fuse_heightfields.py`](../../scripts/civil/zone1_fuse_h
 
 - **Plan 2 — Live Blender MCP 3D CAD & `.glb` Export (COMPLETE — `9/9 PASS`)** (`scripts/civil/zone1_ortho_textures.py`, `scripts/civil/zone1_blender_mcp_lib.py`, `scripts/civil/zone1_verify_and_grid.py`):
   - Built **100% live via Blender MCP** (`execute_blender_code`, `get_scene_info`, `look` on Blender 5.0 EEVEE — zero headless CLI) directly onto the **`#5 SAM 2.1 + Hybrid` `103 × 85` Master Site Block (`912.7 m²`) + evolving weekly gold pit rim (`0 → 913 m²`)**.
-  - Verified **`9/9 PASS`**: **`0` non-manifold edges**, **`0.013%–0.018%` terrain volume deviation**, **`≤ 0.01 m³` mass-conservation error**, 4-tone soil strata + packed dual-cam orthomosaic textures, 24 dual-camera/isometric PNGs, 9 cutaway web JPEGs (`week01.jpg`–`week09.jpg`), and 9 `glTF v2` binaries (`week1.glb`–`week9.glb`, `888 KB`–`1,736 KB`, `ModelViewer.jsx`-compatible naming).
+  - Verified **`9/9 PASS`**: **`0` non-manifold edges**, **`0.013%–0.019%` terrain volume deviation**, **`≤ 0.01 m³` mass-conservation error**, vehicle-free 4-tone soil strata + packed dual-cam orthomosaic textures (`W07`–`W09` cross-camera mask-aware projection + LAB exposure-matched `W06` backfill), 24 dual-camera/isometric PNGs, 9 cutaway web JPEGs (`week01.jpg`–`week09.jpg`), and 9 `glTF v2` binaries (`week1.glb`–`week9.glb`, `888 KB`–`1,676 KB`, `ModelViewer.jsx`-compatible naming).
 
-| `W06` Isometric Cutaway (`678 m²` Active, `982.9 m³`) | `W09` Isometric Cutaway (`913 m²` Active, `997.0 m³`) |
+| `W06` Isometric Cutaway (`678 m²` Active, `982.9 m³`) | `W09` Isometric Cutaway (`913 m²` Active, `1,169.8 m³`, Vehicle-Free) |
 |---|---|
 | ![Zone 1 W06 Live Blender MCP Isometric Cutaway](../images/zone1/W06_isometric_cutaway.png) | ![Zone 1 W09 Live Blender MCP Isometric Cutaway](../images/zone1/W09_isometric_cutaway.png) |
 

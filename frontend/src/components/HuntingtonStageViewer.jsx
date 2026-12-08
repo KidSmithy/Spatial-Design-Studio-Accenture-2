@@ -8,7 +8,7 @@ import { api, resolveBackendUrl } from '../api';
 const WEEKS = 11;
 const MAX_GAUGE_DEPTH_M = 8;
 const GAUGE_TICKS = [0, 2, 4, 6, 8];
-const modelUrl = (week) => resolveBackendUrl(`/media/models/huntington/v3/week${week}.glb`);
+const modelUrl = (week) => resolveBackendUrl(`/media/models/huntington/v6/week${week}.glb`);
 // The same fixed camera for every model, so both panes are framed identically and can be compared by eye.
 // All 11 models share one site footprint (42.4 x 43.4 m), centred here.
 const CAMERA_ORBIT = '35deg 65deg 95m';
@@ -198,8 +198,9 @@ function StagePane({ week, label, date, depth }) {
 }
 
 // Side-by-side earthworks models: the week 1 baseline (bare site) next to the week selected above.
-export default function HuntingtonStageViewer({ milestoneDate, milestoneWeek, milestones = [] }) {
-  const [leftMode, setLeftMode] = useState('first'); // left pane: first week or the previous week
+export default function HuntingtonStageViewer({ milestoneDate, milestoneWeek, milestones = [], mode = 'week', previousMilestone }) {
+  const [leftMode, setLeftMode] = useState('first'); // left pane: first week or the previous period
+  const isMonth = mode === 'month';
   const dateOfWeek = (w) => milestones.find((m) => m.week === w)?.date;
   const [weekDepths, setWeekDepths] = useState(DEFAULT_WEEK_DEPTHS);
 
@@ -234,7 +235,10 @@ export default function HuntingtonStageViewer({ milestoneDate, milestoneWeek, mi
 
   const activeWeek = Math.min(Math.max(Number(milestoneWeek) || 1, 1), WEEKS);
   const current = activeWeek;
-  const leftWeek = leftMode === 'previous' ? Math.max(1, current - 1) : 1;
+  const previousWeek = Number(previousMilestone?.week) || null;
+  const previousDisabled = !previousWeek || previousWeek >= current;
+  const showPrevious = leftMode === 'previous' && !previousDisabled;
+  const leftWeek = showPrevious ? Math.max(1, Math.min(previousWeek, current - 1)) : 1;
 
   return (
     <section aria-label="Earthworks stage 3D model comparison" className="space-y-2.5 pt-2 border-t border-line">
@@ -248,10 +252,10 @@ export default function HuntingtonStageViewer({ milestoneDate, milestoneWeek, mi
         </span>
       </div>
 
-      <CompareToggle value={leftMode} onChange={setLeftMode} previousDisabled={current <= 1} />
+      <CompareToggle value={leftMode} onChange={setLeftMode} previousDisabled={previousDisabled} firstLabel="First week" previousLabel={isMonth ? 'Month earlier' : 'Week earlier'} />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <StagePane week={leftWeek} label={leftMode === 'previous' ? `Week ${leftWeek} (previous)` : 'Week 1 (baseline)'} date={dateOfWeek(leftWeek)} depth={weekDepths[leftWeek]} />
+        <StagePane week={leftWeek} label={showPrevious ? `Week ${leftWeek} (${isMonth ? 'month' : 'week'} earlier)` : 'Week 1 (baseline)'} date={dateOfWeek(leftWeek)} depth={weekDepths[leftWeek]} />
         <StagePane week={activeWeek} label={`Week ${milestoneWeek ?? '?'}`} date={milestoneDate} depth={weekDepths[activeWeek]} />
       </div>
 

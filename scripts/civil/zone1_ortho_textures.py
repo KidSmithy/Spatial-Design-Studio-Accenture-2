@@ -31,6 +31,7 @@ from benchmark_zone1_dual_depth import canopy_mask_cam2
 
 OPT_ROOT = PROJECT_ROOT / "blender_soilworks" / "civil_dual_optical"
 CLEAN_DIR = OPT_ROOT / "clean_plates"
+VEH_DIR = OPT_ROOT / "vehicle_masks"
 CAL_PATH = OPT_ROOT / "calibration" / "calibrated_cameras.json"
 HF_DIR = OPT_ROOT / "heightfields"
 MANIFEST_PATH = HF_DIR / "milestones_manifest.json"
@@ -181,6 +182,67 @@ def classify_soil_strata(
     return out
 
 
+def load_vehicle_tex_mask(code: str, cam: str) -> np.ndarray | None:
+    """Load SAM 2.1 vehicle + cast-shadow texture exclusion mask if present (W07-W09)."""
+    p = VEH_DIR / f"{code}_{cam}_vehicle_tex_mask.png"
+    if not p.exists():
+        return None
+    m = cv2.imread(str(p), cv2.IMREAD_GRAYSCALE)
+    return (m > 127) if m is not None else None
+
+
+def backfill_double_occluded_with_w06(
+    ortho_f32: np.ndarray,
+    valid_any: np.ndarray,
+    w06_ortho_u8: np.ndarray,
+    w06_valid: np.ndarray,
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Fill double-occluded vehicle footprints using LAB exposure-matched clean soil from W06,
+    feathered seamlessly across hole boundaries. Returns (filled_u8, remaining_missing_mask).
+    """
+    cur_u8 = np.clip(ortho_f32, 0, 255).astype(np.uint8)
+    miss = ~valid_any
+    can_fill = miss & w06_valid
+    if not np.any(can_fill):
+        return cur_u8, miss
+
+    cur_lab = cv2.cvtColor(cur_u8, cv2.COLOR_BGR2LAB).astype(np.float32)
+    w06_lab = cv2.cvtColor(w06_ortho_u8, cv2.COLOR_BGR2LAB).astype(np.float32)
+
+    out_f = ortho_f32.copy()
+    k_ring = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (41, 41))
+    k_dil = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (11, 11))
+
+    n_lbl, labels = cv2.connectedComponents(can_fill.astype(np.uint8), connectivity=8)
+    for idx in range(1, n_lbl):
+        hole = labels == idx
+        ring = (cv2.dilate(hole.astype(np.uint8), k_ring) > 0) & valid_any & w06_valid
+        if int(ring.sum()) >= 40:
+            matched_lab = w06_lab.copy()
+            for ch in range(3):
+                mu_c = float(np.mean(cur_lab[:, :, ch][ring]))
+                sd_c = float(np.std(cur_lab[:, :, ch][ring]))
+                mu_6 = float(np.mean(w06_lab[:, :, ch][ring]))
+                sd_6 = float(np.std(w06_lab[:, :, ch][ring]))
+                ratio = float(np.clip(sd_c / max(sd_6, 2.0), 0.65, 1.40))
+                matched_lab[:, :, ch] = np.clip((w06_lab[:, :, ch] - mu_6) * ratio + mu_c, 0.0, 255.0)
+            matched_bgr = cv2.cvtColor(matched_lab.astype(np.uint8), cv2.COLOR_LAB2BGR).astype(np.float32)
+        else:
+            matched_bgr = w06_ortho_u8.astype(np.float32)
+
+        # Feather 5 px outward from hole into valid ring for an invisible transition
+        hole_dil = cv2.dilate(hole.astype(np.uint8), k_dil) > 0
+        dist_in = cv2.distanceTransform(hole_dil.astype(np.uint8), cv2.DIST_L2, 5)
+        alpha = np.clip(dist_in / 6.0, 0.0, 1.0)
+        alpha[hole] = 1.0
+        alpha[~hole_dil] = 0.0
+        out_f = out_f * (1.0 - alpha[:, :, None]) + matched_bgr * alpha[:, :, None]
+
+    rem_miss = miss & (~w06_valid)
+    return np.clip(out_f, 0, 255).astype(np.uint8), rem_miss
+
+
 def main() -> None:
     OUT_TEX_DIR.mkdir(parents=True, exist_ok=True)
     cal = json.loads(CAL_PATH.read_text(encoding="utf-8"))
@@ -208,9 +270,13 @@ def main() -> None:
 
     master_hi = cv2.remap(pit_mask_master, map_c, map_r, interpolation=cv2.INTER_NEAREST) > 0.5
 
+    w06_ortho_cache: np.ndarray | None = None
+    w06_valid_cache: np.ndarray | None = None
+
     print(f"Baking {len(manifest['milestones'])} dual-cam ortho & 4-tone strata textures ({TEX_SIZE}x{TEX_SIZE}) on {nx}x{ny} grid...")
     for ms in manifest["milestones"]:
         code = ms["code"]
+        m_idx = int(ms["milestone_index"])
         Z = np.load(HF_DIR / f"{code}_fused_heightfield.npy").astype(np.float32)
         Z_hi = cv2.remap(Z, map_c, map_r, interpolation=cv2.INTER_LINEAR).astype(np.float64)
 
@@ -224,7 +290,8 @@ def main() -> None:
         img1 = cv2.imread(str(CLEAN_DIR / f"{code}_cam1_clean.png"))
         if img1 is None:
             raise FileNotFoundError(f"Missing clean plate: {CLEAN_DIR / f'{code}_cam1_clean.png'}")
-        s1, v1 = project_and_sample(Xw, Yw, Z_hi, cam1_cal, img1)
+        veh_c1 = load_vehicle_tex_mask(code, "cam1") if m_idx >= 7 else None
+        s1, v1 = project_and_sample(Xw, Yw, Z_hi, cam1_cal, img1, exclude_mask=veh_c1)
 
         cam2_path = CLEAN_DIR / f"{code}_cam2_clean.png"
         used_dual = False
@@ -232,6 +299,9 @@ def main() -> None:
             img2 = cv2.imread(str(cam2_path))
             if img2 is not None:
                 c2_excl = canopy_mask_cam2(img2)
+                veh_c2 = load_vehicle_tex_mask(code, "cam2") if m_idx >= 7 else None
+                if veh_c2 is not None:
+                    c2_excl = c2_excl | veh_c2
                 s2, v2 = project_and_sample(Xw, Yw, Z_hi, cam2_cal, img2, exclude_mask=c2_excl)
                 w1 = np.where(v1, 0.72, 0.0).astype(np.float32)
                 w2 = np.where(v2, 0.28, 0.0).astype(np.float32)
@@ -250,13 +320,23 @@ def main() -> None:
             valid_any = v1
             ortho = s1
 
-        # Inpaint any minor out-of-frame corner texels so texture has zero black borders
-        if not np.all(valid_any):
+        # Fill double-occluded vehicle footprints in W07-W09 with LAB exposure-matched W06 clean soil
+        if m_idx >= 7 and w06_ortho_cache is not None and w06_valid_cache is not None and (not np.all(valid_any)):
+            ortho_u8, rem_miss = backfill_double_occluded_with_w06(
+                ortho, valid_any, w06_ortho_cache, w06_valid_cache
+            )
+            if np.any(rem_miss):
+                ortho_u8 = cv2.inpaint(ortho_u8, rem_miss.astype(np.uint8) * 255, 5, cv2.INPAINT_TELEA)
+        elif not np.all(valid_any):
             miss = (~valid_any).astype(np.uint8) * 255
             ortho_u8 = np.clip(ortho, 0, 255).astype(np.uint8)
             ortho_u8 = cv2.inpaint(ortho_u8, miss, 5, cv2.INPAINT_TELEA)
         else:
             ortho_u8 = np.clip(ortho, 0, 255).astype(np.uint8)
+
+        if code == "W06":
+            w06_ortho_cache = ortho_u8.copy()
+            w06_valid_cache = valid_any.copy()
 
         strata_u8 = classify_soil_strata(ortho_u8, Z_hi, pit_hi)
 
