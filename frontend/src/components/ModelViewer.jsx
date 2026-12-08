@@ -4,6 +4,8 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Box } from 'lucide-react';
 import { SPIDLE_STAGES, nearestSpidleStage } from '../constants/spidleStages';
+import { computeSlabThicknessStats, buildDepthArrowBar, disposeDepthArrowBar } from '../utils/depthArrowBar';
+import { resolveBackendUrl } from '../api';
 
 // Which model to show for a site and week. Models live in the media bucket, served by the backend under /media.
 // - Cambridge has one model per dashboard week.
@@ -11,18 +13,18 @@ import { SPIDLE_STAGES, nearestSpidleStage } from '../constants/spidleStages';
 //   is shown, with a caption saying which date the model is from. Its removed parts are many stacked
 //   see-through faces that hide the standing building at the files' own opacity (0.35), so it is lowered.
 const SITE_MODELS = {
-  cambridge: ({ week }) => ({ url: `/media/models/cambridge/v3/week${week}.glb` }),
-  // One Blender earthworks model per dashboard week (M01..M11), exported by scripts/export_huntington_glb.py.
+  cambridge: ({ week }) => ({ url: resolveBackendUrl(`/media/models/cambridge/v3/week${week}.glb`) }),
+  // One Blender earthworks model per dashboard week (M01..M11), v3 minimalist maquette GLBs.
   // Optical estimate with no LiDAR, so the volumes carry the ±11.5% lab error stated in the Blender README.
   huntington: ({ week, date }) => ({
-    url: `/media/models/huntington/week${week}.glb`,
+    url: resolveBackendUrl(`/media/models/huntington/v3/week${week}.glb`),
     caption: `Blender model M${String(week).padStart(2, '0')}${date ? ` · ${date}` : ''}`,
     chip: 'Optical estimate, no LiDAR',
   }),
-  // Zone 1 (civil) dual-camera stereo earthworks models (W01..W09), built live via Blender MCP
+  // Zone 1 (civil) dual-camera stereo earthworks models (W01..W09), v3 minimalist maquette GLBs
   // on the #5 SAM 2.1 + Hybrid evolving AI boundary.
   civil: ({ week, date }) => ({
-    url: `/media/models/civil/week${week}.glb`,
+    url: resolveBackendUrl(`/media/models/civil/v3/week${week}.glb`),
     caption: `Blender model W${String(week).padStart(2, '0')}${date ? ` · ${date}` : ''}`,
     chip: 'Dual-cam optical estimate, no LiDAR',
   }),
@@ -164,12 +166,17 @@ export default function ModelViewer({ zone, week, date }) {
   const [status, setStatus] = useState('loading');
   const [present, setPresent] = useState({});
   const [meshVolumes, setMeshVolumes] = useState(null);
-  const [shown, setShown] = useState(zone === 'huntington' || zone === 'civil' ? { cut: false } : {}); // Earthworks weekly cut starts hidden
+  const [shown, setShown] = useState({});
+  const [focusMode, setFocusMode] = useState('site'); // Earthworks exclusive focus: 'site' | 'cut' | 'fill'
+  const [focusStats, setFocusStats] = useState(null);
+  const isEarthworks = zone === 'huntington' || zone === 'civil';
   const parts = PARTS_BY_SITE[zone] || DEMOLITION_PARTS;
   const isShown = (key) => shown[key] !== false;
 
   useEffect(() => {
-    setShown(zone === 'huntington' || zone === 'civil' ? { cut: false } : {});
+    setShown({});
+    setFocusMode('site');
+    setFocusStats(null);
   }, [zone]);
 
   // Scene, camera and renderer are created once and reused across weeks, so the view angle is kept.
@@ -177,11 +184,15 @@ export default function ModelViewer({ zone, week, date }) {
     const mount = mountRef.current;
     const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.NoToneMapping;
     const scene = new THREE.Scene();
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f98, 1.6));
-    const sun = new THREE.DirectionalLight(0xffffff, 1.8);
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xb8bdc6, 1.45));
+    const sun = new THREE.DirectionalLight(0xffffff, 1.35);
     sun.position.set(60, 90, 40);
     scene.add(sun);
+    const fillLight = new THREE.DirectionalLight(0xf8fafc, 0.55);
+    fillLight.position.set(-55, 35, 45);
+    scene.add(fillLight);
     const camera = new THREE.PerspectiveCamera(40, 1, 0.5, 5000);
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -212,10 +223,14 @@ export default function ModelViewer({ zone, week, date }) {
     };
     tick();
 
-    three.current = { renderer, scene, camera, controls, model: null, framedZone: null };
+    three.current = { renderer, scene, camera, controls, model: null, depthBar: null, framedZone: null };
     return () => {
       cancelAnimationFrame(raf);
       observer.disconnect();
+      if (three.current?.depthBar) {
+        scene.remove(three.current.depthBar);
+        disposeDepthArrowBar(three.current.depthBar);
+      }
       controls.dispose();
       renderer.dispose();
       mount.removeChild(renderer.domElement);
@@ -238,6 +253,11 @@ export default function ModelViewer({ zone, week, date }) {
       (gltf) => {
         if (cancelled || !three.current) return;
         if (t.model) t.scene.remove(t.model);
+        if (t.depthBar) {
+          t.scene.remove(t.depthBar);
+          disposeDepthArrowBar(t.depthBar);
+          t.depthBar = null;
+        }
         t.model = gltf.scene;
         t.scene.add(gltf.scene);
         const found = {};
@@ -260,14 +280,13 @@ export default function ModelViewer({ zone, week, date }) {
                 if (m.transparent) m.opacity = removedOpacity;
               }
             }
-            // Recolor Huntington's outer cutaway skirt, shoring walls, and datum curb for cleaner contrast
+            // Legacy v2 Huntington tint fallback only (v3 Mat_Maquette_* materials carry true video-frame colors)
             if (zone === 'huntington') {
-              const objName = o.name || o.parent?.name || '';
               for (const m of mats) {
                 const tint =
-                  m.name === 'Mat_Geological_Cutaway_Skirt' || m.name === 'Mat_RetainingWall_Concrete' || objName.startsWith('Wall_')
+                  m.name === 'Mat_Geological_Cutaway_Skirt' || m.name === 'Mat_RetainingWall_Concrete'
                     ? '#6e737b'
-                    : m.name === 'Mat_Datum_Curb' || objName.startsWith('Datum_Curb')
+                    : m.name === 'Mat_Datum_Curb'
                       ? '#4f545c'
                       : null;
                 if (tint && m.color) m.color.set(tint);
@@ -276,6 +295,13 @@ export default function ModelViewer({ zone, week, date }) {
           }
         });
         setPresent(found);
+        if (isEarthworks) {
+          setFocusMode((prev) => {
+            if (prev === 'cut' && !found.cut) return 'site';
+            if (prev === 'fill' && !found.fill) return 'site';
+            return prev;
+          });
+        }
         if ((zone === 'cambridge' || zone === 'spidle') && vols.remaining + vols.removed > 0) {
           const total = vols.remaining + vols.removed;
           setMeshVolumes({
@@ -309,15 +335,79 @@ export default function ModelViewer({ zone, week, date }) {
     };
   }, [zone, week, modelUrl, removedOpacity]);
 
-  // Show or hide each part.
+  // Show or hide each part, and mount/dispose the Three.js 3D double-arrow depth bar in Earthworks Cut/Fill focus.
   useEffect(() => {
     const t = three.current;
     if (!t?.model) return;
+
+    if (t.depthBar) {
+      t.scene.remove(t.depthBar);
+      disposeDepthArrowBar(t.depthBar);
+      t.depthBar = null;
+    }
+
+    if (!isEarthworks) {
+      t.model.traverse((o) => {
+        const part = partOf(parts, o);
+        if (part) o.visible = isShown(part.key);
+      });
+      setFocusStats(null);
+      return;
+    }
+
+    const cutMeshes = [];
+    const fillMeshes = [];
     t.model.traverse((o) => {
-      const part = partOf(parts, o);
-      if (part) o.visible = isShown(part.key);
+      const n = o.name || '';
+      const isCutObj = n.startsWith('Weekly_Cut');
+      const isFillObj = n.startsWith('Weekly_Fill');
+
+      if (focusMode === 'site') {
+        if (isCutObj || isFillObj) {
+          o.visible = false;
+        } else {
+          const part = partOf(parts, o);
+          if (part) {
+            o.visible = isShown(part.key);
+          } else if (o.isMesh) {
+            o.visible = true;
+          }
+        }
+      } else if (focusMode === 'cut') {
+        if (isCutObj) {
+          o.visible = true;
+          if (o.isMesh) cutMeshes.push(o);
+        } else if (o.isMesh) {
+          o.visible = false;
+        }
+      } else if (focusMode === 'fill') {
+        if (isFillObj) {
+          o.visible = true;
+          if (o.isMesh) fillMeshes.push(o);
+        } else if (o.isMesh) {
+          o.visible = false;
+        }
+      }
     });
-  }, [shown, present, status, parts]);
+
+    const activeMeshes = focusMode === 'cut' ? cutMeshes : focusMode === 'fill' ? fillMeshes : [];
+    if (activeMeshes.length) {
+      const stats = computeSlabThicknessStats(activeMeshes);
+      const volM3 = Math.round(activeMeshes.reduce((acc, m) => acc + meshSignedVolume(m), 0));
+      const bar = buildDepthArrowBar(stats, { mode: focusMode });
+      if (bar) {
+        t.scene.add(bar);
+        t.depthBar = bar;
+      }
+      setFocusStats(
+        stats
+          ? { mode: focusMode, volumeM3: volM3, minM: stats.minM, avgM: stats.avgM, maxM: stats.maxM }
+          : null
+      );
+    } else {
+      setFocusStats(null);
+    }
+  }, [shown, focusMode, present, status, parts, isEarthworks]);
 
   return (
     <section aria-label="3D model of this week" className="space-y-2.5">
@@ -328,21 +418,80 @@ export default function ModelViewer({ zone, week, date }) {
             3D Model (Week {week})
           </h3>
         </div>
-        <div className="flex items-center gap-1.5">
-          {parts.filter((p) => present[p.key]).map((p) => (
-            <button
-              key={p.key}
-              type="button"
-              aria-pressed={isShown(p.key)}
-              onClick={() => setShown((s) => ({ ...s, [p.key]: !isShown(p.key) }))}
-              className={`flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-mono transition ${
-                isShown(p.key) ? 'border-line text-ink bg-canvas' : 'border-line/50 text-muted opacity-60'
-              }`}
-            >
-              <span className="w-2.5 h-2.5 rounded-sm" style={{ background: p.swatch }} />
-              {p.label}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-1.5">
+          {isEarthworks ? (
+            <>
+              <button
+                type="button"
+                aria-pressed={focusMode === 'site'}
+                onClick={() => setFocusMode('site')}
+                className={`flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-mono transition ${
+                  focusMode === 'site' ? 'border-accent text-ink bg-canvas font-semibold' : 'border-line/50 text-muted opacity-70 hover:opacity-100'
+                }`}
+              >
+                <span className="w-2.5 h-2.5 rounded-sm" style={{ background: '#b8864b' }} />
+                Site
+              </button>
+              {present.cut && (
+                <button
+                  type="button"
+                  aria-pressed={focusMode === 'cut'}
+                  onClick={() => setFocusMode((m) => (m === 'cut' ? 'site' : 'cut'))}
+                  className={`flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-mono transition ${
+                    focusMode === 'cut' ? 'border-[#c85a32] text-ink bg-canvas font-semibold' : 'border-line/50 text-muted opacity-70 hover:opacity-100'
+                  }`}
+                >
+                  <span className="w-2.5 h-2.5 rounded-sm" style={{ background: '#c85a32' }} />
+                  Weekly cut
+                </button>
+              )}
+              {present.fill && (
+                <button
+                  type="button"
+                  aria-pressed={focusMode === 'fill'}
+                  onClick={() => setFocusMode((m) => (m === 'fill' ? 'site' : 'fill'))}
+                  className={`flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-mono transition ${
+                    focusMode === 'fill' ? 'border-[#15803d] text-ink bg-canvas font-semibold' : 'border-line/50 text-muted opacity-70 hover:opacity-100'
+                  }`}
+                >
+                  <span className="w-2.5 h-2.5 rounded-sm" style={{ background: '#15803d' }} />
+                  Weekly fill
+                </button>
+              )}
+              {focusMode === 'site' &&
+                parts
+                  .filter((p) => (p.key === 'walls' || p.key === 'rim') && present[p.key])
+                  .map((p) => (
+                    <button
+                      key={p.key}
+                      type="button"
+                      aria-pressed={isShown(p.key)}
+                      onClick={() => setShown((s) => ({ ...s, [p.key]: !isShown(p.key) }))}
+                      className={`flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-mono transition ${
+                        isShown(p.key) ? 'border-line text-ink bg-canvas' : 'border-line/50 text-muted opacity-60'
+                      }`}
+                    >
+                      <span className="w-2.5 h-2.5 rounded-sm" style={{ background: p.swatch }} />
+                      {p.label}
+                    </button>
+                  ))}
+            </>
+          ) : (
+            parts.filter((p) => present[p.key]).map((p) => (
+              <button
+                key={p.key}
+                type="button"
+                aria-pressed={isShown(p.key)}
+                onClick={() => setShown((s) => ({ ...s, [p.key]: !isShown(p.key) }))}
+                className={`flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-mono transition ${
+                  isShown(p.key) ? 'border-line text-ink bg-canvas' : 'border-line/50 text-muted opacity-60'
+                }`}
+              >
+                <span className="w-2.5 h-2.5 rounded-sm" style={{ background: p.swatch }} />
+                {p.label}
+              </button>
+            ))
+          )}
         </div>
       </div>
       <div className="relative rounded-lg border border-line bg-canvas/60 overflow-hidden h-[380px]">
@@ -355,6 +504,11 @@ export default function ModelViewer({ zone, week, date }) {
         {model?.chip && (
           <span className="absolute top-2 right-2 bg-accent/90 text-white text-[10px] font-mono px-2 py-0.5 rounded font-bold pointer-events-none">
             {model.chip}
+          </span>
+        )}
+        {status === 'ready' && isEarthworks && focusStats && (
+          <span className="absolute bottom-2 left-2 bg-ink/85 text-white text-[10px] font-mono px-2.5 py-1 rounded pointer-events-none">
+            {focusStats.mode === 'cut' ? 'Weekly Cut' : 'Weekly Fill'}: <b>{focusStats.volumeM3.toLocaleString()} m³</b> · Min {focusStats.minM.toFixed(2)} m · Avg {focusStats.avgM.toFixed(2)} m · Max {focusStats.maxM.toFixed(2)} m
           </span>
         )}
         {status === 'ready' && meshVolumes && (

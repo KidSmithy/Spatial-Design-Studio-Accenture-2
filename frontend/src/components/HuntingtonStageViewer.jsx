@@ -1,20 +1,27 @@
 import React, { useEffect, useState } from 'react';
 import { Box } from 'lucide-react';
 import CompareToggle from './CompareToggle';
-import { api } from '../api';
+import { api, resolveBackendUrl } from '../api';
 
 // Huntington has one Blender earthworks model per dashboard week (M01..M11), served from the bucket at
 // models/huntington/weekN.glb (see scripts/export_huntington_glb.py).
 const WEEKS = 11;
 const MAX_GAUGE_DEPTH_M = 8;
 const GAUGE_TICKS = [0, 2, 4, 6, 8];
-const modelUrl = (week) => `/media/models/huntington/week${week}.glb`;
+const modelUrl = (week) => resolveBackendUrl(`/media/models/huntington/v3/week${week}.glb`);
 // The same fixed camera for every model, so both panes are framed identically and can be compared by eye.
 // All 11 models share one site footprint (42.4 x 43.4 m), centred here.
 const CAMERA_ORBIT = '35deg 65deg 95m';
 const CAMERA_TARGET = '-1.2m -4m 0.6m';
-// Material of the red weekly cut volume in the GLB. Hidden for now; remove this to show it again.
-const HIDDEN_MATERIAL = 'Mat_Vol_WeeklyCut_Red';
+// Opaque v3 weekly cut/fill materials (plus legacy v2 names) hidden in the side-by-side Site comparison cards.
+const HIDDEN_MATERIALS = new Set([
+  'Mat_Maquette_Cut_Top',
+  'Mat_Maquette_Cut_Side',
+  'Mat_Maquette_Fill_Top',
+  'Mat_Maquette_Fill_Side',
+  'Mat_Vol_WeeklyCut_Red',
+  'Mat_Vol_WeeklyFill_Green',
+]);
 // Exact per-week excavation depths below 0m grade datum (meters), from volumetrics_report.json.
 const DEFAULT_WEEK_DEPTHS = {
   1: { avg: 0.0, max: 0.0 },
@@ -120,11 +127,12 @@ function StagePane({ week, label, date, depth }) {
     if (!el) return undefined;
     setStatus('loading');
     const onLoad = () => {
-      // Hide the weekly cut volume (red) and recolor the outer skirt, shoring walls, and datum curb.
+      // Hide opaque weekly cut/fill volumes in Site comparison cards via MASK cutoff so zero ghosting remains.
       for (const m of el.model?.materials || []) {
-        if (m.name === HIDDEN_MATERIAL) {
-          const [r, g, b] = m.pbrMetallicRoughness.baseColorFactor;
-          m.pbrMetallicRoughness.setBaseColorFactor([r, g, b, 0]);
+        if (HIDDEN_MATERIALS.has(m.name)) {
+          m.setAlphaMode('MASK');
+          m.setAlphaCutoff(1.0);
+          m.pbrMetallicRoughness.setBaseColorFactor([0, 0, 0, 0]);
         } else if (MATERIAL_TINTS[m.name]) {
           m.pbrMetallicRoughness.setBaseColorFactor(MATERIAL_TINTS[m.name]);
         }
@@ -236,7 +244,7 @@ export default function HuntingtonStageViewer({ milestoneDate, milestoneWeek, mi
           <h3 className="text-xs font-mono font-semibold text-ink uppercase tracking-wider">Earthworks Stage Model</h3>
         </div>
         <span className="text-[11px] font-mono text-muted">
-          Drag to rotate, scroll to zoom. Interior pole marks 2m depth ticks; green is weekly fill.
+          Drag to rotate, scroll to zoom. Interior pole marks 2m depth ticks; use the 3D Model viewer below to inspect Weekly Cut / Fill.
         </span>
       </div>
 

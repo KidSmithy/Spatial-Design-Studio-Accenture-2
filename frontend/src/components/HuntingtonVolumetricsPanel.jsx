@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Layers, Maximize2, ShieldCheck, AlertCircle } from 'lucide-react';
 import ImageLightboxModal from './ImageLightboxModal';
-import { api } from '../api';
+import { api, resolveBackendUrl } from '../api';
 
 /**
  * HuntingtonVolumetricsPanel
@@ -56,8 +56,9 @@ export default function HuntingtonVolumetricsPanel({ week }) {
     );
   }
 
-  const baseHeatmapUrl =
-    current.heatmap_media_url || `/media/frames/huntington/milestone_${String(week).padStart(2, '0')}_dem_diff.png`;
+  const baseHeatmapUrl = resolveBackendUrl(
+    current.heatmap_media_url || `/media/frames/huntington/milestone_${String(week).padStart(2, '0')}_dem_diff.png`
+  );
   const cacheBust = state.data?.updated_at ? `?v=${encodeURIComponent(state.data.updated_at)}` : '';
   const heatmapUrl = `${baseHeatmapUrl}${cacheBust}`;
   const disclosure =

@@ -7,6 +7,7 @@ export default defineConfig(({ mode }) => {
   const backendUrl = env.VITE_BACKEND_URL || 'http://localhost:8000';
 
   return {
+    envDir: '..',
     plugins: [react()],
     server: {
       port: 5173,

@@ -1,3 +1,5 @@
+import { resolveBackendUrl } from '../api';
+
 // The 8 Spidle demolition stage models, served by the backend from the bucket (models/spidle/stageN.glb).
 // Source: 4_spidle_hall2/stl_v1/manifest.csv. Percent is a visual estimate from one video frame.
 // Dates are mapped from the video second by calibration (5.0 s = 1 Oct 2025), not stamped on the video.
@@ -10,7 +12,7 @@ export const SPIDLE_STAGES = [
   { stage: 6, videoSecond: 31, date: '2025-10-22', percent: 68 },
   { stage: 7, videoSecond: 34, date: '2025-10-25', percent: 80 },
   { stage: 8, videoSecond: 39, date: '2025-10-29', percent: 93 },
-].map((s) => ({ ...s, url: `/media/models/spidle/stage${s.stage}.glb` }));
+].map((s) => ({ ...s, url: resolveBackendUrl(`/media/models/spidle/stage${s.stage}.glb`) }));
 
 // Milestones carry a weekly date, not a video second, so the closest stage is chosen by date.
 export function nearestSpidleStage(date) {

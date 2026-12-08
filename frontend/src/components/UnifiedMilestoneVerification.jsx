@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { resolveBackendUrl } from '../api';
 import {
   Building2,
   Layers,
@@ -333,7 +334,7 @@ export default function UnifiedMilestoneVerification({
                   {zone === 'huntington' && useColoredVideo ? (
                     <video
                       key={`colored-${milestone.date}`}
-                      src={`/media/clips/huntington/huntington_${milestone.date}_colored_web.mp4`}
+                      src={resolveBackendUrl(`/media/clips/huntington/huntington_${milestone.date}_colored_web.mp4`)}
                       poster={c.frame_url}
                       controls
                       autoPlay

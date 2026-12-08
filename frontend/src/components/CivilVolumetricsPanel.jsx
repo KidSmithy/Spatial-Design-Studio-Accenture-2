@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Layers, Maximize2, ShieldCheck, AlertCircle } from 'lucide-react';
 import ImageLightboxModal from './ImageLightboxModal';
-import { api } from '../api';
+import { api, resolveBackendUrl } from '../api';
 
 /**
  * CivilVolumetricsPanel
@@ -56,7 +56,7 @@ export default function CivilVolumetricsPanel({ week }) {
     );
   }
 
-  const heatmapUrl = current.heatmap_media_url || `/media/frames/civil/milestone_${String(week).padStart(2, '0')}_dem_diff.png`;
+  const heatmapUrl = resolveBackendUrl(current.heatmap_media_url || `/media/frames/civil/milestone_${String(week).padStart(2, '0')}_dem_diff.png`);
   const disclosure = state.data?.calibration_disclosure || 'Dual-Camera Optical DEM Estimate (No site LiDAR).';
 
   return (
