@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Camera } from 'lucide-react';
 import { api } from '../api';
 
 // The Lead RTO's flags on the Insights trend card (real rows from Supabase: GET /api/sites/{zone}/flags).
@@ -19,18 +18,17 @@ const TYPE_LABEL = {
   dispute: 'Disputed reading',
 };
 
-// Marker colours on the trend chart (same reds/ambers as the chart's own event dots)
-export const FLAG_COLOR = { resolved: '#2F8F5B', open: '#B93829' };
-export const flagColor = (f) => FLAG_COLOR[f.status] || '#E39B2D';
+// Theme colours (tailwind.config.js): critical = open, warn = deferred / disputed, positive = resolved
+const COLOR = { open: '#B93829', resolved: '#3F7A55', other: '#E39B2D' };
+export const flagColor = (f) => COLOR[f.status] || COLOR.other;
 
-const PILL = {
-  open: 'bg-[#B93829]/10 text-[#B93829]',
-  acknowledged: 'bg-[#E39B2D]/15 text-[#8A5A0F]',
-  disputed: 'bg-[#E39B2D]/15 text-[#8A5A0F]',
-  deferred: 'bg-[#E39B2D]/15 text-[#8A5A0F]',
-  resolved: 'bg-[#2F8F5B]/12 text-[#2F8F5B]',
+const STATUS = {
+  open: { word: 'Open', pill: 'bg-critical/10 text-critical' },
+  acknowledged: { word: 'Acknowledged', pill: 'bg-warn/15 text-warn-ink' },
+  disputed: { word: 'Disputed', pill: 'bg-warn/15 text-warn-ink' },
+  deferred: { word: 'Deferred', pill: 'bg-warn/15 text-warn-ink' },
+  resolved: { word: 'Resolved', pill: 'bg-positive/10 text-positive-ink' },
 };
-const STATUS_WORD = { open: 'Open', acknowledged: 'Acknowledged', disputed: 'Disputed', deferred: 'Deferred', resolved: 'Resolved' };
 
 function shortDate(iso) {
   if (!iso) return '';
@@ -58,72 +56,76 @@ export function useSiteFlags(zone) {
   return flags;
 }
 
-function who(f) {
-  const by = f.status_changed_by;
-  if (!by || f.status === 'open') return '';
-  return by === 'system' ? ' automatically' : ` by ${by}`;
+/** "by hanah · 8 Dec" (or "automatically" for the system), for any status but open. */
+function changedBy(f) {
+  if (f.status === 'open') return null;
+  const by = !f.status_changed_by ? null : f.status_changed_by === 'system' ? 'automatically' : `by ${f.status_changed_by}`;
+  return [by, f.status_changed_at && shortDate(f.status_changed_at)].filter(Boolean).join(' · ');
 }
 
-// The RTO's own words for the current status (shown in quotes)
-function detail(f) {
-  if (f.status === 'resolved') return f.resolution_note;
-  if (f.status === 'deferred') return f.defer_reason;
-  if (f.status === 'disputed') return f.dispute_reason;
-  return null;
+/** The RTO's own words for the current status. */
+function reason(f) {
+  return { resolved: f.resolution_note, deferred: f.defer_reason, disputed: f.dispute_reason }[f.status] || null;
 }
 
-/** "Flagged on site" list under the trend chart: the flags on the weeks in this period. */
+function FlagItem({ f }) {
+  const s = STATUS[f.status] || STATUS.acknowledged;
+  const who = changedBy(f);
+  const note = reason(f);
+  return (
+    <li className="flex gap-3 rounded-2xl bg-canvas px-4 py-3">
+      <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: flagColor(f) }} aria-hidden="true" />
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <p className="text-sm font-bold text-ink">{TYPE_LABEL[f.type] || f.type}</p>
+          <p className="text-xs text-muted tabular-nums">
+            #{f.id} · Week {f.week} · {shortDate(f.week_date)}
+          </p>
+        </div>
+        <p className="mt-0.5 text-xs leading-relaxed text-muted">{f.message}</p>
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+          <span className={`rounded-full px-2.5 py-0.5 font-bold ${s.pill}`}>
+            {s.word}
+            {f.status === 'deferred' && f.deferred_until ? ` until ${shortDate(f.deferred_until)}` : ''}
+          </span>
+          {who && <span className="text-muted-ink">{who}</span>}
+          {f.status === 'disputed' && f.corrected_value != null && (
+            <span className="text-muted-ink">· RTO's figure {f.corrected_value}%</span>
+          )}
+        </div>
+        {note && <p className="mt-1.5 text-xs italic text-muted-ink">“{note}”</p>}
+      </div>
+    </li>
+  );
+}
+
+/** "Flagged on site" under the trend chart: the flags on the weeks in this period. */
 export function FlagList({ flags, dates, error }) {
   const shown = flags
     .filter((f) => dates.includes(f.week_date))
     .sort((a, b) => b.week_date.localeCompare(a.week_date) || a.id - b.id);
-  if (error && flags.length === 0) return <p className="mt-3 text-xs text-muted">Flags unavailable: {error.message}</p>;
-  if (shown.length === 0) return <p className="mt-3 text-xs text-muted">No flags on site this period.</p>;
   return (
-    <div className="mt-4 border-t border-line pt-3">
-      <p className="text-[13px] font-semibold text-muted">Flagged on site this period</p>
-      <ul className="mt-2 divide-y divide-line">
-        {shown.map((f) => {
-          const note = detail(f);
-          return (
-            <li key={f.id} className="py-2.5 text-sm">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${PILL[f.status] || PILL.acknowledged}`}>
-                  {STATUS_WORD[f.status] || f.status}
-                </span>
-                <span className="font-semibold">
-                  #{f.id} {TYPE_LABEL[f.type] || f.type}
-                </span>
-                <span className="text-xs text-muted">
-                  Week {f.week} · {shortDate(f.week_date)}
-                </span>
-                {f.photo_count > 0 && (
-                  <span className="inline-flex items-center gap-1 text-xs text-muted">
-                    <Camera className="w-3.5 h-3.5" aria-hidden="true" />
-                    {f.photo_count}
-                  </span>
-                )}
-              </div>
-              <p className="mt-1 text-xs text-muted">{f.message}</p>
-              {f.status !== 'open' && (
-                <p className="mt-1 text-xs">
-                  <span className="font-semibold">
-                    {STATUS_WORD[f.status]}
-                    {f.status === 'deferred' && f.deferred_until ? ` until ${shortDate(f.deferred_until)}` : ''}
-                    {who(f)}
-                    {f.status_changed_at ? `, ${shortDate(f.status_changed_at)}` : ''}
-                  </span>
-                  {f.status === 'disputed' && f.corrected_value != null && (
-                    <span className="text-muted"> · RTO's figure {f.corrected_value}%</span>
-                  )}
-                  {note ? <span className="text-muted"> · “{note}”</span> : null}
-                </p>
-              )}
-            </li>
-          );
-        })}
-      </ul>
-      <p className="mt-1 text-xs text-muted">From the Lead RTO's Telegram bot; updates every 15 seconds.</p>
+    <div className="mt-5 border-t border-line pt-4">
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[13px] font-semibold text-muted">
+          Flagged on site{shown.length > 0 && <span className="ml-1.5 rounded-full bg-canvas px-2 py-0.5 text-xs text-ink">{shown.length}</span>}
+        </p>
+        <span className="flex items-center gap-1.5 text-xs text-muted" title="Updates every 15 seconds from the Lead RTO's Telegram bot">
+          <span className="h-1.5 w-1.5 rounded-full bg-positive" aria-hidden="true" />
+          Live from Telegram
+        </span>
+      </div>
+      {error && flags.length === 0 ? (
+        <p className="mt-3 text-xs text-muted">Flags unavailable: {error.message}</p>
+      ) : shown.length === 0 ? (
+        <p className="mt-3 text-xs text-muted">No flags this period.</p>
+      ) : (
+        <ul className="mt-3 space-y-2">
+          {shown.map((f) => (
+            <FlagItem key={f.id} f={f} />
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
