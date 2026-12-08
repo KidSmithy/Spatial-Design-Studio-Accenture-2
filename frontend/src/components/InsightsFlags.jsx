@@ -92,16 +92,22 @@ export function FlagStrip({ flags, dates }) {
           const who = changedBy(f);
           const note = reason(f);
           return (
-            <li key={f.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2 text-sm" title={f.message}>
-              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: flagColor(f) }} aria-hidden="true" />
-              <span className="font-semibold text-ink">{TYPE_LABEL[f.type] || f.type}</span>
-              <span className="text-xs text-muted">#{f.id}</span>
-              <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${s.pill}`}>
-                {s.word}
-                {f.status === 'deferred' && f.deferred_until ? ` until ${shortDate(f.deferred_until)}` : ''}
-              </span>
-              {who && <span className="text-xs text-muted-ink">{who}</span>}
-              {note && <span className="min-w-0 truncate text-xs italic text-muted-ink">“{note}”</span>}
+            <li key={f.id} className="py-2">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: flagColor(f) }} aria-hidden="true" />
+                <span className="font-semibold text-ink">{TYPE_LABEL[f.type] || f.type}</span>
+                <span className="text-xs text-muted">#{f.id}</span>
+                <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${s.pill}`}>
+                  {s.word}
+                  {f.status === 'deferred' && f.deferred_until ? ` until ${shortDate(f.deferred_until)}` : ''}
+                </span>
+                {who && <span className="text-xs text-muted-ink">{who}</span>}
+                {note && <span className="min-w-0 truncate text-xs italic text-muted-ink">“{note}”</span>}
+              </div>
+              {/* What the system measured (e.g. the confidence and its main reason); one line, full text on hover */}
+              <p className="mt-0.5 truncate pl-4 text-xs text-muted" title={f.message}>
+                {f.message}
+              </p>
             </li>
           );
         })}
