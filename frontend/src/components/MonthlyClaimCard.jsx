@@ -41,32 +41,32 @@ export default function MonthlyClaimCard({
   return (
     <section
       aria-label="Monthly contractor payment"
-      className="rounded-lg border border-accent/25 bg-accent/5 p-4 space-y-3 pt-3"
+      className="rounded-xl border border-accent/25 bg-accent/5 p-4 space-y-3 pt-3"
     >
       {/* Header row */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-accent/20">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
             <Receipt className="w-4 h-4 text-accent" />
-            <h3 className="text-xs font-mono font-semibold text-accent uppercase tracking-wider">
-              Monthly payment · {formatMonthYear(r.month)}
+            <h3 className="text-xs font-semibold text-accent">
+              Monthly payment, {formatMonthYear(r.month)}
             </h3>
             {simulatedPrices && (
-              <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border uppercase bg-warn/10 text-warn-ink border-warn/30">
+              <span className="text-xs font-bold px-1.5 py-0.5 rounded-full border bg-warn/10 text-warn-ink border-warn/30">
                 Simulated prices
               </span>
             )}
           </div>
-          <p className="text-[11px] font-mono text-muted pl-6">
-            {formatDayMonth(start.date)} → {formatDayMonth(end.date)} · Wk {start.week} → Wk {end.week}
+          <p className="text-xs text-muted pl-6">
+            {formatDayMonth(start.date)} → {formatDayMonth(end.date)}, Wk {start.week} → Wk {end.week}
           </p>
         </div>
-        <label className="flex items-center gap-1.5 text-[11px] font-mono text-muted">
+        <label className="flex items-center gap-1.5 text-xs text-muted">
           Month
           <select
             value={r.month}
             onChange={(e) => setMonth(e.target.value)}
-            className="text-xs font-mono text-ink bg-canvas border border-line rounded-lg px-2 py-1 hover:bg-line transition"
+            className="text-xs text-ink bg-canvas border border-line rounded-full px-2 py-1 hover:bg-line transition"
           >
             {[...months].reverse().map((m) => (
               <option key={m} value={m}>
@@ -78,13 +78,13 @@ export default function MonthlyClaimCard({
       </div>
 
       {/* Task table */}
-      <div className="bg-panel border border-line rounded-lg overflow-x-auto">
+      <div className="bg-panel border border-line rounded-xl overflow-x-auto">
         <table className="w-full text-xs">
           <caption className="sr-only">
             Progress and value per task from {start.date} to {end.date}
           </caption>
           <thead>
-            <tr className="border-b border-line text-[10px] uppercase font-mono text-muted text-left">
+            <tr className="border-b border-line text-xs text-muted text-left">
               <th scope="col" className="font-normal px-3.5 py-2">
                 <span className="flex items-center gap-1.5">
                   <ClipboardList className="w-3.5 h-3.5" /> Task
@@ -105,21 +105,21 @@ export default function MonthlyClaimCard({
               <tr key={t.id} className="border-b border-line/60 last:border-b-0 align-top">
                 <th scope="row" className="font-normal text-left px-3.5 py-2.5">
                   <span className="text-sm font-semibold text-ink block">{t.label}</span>
-                  <span className="text-[11px] font-mono text-muted">{formatSgd(t.price)}</span>
+                  <span className="text-xs text-muted">{formatSgd(t.price)}</span>
                 </th>
-                <td className="px-3 py-2.5 text-right font-mono text-ink">{formatPct(t.startPct)}</td>
-                <td className="px-3 py-2.5 text-right font-mono text-ink">{formatPct(t.endPct)}</td>
-                <td className="px-3 py-2.5 text-right font-mono">
+                <td className="px-3 py-2.5 text-right text-ink">{formatPct(t.startPct)}</td>
+                <td className="px-3 py-2.5 text-right text-ink">{formatPct(t.endPct)}</td>
+                <td className="px-3 py-2.5 text-right">
                   <span className={t.dipped ? 'text-critical font-semibold' : 'text-ink font-semibold'}>
                     {formatPts(t.progress)}
                   </span>
                   {t.dipped && (
-                    <span className="block text-[10px] text-critical leading-snug mt-0.5 max-w-[11rem] ml-auto">
+                    <span className="block text-xs text-critical leading-snug mt-0.5 max-w-[11rem] ml-auto">
                       Measured lower than last month, check scans
                     </span>
                   )}
                 </td>
-                <td className="px-3.5 py-2.5 text-right font-mono font-semibold text-ink">{formatSgd(t.value)}</td>
+                <td className="px-3.5 py-2.5 text-right font-semibold text-ink">{formatSgd(t.value)}</td>
               </tr>
             ))}
             {r.rows.length === 0 && (
@@ -135,7 +135,7 @@ export default function MonthlyClaimCard({
               <th scope="row" colSpan={4} className="text-left px-3.5 py-2.5 text-sm font-semibold text-ink">
                 {r.inProgress ? 'Pay to date' : 'Pay this month'}
               </th>
-              <td className="px-3.5 py-2.5 text-right font-mono text-base font-bold text-accent">
+              <td className="px-3.5 py-2.5 text-right text-base font-bold text-accent">
                 {formatSgd(r.total)}
               </td>
             </tr>
@@ -145,7 +145,7 @@ export default function MonthlyClaimCard({
 
       {/* Notes: skipped tasks, start-point assumption, month still in progress */}
       {(simulatedPrices || r.skipped.length > 0 || !r.startIsPreviousMonth || r.inProgress) && (
-        <ul className="space-y-1 text-[11px] text-muted">
+        <ul className="space-y-1 text-xs text-muted">
           {simulatedPrices && (
             <li className="flex items-start gap-1.5 text-warn-ink">
               <AlertTriangle className="w-3.5 h-3.5 mt-px shrink-0" />
@@ -178,21 +178,21 @@ export default function MonthlyClaimCard({
 
       {/* Footer row */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-accent/20">
-        <p className="text-[11px] font-mono text-muted">
+        <p className="text-xs text-muted">
           {r.scansInMonth} scan{r.scansInMonth === 1 ? '' : 's'} in {formatMonthYear(r.month).split(' ')[0]}
         </p>
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={() => onViewEvidence?.(end)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-canvas border border-line text-xs font-medium hover:bg-line transition"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-canvas border border-line text-xs font-medium hover:bg-line transition"
             title={`Open the side-by-side comparison for Wk ${end.week} (${end.date})`}
           >
             <Eye className="w-3.5 h-3.5" /> View evidence
           </button>
           <button
             type="button"
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent text-white text-xs font-medium hover:opacity-90 transition shadow-xs"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-accent text-white text-xs font-medium hover:opacity-90 transition shadow-xs"
           >
             <FileCheck2 className="w-3.5 h-3.5" /> Recommend for certification
           </button>

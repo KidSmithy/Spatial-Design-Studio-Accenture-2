@@ -80,7 +80,7 @@ export default function ClipPlayer({ date, cameraId, poster, label }) {
       )}
 
       {status === 'loading' && !posterFailed && (
-        <div className="absolute inset-0 bg-ink/70 flex flex-col items-center justify-center text-white text-xs font-mono gap-2 p-3 text-center">
+        <div className="absolute inset-0 bg-ink/70 flex flex-col items-center justify-center text-white text-xs gap-2 p-3 text-center">
           <Loader2 className="w-6 h-6 animate-spin" />
           Cutting the clip from the source video…
           <span className="text-white/70">The first play of a date can take about 10 s.</span>

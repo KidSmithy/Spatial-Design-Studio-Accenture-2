@@ -12,7 +12,7 @@ export default {
         panel: '#FFFFFF',    // cards / panels
         line: '#E4E2E8',     // hairline borders
         ink: '#1E1D24',      // primary text, black cards and the top bar
-        muted: '#6D6B76',    // secondary text
+        muted: '#5E5C66',    // secondary text (darkened for readability)
         accent: '#5B4A9E',   // brand: muted violet
         lavender: '#C7BEF0', // light violet: buttons on black, logo mark
         concrete: '#9E9B93', // neutral accent
@@ -24,6 +24,10 @@ export default {
         'warn-ink': '#8A5A10',
         'positive-ink': '#2F6A47',
         'muted-ink': '#5E5C66',
+      },
+      // Smallest text size raised from 12px to 13px so labels stay readable
+      fontSize: {
+        xs: ['13px', '18px'],
       },
       fontFamily: {
         sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],

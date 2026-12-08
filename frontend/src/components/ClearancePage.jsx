@@ -128,15 +128,15 @@ export default function ClearancePage({ sites }) {
           <h2 id="clearance-title" className="text-lg font-bold text-ink tracking-tight">
             {many ? 'All sites clearance, Lead RTO view' : 'Site clearance, Lead RTO view'}
           </h2>
-          <p className="text-xs font-mono text-muted-ink">
+          <p className="text-xs text-muted-ink">
             <time dateTime={now.toISOString()}>{clockText(now)}</time>
           </p>
         </div>
         {latest && (
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-xs font-mono">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-0.5 text-xs">
             <dt className="text-muted-ink">Latest stored week</dt>
             <dd className="text-ink">
-              Week {latest.week} · {latest.date}
+              Week {latest.week}, {latest.date}
             </dd>
             <dt className="text-muted-ink">Data age</dt>
             <dd className="text-ink">{daysText(age)}</dd>
@@ -149,7 +149,7 @@ export default function ClearancePage({ sites }) {
           <h3 id="zones-title" className="text-base font-semibold text-ink">
             Zones
           </h3>
-          <p className="text-xs font-mono text-muted-ink">
+          <p className="text-xs text-muted-ink">
             {many ? 'Tap a zone to see its cameras, clip and weeks.' : 'Tap a number or a camera to see its view and clip.'}
           </p>
         </div>
@@ -190,11 +190,11 @@ export default function ClearancePage({ sites }) {
                       aria-disabled="true"
                       aria-describedby="clearance-filter-note"
                       title="Needs a reported figure from the backend"
-                      className={`min-h-11 inline-flex items-center gap-2 px-3 rounded-lg border border-dashed border-concrete bg-hatch text-sm text-ink cursor-not-allowed ${FOCUS}`}
+                      className={`min-h-11 inline-flex items-center gap-2 px-3 rounded-full border border-dashed border-concrete bg-hatch text-sm text-ink cursor-not-allowed ${FOCUS}`}
                     >
                       <AlertTriangle className="w-4 h-4 text-muted-ink" aria-hidden="true" />
                       <span>{f.label}</span>
-                      <span className="text-xs font-mono font-semibold">not measured</span>
+                      <span className="text-xs font-semibold">not measured</span>
                     </button>
                   );
                 }
@@ -208,7 +208,7 @@ export default function ClearancePage({ sites }) {
                     type="button"
                     aria-pressed={pressed}
                     onClick={() => choose(f)}
-                    className={`min-h-11 inline-flex items-center gap-2 px-3 rounded-lg border text-sm transition ${
+                    className={`min-h-11 inline-flex items-center gap-2 px-3 rounded-xl border text-sm transition ${
                       pressed ? 'bg-accent-ink border-accent-ink text-white' : 'bg-panel border-line text-ink hover:border-accent'
                     } ${FOCUS}`}
                   >
@@ -221,7 +221,7 @@ export default function ClearancePage({ sites }) {
                 );
               })}
             </div>
-            <p id="clearance-filter-note" className="text-xs font-mono text-muted-ink">
+            <p id="clearance-filter-note" className="text-xs text-muted-ink">
               Need an RTO counts slipping, unsure and false clear risk cards. False clear risk is not measured yet: the data has
               no reported figure.
             </p>
@@ -251,8 +251,8 @@ export default function ClearancePage({ sites }) {
                       {g.site.name}
                     </h4>
                     {week && (
-                      <p className="text-xs font-mono text-muted-ink">
-                        Latest stored week {week.week} · {week.date} · data age {daysText(dataAge(g))}
+                      <p className="text-xs text-muted-ink">
+                        Latest stored week {week.week}, {week.date}, data age {daysText(dataAge(g))}
                       </p>
                     )}
                   </div>
@@ -267,7 +267,7 @@ export default function ClearancePage({ sites }) {
               );
             })}
 
-            <p className="text-xs font-mono text-muted-ink">
+            <p className="text-xs text-muted-ink">
               Each {many ? 'row' : 'card'} is one camera's view until the data has zones. Rule values are mock and still to be agreed.
             </p>
           </>

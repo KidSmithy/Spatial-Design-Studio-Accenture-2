@@ -45,7 +45,7 @@ function StagePane({ week, label, date }) {
   }, [el, shownWeek]);
 
   return (
-    <div className="relative aspect-video rounded-lg overflow-hidden bg-canvas border border-line">
+    <div className="relative aspect-video rounded-xl overflow-hidden bg-canvas border border-line">
       <model-viewer
         ref={setEl}
         src={modelUrl(shownWeek)}
@@ -58,16 +58,16 @@ function StagePane({ week, label, date }) {
       >
         <div slot="progress-bar" />
       </model-viewer>
-      <span className="absolute top-2 left-2 bg-ink/80 text-white text-[10px] font-mono px-2 py-0.5 rounded pointer-events-none">
-        {label}{date ? ` · ${date}` : ''} · Model W{String(shownWeek).padStart(2, '0')} of {WEEKS}
+      <span className="absolute top-2 left-2 bg-ink/80 text-white text-xs px-2 py-0.5 rounded-full pointer-events-none">
+        {label}{date ? `, ${date}` : ''}, Model W{String(shownWeek).padStart(2, '0')} of {WEEKS}
       </span>
       {status === 'loading' && (
-        <div role="status" className="absolute inset-0 flex items-center justify-center text-xs font-mono text-muted pointer-events-none">
+        <div role="status" className="absolute inset-0 flex items-center justify-center text-xs text-muted pointer-events-none">
           Loading model…
         </div>
       )}
       {status === 'error' && (
-        <div role="alert" className="absolute inset-0 flex items-center justify-center text-xs font-mono text-muted bg-canvas">
+        <div role="alert" className="absolute inset-0 flex items-center justify-center text-xs text-muted bg-canvas">
           Model unavailable
         </div>
       )}
@@ -90,9 +90,9 @@ export default function CivilStageViewer({ milestoneDate, milestoneWeek, milesto
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Box className="w-4 h-4 text-accent" />
-          <h3 className="text-xs font-mono font-semibold text-ink uppercase tracking-wider">Earthworks Stage Model</h3>
+          <h3 className="text-sm font-bold text-ink">Earthworks Stage Model</h3>
         </div>
-        <span className="text-[11px] font-mono text-muted">
+        <span className="text-xs text-muted">
           Drag to rotate, scroll to zoom.
         </span>
       </div>
@@ -104,7 +104,7 @@ export default function CivilStageViewer({ milestoneDate, milestoneWeek, milesto
         <StagePane week={current} label={`Week ${milestoneWeek ?? '?'}`} date={milestoneDate} />
       </div>
 
-      <p className="text-[11px] font-mono text-muted">
+      <p className="text-xs text-muted">
         Dual-camera optical estimate, no LiDAR. Treat volumes as a guide, not a measurement.
       </p>
     </section>

@@ -36,7 +36,7 @@ export default function CivilVolumetricsPanel({ week }) {
 
   if (state.loading) {
     return (
-      <section aria-label="Optical DEM Earthworks Volumetrics" className="rounded-lg border border-line bg-canvas/50 p-3.5 animate-pulse">
+      <section aria-label="Optical DEM Earthworks Volumetrics" className="rounded-xl border border-line bg-canvas/50 p-3.5 animate-pulse">
         <div className="h-3 bg-line rounded w-56 mb-2" />
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           {[0, 1, 2, 3].map((i) => (
@@ -49,7 +49,7 @@ export default function CivilVolumetricsPanel({ week }) {
 
   if (state.error || !current) {
     return (
-      <section aria-label="Optical DEM Earthworks Volumetrics" className="rounded-lg border border-line bg-canvas/50 p-3 text-xs font-mono text-muted flex items-center gap-2">
+      <section aria-label="Optical DEM Earthworks Volumetrics" className="rounded-xl border border-line bg-canvas/50 p-3 text-xs text-muted flex items-center gap-2">
         <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
         <span>Dual-camera optical DEM volumetrics unavailable for Week {week}.</span>
       </section>
@@ -60,61 +60,61 @@ export default function CivilVolumetricsPanel({ week }) {
   const disclosure = state.data?.calibration_disclosure || 'Dual-Camera Optical DEM Estimate (No site LiDAR).';
 
   return (
-    <section aria-label="Dual-Camera Optical DEM Earthworks Volumetrics" className="rounded-lg border border-line bg-canvas/50 p-3.5 space-y-3">
+    <section aria-label="Dual-Camera Optical DEM Earthworks Volumetrics" className="rounded-xl border border-line bg-canvas/50 p-3.5 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Layers className="w-4 h-4 text-accent" />
-          <h3 className="text-xs font-mono font-semibold text-ink uppercase tracking-wider">
-            Dual-Cam Optical DEM Volumetrics ({current.code} · {current.date})
+          <h3 className="text-sm font-bold text-ink">
+            Dual-Cam Optical DEM Volumetrics ({current.code}, {current.date})
           </h3>
         </div>
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-amber-500/15 border border-amber-500/30 text-[10px] font-mono text-amber-700 dark:text-amber-300">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-300">
           <ShieldCheck className="w-3 h-3" />
-          No LiDAR · Stereo ±2.2% IQR
+          No LiDAR, Stereo ±2.2% IQR
         </span>
       </div>
 
       {/* 4-Card Optical DEM KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 font-mono">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
         <div className="rounded border border-line/70 bg-paper/70 px-3 py-2">
-          <div className="text-[10px] text-muted uppercase">Active AI Pit Area</div>
+          <div className="text-xs text-muted">Active AI Pit Area</div>
           <div className="text-sm font-bold text-ink mt-0.5">
             {Number(current.active_pit_area_m2 ?? 0).toLocaleString(undefined, { maximumFractionDigits: 0 })} m²
           </div>
-          <div className="text-[10px] text-muted">
+          <div className="text-xs text-muted">
             of {Number(state.data?.site_area_m2 ?? 913).toLocaleString(undefined, { maximumFractionDigits: 0 })} m² master
           </div>
         </div>
 
         <div className="rounded border border-line/70 bg-paper/70 px-3 py-2">
-          <div className="text-[10px] text-muted uppercase">Weekly Cut / Fill</div>
+          <div className="text-xs text-muted">Weekly Cut / Fill</div>
           <div className="text-sm font-bold text-ink mt-0.5">
             <span className="text-red-500">+{Number(current.weekly_cut_m3).toLocaleString(undefined, { maximumFractionDigits: 1 })}</span>
             {' / '}
             <span className="text-emerald-600">-{Number(current.weekly_fill_m3).toLocaleString(undefined, { maximumFractionDigits: 1 })}</span> m³
           </div>
-          <div className="text-[10px] text-muted">
+          <div className="text-xs text-muted">
             Net {Number(current.weekly_net_excavated_m3) >= 0 ? '+' : ''}
             {Number(current.weekly_net_excavated_m3).toLocaleString(undefined, { maximumFractionDigits: 1 })} m³
           </div>
         </div>
 
         <div className="rounded border border-line/70 bg-paper/70 px-3 py-2">
-          <div className="text-[10px] text-muted uppercase">Cumulative Net Cut</div>
+          <div className="text-xs text-muted">Cumulative Net Cut</div>
           <div className="text-sm font-bold text-accent mt-0.5">
             {Number(current.cum_net_excavated_m3).toLocaleString(undefined, { maximumFractionDigits: 1 })} m³
           </div>
-          <div className="text-[10px] text-muted">
+          <div className="text-xs text-muted">
             CI [{Number(current.ci_low_m3).toLocaleString(undefined, { maximumFractionDigits: 0 })}..{Number(current.ci_high_m3).toLocaleString(undefined, { maximumFractionDigits: 0 })} m³]
           </div>
         </div>
 
         <div className="rounded border border-line/70 bg-paper/70 px-3 py-2">
-          <div className="text-[10px] text-muted uppercase">Max Pit Depth</div>
+          <div className="text-xs text-muted">Max Pit Depth</div>
           <div className="text-sm font-bold text-ink mt-0.5">
             -{Number(current.max_depth_below_datum_m ?? 0).toFixed(2)} m
           </div>
-          <div className="text-[10px] text-muted">
+          <div className="text-xs text-muted">
             Avg -{Number(current.avg_depth_below_datum_m ?? 0).toFixed(2)} m below grade
           </div>
         </div>
@@ -123,13 +123,13 @@ export default function CivilVolumetricsPanel({ week }) {
       {/* 3-Panel 2D DEM Cut/Fill Heatmap */}
       <div className="space-y-1.5">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-mono text-muted">
+          <span className="text-xs text-muted">
             2D DEM Cut/Fill Map (Cam1 + SAM 2.1 Hybrid AI Rim | Elevation DEM | Cut/Fill Heatmap)
           </span>
           <button
             type="button"
             onClick={() => setLightboxOpen(true)}
-            className="inline-flex items-center gap-1 text-[11px] font-mono text-accent hover:underline"
+            className="inline-flex items-center gap-1 text-xs text-accent hover:underline"
           >
             <Maximize2 className="w-3 h-3" />
             Enlarge
@@ -148,7 +148,7 @@ export default function CivilVolumetricsPanel({ week }) {
             loading="lazy"
           />
         </button>
-        <p className="text-[10px] font-mono text-muted">{disclosure}</p>
+        <p className="text-xs text-muted">{disclosure}</p>
       </div>
 
       <ImageLightboxModal

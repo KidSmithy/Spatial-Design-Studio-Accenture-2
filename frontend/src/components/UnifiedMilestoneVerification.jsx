@@ -212,8 +212,8 @@ export default function UnifiedMilestoneVerification({
               <h2 className="text-base font-semibold text-ink">
                 {isDemolition ? 'Demolition Teardown & Site Verification' : 'Site Clearance Progress Verification'}
               </h2>
-              <span className="text-[11px] font-mono font-bold px-2 py-0.5 rounded border border-line bg-canvas text-muted uppercase">
-                {mode === 'month' ? `Month-end · Week ${milestone.week} · ${milestone.date}` : `Week ${milestone.week} · ${milestone.date}`}
+              <span className="text-xs font-bold px-2 py-0.5 rounded-full border border-line bg-canvas text-muted">
+                {mode === 'month' ? `Month-end, Week ${milestone.week}, ${milestone.date}` : `Week ${milestone.week}, ${milestone.date}`}
               </span>
             </div>
             <p className="text-xs text-muted mt-0.5">
@@ -225,7 +225,7 @@ export default function UnifiedMilestoneVerification({
         <div className="flex items-center gap-2">
           {/* Arbiter verdict badge */}
           <span
-            className={`inline-flex items-center gap-1.5 text-xs font-mono font-bold px-2.5 py-1 rounded border uppercase ${
+            className={`inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-1 rounded-full border ${
               milestone.verdict === 'CONCURRENT_AGREEMENT'
                 ? 'bg-forest/10 text-forest border-forest/30'
                 : milestone.verdict === 'DISPUTE'
@@ -240,7 +240,7 @@ export default function UnifiedMilestoneVerification({
           {narrativeState?.data && (
             <button
               onClick={onRegenerate}
-              className="flex items-center gap-1.5 text-xs font-mono text-muted hover:text-ink px-2 py-1 rounded border border-line bg-canvas transition"
+              className="flex items-center gap-1.5 text-xs text-muted hover:text-ink px-3 py-1.5 rounded-full border border-line bg-canvas transition"
               title="Re-run synthesis from stored measurements"
             >
               <RefreshCw className="w-3.5 h-3.5" /> Re-run
@@ -254,18 +254,18 @@ export default function UnifiedMilestoneVerification({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Video className="w-4 h-4 text-accent" />
-            <h3 className="text-xs font-mono font-semibold text-ink uppercase tracking-wider">
+            <h3 className="text-sm font-bold text-ink">
               {displayedCameras.some((c) => c.is_baseline || c.camera_id?.endsWith('_baseline'))
                 ? `Visual Footage & Baseline Reference (${milestone.date})`
                 : `Recorded Camera Footage (${milestone.date})`}
             </h3>
           </div>
           {zone === 'huntington' ? (
-            <div className="inline-flex rounded-lg border border-line bg-canvas p-0.5 text-[11px] font-mono">
+            <div className="inline-flex rounded-xl border border-line bg-canvas p-0.5 text-xs">
               <button
                 type="button"
                 onClick={() => setUseColoredVideo(true)}
-                className={`px-2.5 py-1 rounded-md transition-colors ${
+                className={`px-2.5 py-1 rounded-full transition-colors ${
                   useColoredVideo
                     ? 'bg-accent text-white font-bold shadow-sm'
                     : 'text-muted hover:text-ink'
@@ -276,7 +276,7 @@ export default function UnifiedMilestoneVerification({
               <button
                 type="button"
                 onClick={() => setUseColoredVideo(false)}
-                className={`px-2.5 py-1 rounded-md transition-colors ${
+                className={`px-2.5 py-1 rounded-full transition-colors ${
                   !useColoredVideo
                     ? 'bg-panel text-ink font-bold shadow-sm'
                     : 'text-muted hover:text-ink'
@@ -286,7 +286,7 @@ export default function UnifiedMilestoneVerification({
               </button>
             </div>
           ) : (
-            <span className="text-[11px] font-mono text-muted">
+            <span className="text-xs text-muted">
               {displayedCameras.some((c) => c.is_baseline || c.camera_id?.endsWith('_baseline'))
                 ? 'Day 1 baseline reference (left) vs. 5.5-second shift time-lapse video (right)'
                 : 'Press play on any camera to watch the 5.5-second shift time-lapse video'}
@@ -301,24 +301,24 @@ export default function UnifiedMilestoneVerification({
             if (isBase) {
               return (
                 <figure key={c.camera_id} className="space-y-1.5">
-                  <div className="relative aspect-video rounded-lg overflow-hidden bg-ink border border-line group">
+                  <div className="relative aspect-video rounded-xl overflow-hidden bg-ink border border-line group">
                     <img
                       src={c.frame_url || c.baseline_frame_url}
                       alt={c.camera_label || 'Day 1 Baseline Reference'}
                       className="w-full h-full object-cover"
                     />
-                    <span className="absolute top-2 left-2 bg-ink/80 text-white text-[10px] font-mono px-2 py-0.5 rounded pointer-events-none flex items-center gap-1">
+                    <span className="absolute top-2 left-2 bg-ink/80 text-white text-xs px-2 py-0.5 rounded-full pointer-events-none flex items-center gap-1">
                       <Compass className="w-3 h-3 text-accent" />
                       {isDemolition ? 'Day 1 Pre-Demolition Reference' : 'Baseline Reference'}
                     </span>
-                    <span className="absolute top-2 right-2 bg-accent/90 text-white text-[10px] font-mono px-2 py-0.5 rounded font-bold uppercase pointer-events-none">
+                    <span className="absolute top-2 right-2 bg-accent/90 text-white text-xs px-2 py-0.5 rounded-full font-bold pointer-events-none">
                       Baseline Anchor
                     </span>
                   </div>
-                  <figcaption className="text-[11px] text-muted flex items-center justify-between font-mono">
+                  <figcaption className="text-xs text-muted flex items-center justify-between">
                     <span>
                       <span className="text-accent font-semibold">Baseline Anchor</span>
-                      {' · '}
+                      {', '}
                       {c.clearance_pct != null ? `${c.clearance_pct.toFixed(1)}% initial anchor` : 'Day 1'}
                     </span>
                     <span>{c.camera_label?.replace(/\s*\(Baseline\)/i, '') || 'Pre-Demolition State'}</span>
@@ -329,7 +329,7 @@ export default function UnifiedMilestoneVerification({
 
             return (
               <figure key={c.camera_id} className="space-y-1.5">
-                <div className="relative aspect-video rounded-lg overflow-hidden bg-ink border border-line">
+                <div className="relative aspect-video rounded-xl overflow-hidden bg-ink border border-line">
                   {zone === 'huntington' && useColoredVideo ? (
                     <video
                       key={`colored-${milestone.date}`}
@@ -350,16 +350,16 @@ export default function UnifiedMilestoneVerification({
                       label={c.camera_label}
                     />
                   )}
-                  <span className="absolute top-2 left-2 bg-ink/80 text-white text-[10px] font-mono px-2 py-0.5 rounded pointer-events-none">
-                    {c.camera_label} · {c.timestamp ? c.timestamp.slice(11, 19) : '12:00:00'}
+                  <span className="absolute top-2 left-2 bg-ink/80 text-white text-xs px-2 py-0.5 rounded-full pointer-events-none">
+                    {c.camera_label}, {c.timestamp ? c.timestamp.slice(11, 19) : '12:00:00'}
                   </span>
                 </div>
-                <figcaption className="text-[11px] text-muted flex items-center justify-between font-mono">
+                <figcaption className="text-xs text-muted flex items-center justify-between">
                   <span>
                     <span className={c.included ? 'text-forest font-semibold' : 'text-warn font-semibold'}>
                       {c.included ? 'Counted' : 'Excluded'}
                     </span>
-                    {' · '}
+                    {', '}
                     {c.clearance_pct != null ? `${c.clearance_pct.toFixed(1)}% cleared` : ''}
                   </span>
                   <span>{c.camera_label}</span>
@@ -370,18 +370,18 @@ export default function UnifiedMilestoneVerification({
 
           {offlineCameras.map((c) => (
             <figure key={c.camera_id} className="space-y-1.5">
-              <div className="relative aspect-video rounded-lg overflow-hidden bg-ink border border-line">
+              <div className="relative aspect-video rounded-xl overflow-hidden bg-ink border border-line">
                 <CameraOfflinePlaceholder
                   cameraLabel={c.camera_label}
                   date={milestone.date}
                   detail={c.exclusion_detail}
                 />
-                <span className="absolute top-2 left-2 bg-ink/80 text-white text-[10px] font-mono px-2 py-0.5 rounded pointer-events-none">
+                <span className="absolute top-2 left-2 bg-ink/80 text-white text-xs px-2 py-0.5 rounded-full pointer-events-none">
                   {c.camera_label}
                 </span>
               </div>
-              <figcaption className="text-[11px] text-muted flex items-center justify-between font-mono">
-                <span className="text-critical font-semibold uppercase">
+              <figcaption className="text-xs text-muted flex items-center justify-between">
+                <span className="text-critical font-semibold">
                   CAMERA OFFLINE
                 </span>
                 <span>{c.camera_label}</span>
@@ -406,7 +406,7 @@ export default function UnifiedMilestoneVerification({
         <div role="status" className="space-y-2 py-1 animate-pulse">
           <div className="h-4 bg-line rounded w-3/4" />
           <div className="h-3 bg-line rounded w-full" />
-          <p className="text-xs text-muted font-mono">Synthesizing briefing from measurements…</p>
+          <p className="text-xs text-muted">Synthesizing briefing from measurements…</p>
         </div>
       )}
       {narrativeState?.error && (
@@ -430,7 +430,7 @@ export default function UnifiedMilestoneVerification({
 
       {/* 3. Executive Headline */}
       {narrativeState?.data?.headline && (
-        <div className="bg-canvas/60 p-3 rounded-lg border border-line/70">
+        <div className="bg-canvas/60 p-3 rounded-xl border border-line/70">
           <p className="text-sm font-semibold text-ink leading-snug">
             {narrativeState.data.headline}
           </p>
@@ -442,20 +442,20 @@ export default function UnifiedMilestoneVerification({
         id="progress-comparison"
         ref={comparisonRef}
         aria-label="Side-by-side progress comparison"
-        className="rounded-lg border border-accent/25 bg-accent/5 p-4 space-y-3 pt-3 border-t border-line"
+        className="rounded-xl border border-accent/25 bg-accent/5 p-4 space-y-3 pt-3 border-t border-line"
       >
         <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-accent/20">
           <div className="flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-accent" />
-            <h3 className="text-xs font-mono font-semibold text-accent uppercase tracking-wider">
+            <h3 className="text-xs font-semibold text-accent">
               Side-by-Side Progress Comparison ({mode === 'week' ? 'Week-over-Week' : 'Month-over-Month'})
             </h3>
           </div>
 
           {/* Central Velocity Delta Badge */}
-          <div className="flex items-center gap-2 font-mono text-xs">
+          <div className="flex items-center gap-2 text-xs">
             <span className="text-muted">Net Gain:</span>
-            <span className="px-2 py-0.5 rounded bg-forest/15 border border-forest/30 text-forest font-bold">
+            <span className="px-2 py-0.5 rounded-full bg-forest/15 border border-forest/30 text-forest font-bold">
               {changeVsRef != null
                 ? `${changeVsRef > 0 ? '+' : ''}${changeVsRef.toFixed(1)} pts`
                 : 'Baseline Week'}
@@ -469,35 +469,35 @@ export default function UnifiedMilestoneVerification({
         {/* Two-Column Side-by-Side Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
           {/* Left Card: Previous Week / Month */}
-          <div className="bg-panel border border-line rounded-lg p-3.5 space-y-2">
+          <div className="bg-panel border border-line rounded-xl p-3.5 space-y-2">
             <div className="flex items-center justify-between pb-1.5 border-b border-line/60">
-              <span className="text-xs font-mono font-semibold text-muted uppercase flex items-center gap-1.5">
+              <span className="text-xs font-semibold text-muted flex items-center gap-1.5">
                 <Calendar className="w-3.5 h-3.5" />
                 {mode === 'week' ? 'Previous Week' : 'Previous Month Benchmark'}
               </span>
-              <span className="text-[11px] font-mono text-muted">
-                {priorWeekNum ? `Week ${priorWeekNum} · ` : ''}{priorDate}
+              <span className="text-xs text-muted">
+                {priorWeekNum ? `Week ${priorWeekNum}, ` : ''}{priorDate}
               </span>
             </div>
 
             <div className="flex items-baseline justify-between">
               <div>
-                <span className="text-[10px] uppercase font-mono text-muted block">Clearance Status</span>
+                <span className="text-xs text-muted block">Clearance Status</span>
                 <span className="text-2xl font-bold text-ink">
                   {priorClearance != null ? `${priorClearance.toFixed(1)}%` : '—'}
                 </span>
               </div>
-              <span className="text-[11px] font-mono text-muted bg-canvas px-2 py-0.5 rounded border border-line">
+              <span className="text-xs text-muted bg-canvas px-2 py-0.5 rounded-full border border-line">
                 Benchmark Point
               </span>
             </div>
 
             <div className="pt-2 border-t border-line/60 space-y-1.5">
-              <span className="text-xs font-mono font-semibold text-muted uppercase tracking-wider flex items-center gap-1.5">
+              <span className="text-xs font-semibold text-muted flex items-center gap-1.5">
                 <Eye className="w-3.5 h-3.5 text-muted" />
                 Physical Site Condition
               </span>
-              <div className="p-3 rounded-lg bg-canvas/80 border border-line text-[14.5px] text-ink leading-relaxed font-sans shadow-2xs">
+              <div className="p-3 rounded-xl bg-canvas/80 border border-line text-[14.5px] text-ink leading-relaxed font-sans shadow-2xs">
                 {cleanPhysicalCondition(refMilestone?.notes) ||
                   `Site condition prior to this milestone (${priorDate}).`}
               </div>
@@ -505,31 +505,31 @@ export default function UnifiedMilestoneVerification({
           </div>
 
           {/* Right Card: Current Week / Month */}
-          <div className="bg-panel border border-accent/40 rounded-lg p-3.5 space-y-2.5 shadow-xs">
+          <div className="bg-panel border border-accent/40 rounded-xl p-3.5 space-y-2.5 shadow-xs">
             <div className="flex items-center justify-between pb-1.5 border-b border-accent/20">
-              <span className="text-xs font-mono font-semibold text-accent uppercase flex items-center gap-1.5">
+              <span className="text-xs font-semibold text-accent flex items-center gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 {mode === 'week' ? 'Current Week' : 'Current Month'}
               </span>
-              <span className="text-[11px] font-mono text-muted">
-                Week {milestone.week} · {milestone.date}
+              <span className="text-xs text-muted">
+                Week {milestone.week}, {milestone.date}
               </span>
             </div>
 
             <div className="flex items-baseline justify-between">
               <div>
-                <span className="text-[10px] uppercase font-mono text-muted block">Measured Clearance</span>
+                <span className="text-xs text-muted block">Measured Clearance</span>
                 <div className="flex items-baseline gap-1.5">
                   <span className="text-2xl font-bold text-accent">{currentClearance.toFixed(1)}%</span>
                   {changeVsRef != null && (
-                    <span className="text-xs font-bold text-forest font-mono">
+                    <span className="text-xs font-bold text-forest">
                       (+{changeVsRef.toFixed(1)} pts)
                     </span>
                   )}
                 </div>
               </div>
-              <div className="text-right font-mono text-[11px]">
-                <span className="text-muted block text-[10px] uppercase">
+              <div className="text-right text-xs">
+                <span className="text-muted block text-xs">
                   {isDemolition ? 'Debris / Scraping' : 'Surface Scraped'}
                 </span>
                 <span className="font-semibold text-ink">{scrapingPct.toFixed(1)}%</span>
@@ -538,16 +538,16 @@ export default function UnifiedMilestoneVerification({
 
             {/* Camera-Verified Physical Changes (High contrast, readable font) */}
             <div className="pt-2 border-t border-accent/20 space-y-1.5">
-              <span className="text-xs font-mono font-semibold text-accent uppercase tracking-wider flex items-center gap-1.5">
+              <span className="text-xs font-semibold text-accent flex items-center gap-1.5">
                 <Camera className="w-3.5 h-3.5 text-accent" />
                 Camera-Verified Physical Changes
               </span>
-              <div className="p-3 rounded-lg bg-canvas border-l-3 border-accent text-[14.5px] text-ink leading-relaxed font-sans shadow-2xs space-y-2">
+              <div className="p-3 rounded-xl bg-canvas border-l-3 border-accent text-[14.5px] text-ink leading-relaxed font-sans shadow-2xs space-y-2">
                 {cameraComparisons.length > 0 ? (
                   cameraComparisons.map((c) => (
                     <p key={c.camera_id} className="leading-relaxed">
                       {liveMonitoringCameras.length > 1 && (
-                        <span className="inline-block text-[11px] font-semibold text-accent font-mono bg-accent/10 border border-accent/25 px-1.5 py-0.5 rounded mr-1.5 uppercase">
+                        <span className="inline-block text-xs font-semibold text-accent bg-accent/10 border border-accent/25 px-1.5 py-0.5 rounded-full mr-1.5">
                           {c.camera_label?.replace(/\s*\([^)]*\)/g, '') || c.camera_id}
                         </span>
                       )}
@@ -570,14 +570,14 @@ export default function UnifiedMilestoneVerification({
         <div className="flex items-center gap-2">
           <button
             onClick={() => onOpenCameras(milestone.date)}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-canvas border border-line text-xs font-medium hover:bg-line transition"
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-canvas border border-line text-xs font-medium hover:bg-line transition"
           >
             <Camera className="w-3.5 h-3.5" /> Daily forensic seek
           </button>
         </div>
 
-        <p className="text-[11px] font-mono text-muted">
-          Milestone: {milestone.date} · Verdict: {milestone.verdict || 'SINGLE_SOURCE'}
+        <p className="text-xs text-muted">
+          Milestone: {milestone.date}, Verdict: {milestone.verdict || 'SINGLE_SOURCE'}
         </p>
       </div>
     </article>

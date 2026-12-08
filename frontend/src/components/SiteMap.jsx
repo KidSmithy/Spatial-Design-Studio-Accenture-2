@@ -3,9 +3,9 @@ import { useNavigate } from 'react-router-dom';
 import logo from './logo.jpg';
 import { SITE_ZONES } from '../constants/zones';
 import PageToggle from './PageToggle';
+import Hint from './Hint';
 import HeaderClock from './HeaderClock';
 import useSiteStatus from '../useSiteStatus';
-import Hint from './Hint';
 
 export { SITE_ZONES };
 
@@ -33,7 +33,7 @@ const CAMERA_STATIONS = [
   { label: 'CAM 05', x: 915, y: 460, angle: -135, site: 'huntington', zone: 'huntington_cam' },
 ];
 const CONTOUR = '#A58B68';
-const FONT = 'ui-monospace, Consolas, Menlo, monospace';
+const FONT = '"Plus Jakarta Sans", system-ui, sans-serif';
 
 const T = ({ children, ...p }) => (
   <text fontFamily={FONT} fill={INK} {...p}>
@@ -60,6 +60,8 @@ function Tag({ zone, index, active, status }) {
   const camCount = zone.cameraCount || (zone.id === 'civil' ? 2 : 1);
   const camText = camCount === 1 ? '1 CAM' : `${camCount} CAMS`;
   const badgeW = 56;
+  const statusText = STATUS_KEY.find((k) => k.id === status)?.label;
+  const statusW = statusText ? statusText.length * 5.6 + 18 : 0;
   const col = active ? HOVER : INK;
   const camBg = active ? HOVER : '#EDE8D8';
   const camTextCol = active ? '#FFFFFF' : INK;
@@ -91,6 +93,16 @@ function Tag({ zone, index, active, status }) {
           {camText}
         </T>
       </g>
+
+      {/* On hover: the zone's status, in its status colour */}
+      {active && statusText && (
+        <g transform={`translate(${nameW + badgeW + 8} 0)`}>
+          <rect width={statusW} height="20" rx="10" fill={STATUS_COLOUR[status]} />
+          <T x={statusW / 2} y="13.6" textAnchor="middle" fontSize="8.5" fontWeight="700" fill="#FFFFFF">
+            {statusText.toUpperCase()}
+          </T>
+        </g>
+      )}
     </g>
   );
 }
@@ -361,7 +373,7 @@ function Scenery() {
       <T x="577.5" y="201" fontSize="7" textAnchor="middle" fontWeight="700">CAMBRIDGE HALL</T>
       <T x="577.5" y="210" fontSize="5.5" textAnchor="middle" fill="#B93829" fontWeight="700">4-STOREY RESIDENCE</T>
       <T x="577.5" y="218" fontSize="5" textAnchor="middle">(FULL DEMOLITION)</T>
-      <T x="577.5" y="225" fontSize="4.6" textAnchor="middle" fill="#666">EGL 96.40 • HT 16.5m</T>
+      <T x="577.5" y="225" fontSize="4.6" textAnchor="middle" fill="#666">EGL 96.40, HT 16.5m</T>
 
       {/* Active Teardown Bite Face & Drop Zone */}
       <path
@@ -695,7 +707,7 @@ function SheetFrame() {
       <T x="700" y="600" fontSize="9" fontWeight="700">MULTI-SITE CLEARANCE & SUBSTRUCTURE</T>
       <T x="700" y="624" fontSize="7.5">CIVIL (DUAL-CAM) + SPIDLE + CAMBRIDGE + HUNTINGTON</T>
       <T x="700" y="648" fontSize="7">DWG NO. SDS-AU-004   REV 2</T>
-      <T x="700" y="658" fontSize="7">4 SITES • 5 SYNCHRONIZED FEEDS</T>
+      <T x="700" y="658" fontSize="7">4 SITES, 5 SYNCHRONIZED FEEDS</T>
       <T x="850" y="648" fontSize="7">OCT 2026 - PRESENT</T>
       <T x="850" y="658" fontSize="7" fill={ACCENT}>UNIFIED SYNTHESIS PLATFORM</T>
     </g>
@@ -723,34 +735,34 @@ export default function SiteMap({ onSelectZone }) {
       <header>
         <div className="max-w-[1600px] mx-auto px-10 py-4 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
           <div className="flex items-center gap-3 w-fit rounded-full bg-panel border border-line pl-3 pr-5 py-1.5">
-            <img src={logo} alt="Accenture Logo" className="h-9 w-auto object-contain flex-shrink-0 rounded-lg" />
+            <img src={logo} alt="Accenture Logo" className="h-9 w-auto object-contain flex-shrink-0 rounded-xl" />
             <h1 className="text-[17px] font-bold leading-tight">Emilio</h1>
           </div>
           <PageToggle current="map" />
           <HeaderClock />
         </div>
-        {/* Page hint: always in this spot, directly under the top bar */}
-        <div className="max-w-[1600px] mx-auto px-10 pb-3">
-          <Hint>Click a zone to open its overview, or a camera to see its insights</Hint>
-        </div>
       </header>
 
       <main className="flex-1 px-10 pt-2 pb-6 max-w-[1600px] mx-auto w-full space-y-4">
-        {/* Colour key sits above the map, outside the drawing */}
+        {/* The map is one self-explaining card: title and hint on the left, zone status key on the right */}
         <div className="w-fit max-w-full mx-auto">
-        <div className="flex justify-end pb-2">
-          <div className="flex gap-4 pr-1 text-xs font-semibold text-muted">
-            {STATUS_KEY.map((k) => (
-              <span key={k.id} className="flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-full" style={{ background: STATUS_COLOUR[k.id] }} />
-                {k.label}
-              </span>
-            ))}
-          </div>
-        </div>
         <div className="bg-panel border border-line rounded-xl p-3 shadow-sm">
-          {/* Width = (screen height - header and hint - colour key - padding) x drawing ratio 1000:680, so the whole drawing fits without scrolling */}
-          <svg viewBox="0 0 1000 680" className="block w-[calc((100vh-226px)*1000/680)] min-w-[600px] max-w-full h-auto" role="group" aria-label="Construction site layout plan">
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-1 pb-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <h2 className="text-lg font-bold text-ink">Site plan</h2>
+              <Hint>Click a zone to open its overview</Hint>
+            </div>
+            <div className="flex flex-wrap gap-4 text-xs font-semibold text-muted">
+              {STATUS_KEY.map((k) => (
+                <span key={k.id} className="flex items-center gap-1.5">
+                  <span className="w-2.5 h-2.5 rounded-full" style={{ background: STATUS_COLOUR[k.id] }} />
+                  {k.label}
+                </span>
+              ))}
+            </div>
+          </div>
+          {/* Width = (screen height - top bar - card header - padding) x drawing ratio 1000:680, so the whole drawing fits without scrolling */}
+          <svg viewBox="0 0 1000 680" className="block w-[calc((100vh-196px)*1000/680)] min-w-[600px] max-w-full h-auto" role="group" aria-label="Construction site layout plan">
             <defs>
               <clipPath id="sheet">
                 <rect x="16" y="16" width="968" height="568" />

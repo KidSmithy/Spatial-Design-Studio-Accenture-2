@@ -16,7 +16,7 @@ export default function PageToggle({ current }) {
             {label}
           </span>
         ) : (
-          <Link key={id} to={to} className="px-4 py-2 rounded-full font-semibold text-muted hover:text-ink hover:bg-canvas transition">
+          <Link key={id} to={to} className="px-4 py-2 rounded-full font-semibold text-muted hover:text-accent-ink hover:bg-lavender/40 transition">
             {label}
           </Link>
         ),

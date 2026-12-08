@@ -16,13 +16,13 @@ export default function CameraOfflinePlaceholder({
       <div className="absolute bottom-2 right-2 w-3 h-3 border-b-2 border-r-2 border-white/20 pointer-events-none" />
 
       {/* Top Signal Indicator */}
-      <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2 py-0.5 rounded bg-black/60 border border-white/10 text-[10px] font-mono text-critical uppercase font-bold tracking-wider">
+      <div className="absolute top-3 left-3 flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-black/60 border border-white/10 text-xs text-critical font-bold">
         <span className="w-1.5 h-1.5 rounded-full bg-critical animate-pulse" />
         NO SIGNAL
       </div>
 
       {date && (
-        <div className="absolute top-3 right-3 px-2 py-0.5 rounded bg-black/60 border border-white/10 text-[10px] font-mono text-stone-400">
+        <div className="absolute top-3 right-3 px-2 py-0.5 rounded-full bg-black/60 border border-white/10 text-xs text-stone-400">
           {date}
         </div>
       )}
@@ -32,14 +32,14 @@ export default function CameraOfflinePlaceholder({
         <div className="w-12 h-12 rounded-full bg-critical/10 border border-critical/30 flex items-center justify-center mb-1">
           <VideoOff className="w-6 h-6 text-critical" />
         </div>
-        <p className="text-sm font-bold font-mono tracking-widest text-critical uppercase">
+        <p className="text-sm font-bold text-critical">
           CAMERA OFFLINE
         </p>
-        <p className="text-xs font-mono font-semibold text-white/90">
+        <p className="text-xs font-semibold text-white/90">
           {cameraLabel}
         </p>
         {(detail || error) && (
-          <p className="text-[11px] font-mono text-stone-400 leading-relaxed max-w-xs mt-1">
+          <p className="text-xs text-stone-400 leading-relaxed max-w-xs mt-1">
             {detail || error}
           </p>
         )}

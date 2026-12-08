@@ -34,7 +34,7 @@ export default function SoilLayersCard({ milestones, latestWeek, onOpenWeek }) {
     <section aria-label="Soil layers by week" className="bg-panel rounded-[20px] p-[22px] space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-[13px] font-semibold text-muted">Soil layers by week</h2>
+          <h2 className="text-sm font-bold text-accent">Soil layers by week</h2>
           <p className="mt-1 text-xs text-muted">Share of the site in each colour, from the camera's colour classification. Click a week to view it above.</p>
         </div>
         <InfoTip text="Each colour is the share of the site fence area classified as that layer in the week's footage (concrete slab, yellow sand, cut clay, dark earth)." />
@@ -44,7 +44,7 @@ export default function SoilLayersCard({ milestones, latestWeek, onOpenWeek }) {
       {latest && (
         <div className="rounded-2xl bg-canvas p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-muted">Latest ground mix · Week {latestWeek}</p>
+            <p className="text-xs font-bold text-accent-ink">Latest ground mix, Week {latestWeek}</p>
             <div className="flex flex-wrap items-center gap-3 text-xs">
               {LAYERS.map((l) => (
                 <span key={l.key} className="flex items-center gap-1.5">
@@ -74,13 +74,13 @@ export default function SoilLayersCard({ milestones, latestWeek, onOpenWeek }) {
               <span className="col-span-12 md:col-span-4 flex items-center gap-2 text-sm min-w-0">
                 <b>Week {m.week}</b>
                 <span className="text-muted">{shortDate(m.date)}</span>
-                <span className="text-muted truncate">· {row.phase}</span>
+                <span className="text-muted truncate">, {row.phase}</span>
               </span>
               <span className="col-span-9 md:col-span-6">
                 <LayerBar row={row} />
               </span>
               <span className="col-span-3 md:col-span-2 text-right text-sm">
-                <span className="text-muted">{row.slab.toFixed(1)}% slab · </span>
+                <span className="text-muted">{row.slab.toFixed(1)}% slab, </span>
                 <b>{row.progress.toFixed(0)}%</b>
               </span>
             </button>

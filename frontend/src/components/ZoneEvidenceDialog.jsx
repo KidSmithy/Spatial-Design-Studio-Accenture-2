@@ -35,7 +35,7 @@ const toggle = (pressed) =>
     pressed ? 'bg-accent-ink border-accent-ink text-white' : 'bg-panel border-line text-ink hover:border-accent'
   } ${FOCUS}`;
 const button = `min-h-11 min-w-11 px-3 inline-flex items-center justify-center gap-2 rounded-lg border border-line bg-panel text-ink text-sm font-semibold hover:border-accent transition ${FOCUS}`;
-const chip = 'inline-flex items-center gap-1 text-[10px] font-mono font-bold px-2 py-0.5 rounded border uppercase tracking-wide';
+const chip = 'inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full border';
 const weeksText = (n) => `${n} week${n === 1 ? '' : 's'}`;
 
 function CountedChip({ counted }) {
@@ -69,7 +69,7 @@ function CameraFrame({ m, id, data, wide }) {
           </div>
         )}
         {hasFrame && (
-          <div className="absolute top-2 right-2 bg-ink/80 px-2.5 py-1 rounded text-[11px] font-mono text-white pointer-events-none">
+          <div className="absolute top-2 right-2 bg-ink/80 px-2.5 py-1 rounded-full text-xs text-white pointer-events-none">
             {showTimestamp(c.timestamp)}
           </div>
         )}
@@ -79,8 +79,8 @@ function CameraFrame({ m, id, data, wide }) {
           <strong className="text-ink">{label}</strong>
           <CountedChip counted={!issue} />
         </div>
-        <p className="font-mono text-muted-ink">
-          {issue ? UNSURE_LABEL[issue] : `${c.clearance_pct}% since baseline · range not measured · confidence not measured`}
+        <p className="text-muted-ink">
+          {issue ? UNSURE_LABEL[issue] : `${c.clearance_pct}% since Baseline, range not measured, confidence not measured`}
         </p>
       </figcaption>
     </figure>
@@ -136,7 +136,7 @@ export default function ZoneEvidenceDialog({ v, data, initial, onClose }) {
   const names = (ids) => ids.map((id) => cameraLabel(data, id)).join(', ');
   const m = data.weeks[index];
   const r = v.readings[index];
-  const weekText = `Week ${m.week} · ${m.date}${index === last ? ' (latest)' : ''} · ${r.pct != null ? `${r.pct}%` : 'no usable reading'}`;
+  const weekText = `Week ${m.week}, ${m.date}${index === last ? ' (latest)' : ''}, ${r.pct != null ? `${r.pct}%` : 'no usable reading'}`;
   const shownCams = (cam ? [cam] : zone.seenBy).slice().sort((a, b) => {
     const aBase = Boolean(a?.endsWith('_baseline'));
     const bBase = Boolean(b?.endsWith('_baseline'));
@@ -155,14 +155,14 @@ export default function ZoneEvidenceDialog({ v, data, initial, onClose }) {
     number = {
       big: `${v.range[0]} to ${v.range[1]}%`,
       small: 'no single safe number',
-      lines: [`Source: ${names(counted)} disagree · week ${latest.week} (${latest.date}).`, 'Check each camera in the table below.'],
+      lines: [`Source: ${names(counted)} disagree, week ${latest.week} (${latest.date}).`, 'Check each camera in the table below.'],
     };
   } else if (current && current.pct != null) {
     number = {
       big: `${current.pct}%`,
-      small: 'cleared since baseline · range not measured',
+      small: 'cleared since Baseline, range not measured',
       lines: [
-        `Source: ${names(current.cameraIds)}${frame ? ` · frame ${showTimestamp(frame.timestamp)}` : ''} · week ${latest.week} · confidence not measured.`,
+        `Source: ${names(current.cameraIds)}${frame ? `, frame ${showTimestamp(frame.timestamp)}` : ''}, week ${latest.week}, confidence not measured.`,
         `All counted cameras this week: ${latest.clearance_percent}% (lowest ${latest.clearance_min_pct}%, highest ${latest.clearance_max_pct}%), ${VERDICT_TEXT[latest.verdict] || latest.verdict}.`,
         `${stripLabel(v, v.strip)}. Cleared only counts if it holds for ${weeksText(CFG.clearedWeeks)} in a row.`,
       ],
@@ -219,7 +219,7 @@ export default function ZoneEvidenceDialog({ v, data, initial, onClose }) {
         <div className={`grid gap-3 md:grid-cols-[auto_1fr] md:items-center p-4 rounded-xl bg-canvas border border-line border-l-4 ${EDGE[v.status]}`}>
           <div>
             <p className="text-[28px] font-bold leading-tight tabular-nums">{number.big}</p>
-            {number.small && <p className="text-xs font-mono text-muted-ink">{number.small}</p>}
+            {number.small && <p className="text-xs text-muted-ink">{number.small}</p>}
           </div>
           <div className="space-y-1 text-sm">
             {number.lines.map((line) => (
@@ -261,8 +261,8 @@ export default function ZoneEvidenceDialog({ v, data, initial, onClose }) {
               className="w-full h-11 accent-accent-ink cursor-pointer"
             />
           </label>
-          <output className="text-xs font-mono font-semibold text-ink">{weekText}</output>
-          <span className="text-xs font-mono text-muted-ink">{metric === 'height' ? 'Height map' : 'Model mask'}: not measured</span>
+          <output className="text-xs font-semibold text-ink">{weekText}</output>
+          <span className="text-xs text-muted-ink">{metric === 'height' ? 'Height map' : 'Model mask'}: not measured</span>
         </div>
 
         <div className="overflow-x-auto">
@@ -294,7 +294,7 @@ export default function ZoneEvidenceDialog({ v, data, initial, onClose }) {
                 return (
                   <tr key={id} className="border-b border-line align-top">
                     <th scope="row" className="py-2 px-2 text-left font-semibold text-ink">{label}</th>
-                    <td className="py-2 px-2 font-mono">{c && c.status === 'ACTIVE' ? `${c.clearance_pct}%` : 'No frame'}</td>
+                    <td className="py-2 px-2">{c && c.status === 'ACTIVE' ? `${c.clearance_pct}%` : 'No frame'}</td>
                     <td className="py-2 px-2 text-muted-ink">Not measured</td>
                     <td className="py-2 px-2 text-muted-ink">Not measured</td>
                     <td className="py-2 px-2">
@@ -316,7 +316,7 @@ export default function ZoneEvidenceDialog({ v, data, initial, onClose }) {
         <div className="space-y-1.5 text-xs">
           <h3 className="text-sm font-semibold text-ink">Week {m.week} notes</h3>
           <p>
-            <span className="font-mono text-muted-ink">Verdict: </span>
+            <span className="text-muted-ink">Verdict: </span>
             {VERDICT_TEXT[m.verdict] || m.verdict}
             {m.revised_after_discussion ? ', after the cameras re-checked against each other' : ''}. {m.notes}
           </p>
@@ -325,7 +325,7 @@ export default function ZoneEvidenceDialog({ v, data, initial, onClose }) {
             if (!c || c.status !== 'ACTIVE') return null;
             return (
               <p key={id}>
-                <span className="font-mono text-muted-ink">{cameraLabel(data, id)}: </span>
+                <span className="text-muted-ink">{cameraLabel(data, id)}: </span>
                 {c.evidence}
                 {c.change_since_previous_week ? ` Since the previous week: ${c.change_since_previous_week}` : ''}
                 {c.progress_dropped && c.drop_explanation ? ` Progress dropped: ${c.drop_explanation}` : ''}
@@ -337,12 +337,12 @@ export default function ZoneEvidenceDialog({ v, data, initial, onClose }) {
         <div className="space-y-2">
           <h3 className="text-sm font-semibold text-ink">Does it stay cleared?</h3>
           <WeekStrip cells={v.strip} label={stripLabel(v, v.strip)} className="flex-wrap" cellClassName="flex-none w-3 h-5" />
-          <div className="flex flex-wrap justify-between gap-2 text-xs font-mono text-muted-ink">
+          <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-ink">
             <span>
-              Week {data.weeks[0].week} · {data.weeks[0].date}
+              Week {data.weeks[0].week}, {data.weeks[0].date}
             </span>
             <span>
-              Week {latest.week} · {latest.date} (latest)
+              Week {latest.week}, {latest.date} (latest)
             </span>
           </div>
           <div className="flex flex-wrap gap-4 text-xs">

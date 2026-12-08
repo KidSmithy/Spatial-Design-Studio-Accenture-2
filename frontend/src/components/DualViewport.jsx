@@ -62,7 +62,7 @@ function fromMilestone(m) {
   };
 }
 
-function CameraPanel({ cam, date, onOpenLightbox }) {
+function CameraPanel({ cam, date, onOpenLightbox, dayOneShown }) {
   const active = cam.status === 'ACTIVE';
 
   if (cam.isBaseline) {
@@ -107,7 +107,7 @@ function CameraPanel({ cam, date, onOpenLightbox }) {
             alt={`${cam.label} baseline`}
             className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
           />
-          <div className={TAG}>Day 1 · {showTimestamp(cam.timestamp).slice(0, 10)}</div>
+          <div className={TAG}>Day 1, {showTimestamp(cam.timestamp).slice(0, 10)}</div>
           <div className="absolute inset-0 bg-ink/30 opacity-0 group-hover:opacity-100 transition flex items-center justify-center">
             <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-ink/80 text-white text-xs font-medium shadow-md">
               <Maximize2 className="w-3.5 h-3.5 text-lavender" /> Click to enlarge
@@ -176,7 +176,7 @@ function CameraPanel({ cam, date, onOpenLightbox }) {
             </div>
           )}
           {!cam.included && cam.exclusionDetail && <p className="text-xs text-warn-ink">{cam.exclusionDetail}</p>}
-          <p className="text-xs font-semibold text-muted pt-1">What the camera saw</p>
+          <p className="text-xs font-bold text-accent-ink pt-1">What the camera saw</p>
           <p className="text-sm leading-relaxed">{cam.evidence}</p>
           {cam.dropped && (
             <p className="text-sm text-critical">
@@ -189,7 +189,8 @@ function CameraPanel({ cam, date, onOpenLightbox }) {
               {cam.monthNote && <p><span className="font-semibold">Since last month:</span> {cam.monthNote}</p>}
             </div>
           )}
-          {cam.baselineUrl && (
+          {/* Only offered when there is no Day 1 card beside the cameras already */}
+          {cam.baselineUrl && !dayOneShown && (
             <details className="pt-1">
               <summary className="cursor-pointer text-xs font-semibold text-accent-ink">Show Day 1 photo</summary>
               <img src={cam.baselineUrl} alt={`${cam.label} baseline`} className="mt-1 w-full rounded border border-line" />
@@ -218,10 +219,10 @@ export default function DualViewport({
       <div className="grid grid-cols-12 gap-4">
         <div className="col-span-12 lg:col-span-4 bg-panel rounded-[20px] p-[22px] flex flex-col gap-3">
           <div>
-            <h2 className="text-[13px] font-semibold text-muted flex items-center gap-1.5">
-              <Calendar className="w-4 h-4 text-accent" /> Day to inspect
+            <h2 className="text-base font-bold text-ink flex items-center gap-2">
+              <Calendar className="w-5 h-5 text-accent" /> Day to inspect
             </h2>
-            <p className="mt-1 text-xs text-muted">
+            <p className="mt-1.5 text-sm leading-relaxed text-muted">
               Each camera's video at about 12:00 on this day. The time is burned into the frame, and every camera counts equally.
             </p>
           </div>
@@ -233,21 +234,21 @@ export default function DualViewport({
             min={bounds ? bounds.min : undefined}
             max={bounds ? bounds.max : undefined}
             onChange={(e) => onDateChange(e.target.value)}
-            className="w-fit rounded-full border border-line bg-panel px-4 py-2 text-sm font-bold text-ink focus:outline-none focus:ring-2 focus:ring-accent"
+            className="w-fit rounded-full border-[1.5px] border-accent/40 bg-lavender/20 px-5 py-2.5 text-base font-bold text-accent-ink focus:outline-none focus:ring-2 focus:ring-accent"
           />
-          {view && <p className="text-xs text-muted">{view.heading.replace('Milestone week', 'Weekly check, week')} · {view.date}</p>}
+          {view && <p className="text-sm font-semibold text-accent-ink">{view.heading.replace('Milestone week', 'Weekly check, week')}, {view.date}</p>}
         </div>
 
         {view && (
           <div className="col-span-12 lg:col-span-8 bg-ink text-white rounded-[20px] p-[22px]">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[13px] font-semibold text-white/60">This day's reading</h2>
+              <h2 className="text-sm font-bold text-lavender">This day's reading</h2>
               <span className="rounded-full bg-white/10 px-3 py-1 text-xs font-bold">Camera check: {VERDICT_TEXT[view.verdict] || view.verdict}</span>
             </div>
             <div className="mt-3 grid grid-cols-3 gap-4">
-              <div><p className="text-xs text-white/60">Average across cameras</p><p className="text-[30px] font-extrabold leading-tight">{view.mean}%</p><p className="text-xs text-white/60">cleared</p></div>
-              <div><p className="text-xs text-white/60">Lowest to highest</p><p className="text-[30px] font-extrabold leading-tight">{view.min}–{view.max}%</p></div>
-              <div><p className="text-xs text-white/60">Difference between cameras</p><p className="text-[30px] font-extrabold leading-tight">{view.spread}%</p></div>
+              <div><p className="text-xs text-white/75">Average across cameras</p><p className="text-[30px] font-extrabold leading-tight">{view.mean}%</p><p className="text-xs text-white/75">cleared</p></div>
+              <div><p className="text-xs text-white/75">Lowest to highest</p><p className="text-[30px] font-extrabold leading-tight">{view.min}–{view.max}%</p></div>
+              <div><p className="text-xs text-white/75">Difference between cameras</p><p className="text-[30px] font-extrabold leading-tight">{view.spread}%</p></div>
             </div>
             <p className="mt-3 border-t border-white/15 pt-3 text-sm leading-relaxed text-white/80">{view.reasoning}</p>
           </div>
@@ -280,6 +281,7 @@ export default function DualViewport({
                 cam={cam}
                 date={view.date}
                 onOpenLightbox={setLightboxImage}
+                dayOneShown={view.cameras.some((c) => c.isBaseline || c.id?.endsWith('_baseline'))}
               />
             ))}
           </div>

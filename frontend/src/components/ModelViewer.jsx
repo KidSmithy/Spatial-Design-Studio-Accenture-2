@@ -28,14 +28,14 @@ const SITE_MODELS = {
   // Optical estimate with no LiDAR, so the volumes carry the ±11.5% lab error stated in the Blender README.
   huntington: ({ week, date }) => ({
     url: resolveBackendUrl(`/media/models/huntington/v3/week${week}.glb`),
-    caption: `Blender model M${String(week).padStart(2, '0')}${date ? ` · ${date}` : ''}`,
+    caption: `Blender model M${String(week).padStart(2, '0')}${date ? `, ${date}` : ''}`,
     chip: 'Optical estimate, no LiDAR',
   }),
   // Zone 1 (civil) dual-camera stereo earthworks models (W01..W09), v3 minimalist maquette GLBs
   // on the #5 SAM 2.1 + Hybrid evolving AI boundary.
   civil: ({ week, date }) => ({
     url: resolveBackendUrl(`/media/models/civil/v3/week${week}.glb`),
-    caption: `Blender model W${String(week).padStart(2, '0')}${date ? ` · ${date}` : ''}`,
+    caption: `Blender model W${String(week).padStart(2, '0')}${date ? `, ${date}` : ''}`,
     chip: 'Dual-cam optical estimate, no LiDAR',
   }),
   spidle: ({ week, date, clearedPercent }) => {
@@ -475,7 +475,7 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Box className="w-4 h-4 text-accent" />
-          <h3 className="text-xs font-mono font-semibold text-ink uppercase tracking-wider">
+          <h3 className="text-sm font-bold text-ink">
             3D Model (Week {week})
           </h3>
         </div>
@@ -486,8 +486,8 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
                 type="button"
                 aria-pressed={focusMode === 'site'}
                 onClick={() => setFocusMode('site')}
-                className={`flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-mono transition ${
-                  focusMode === 'site' ? 'border-accent text-ink bg-canvas font-semibold' : 'border-line/50 text-muted opacity-70 hover:opacity-100'
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold transition ${
+                  focusMode === 'site' ? 'border-accent text-ink bg-canvas' : 'border-line/50 text-muted opacity-70 hover:opacity-100'
                 }`}
               >
                 <span className="w-2.5 h-2.5 rounded-sm" style={{ background: '#b8864b' }} />
@@ -498,8 +498,8 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
                   type="button"
                   aria-pressed={focusMode === 'cut'}
                   onClick={() => setFocusMode((m) => (m === 'cut' ? 'site' : 'cut'))}
-                  className={`flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-mono transition ${
-                    focusMode === 'cut' ? 'border-[#c85a32] text-ink bg-canvas font-semibold' : 'border-line/50 text-muted opacity-70 hover:opacity-100'
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold transition ${
+                    focusMode === 'cut' ? 'border-[#c85a32] text-ink bg-canvas' : 'border-line/50 text-muted opacity-70 hover:opacity-100'
                   }`}
                 >
                   <span className="w-2.5 h-2.5 rounded-sm" style={{ background: '#c85a32' }} />
@@ -511,24 +511,25 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
                   type="button"
                   aria-pressed={focusMode === 'fill'}
                   onClick={() => setFocusMode((m) => (m === 'fill' ? 'site' : 'fill'))}
-                  className={`flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-mono transition ${
-                    focusMode === 'fill' ? 'border-[#15803d] text-ink bg-canvas font-semibold' : 'border-line/50 text-muted opacity-70 hover:opacity-100'
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold transition ${
+                    focusMode === 'fill' ? 'border-[#15803d] text-ink bg-canvas' : 'border-line/50 text-muted opacity-70 hover:opacity-100'
                   }`}
                 >
                   <span className="w-2.5 h-2.5 rounded-sm" style={{ background: '#15803d' }} />
                   Weekly fill
                 </button>
               )}
-              {focusMode === 'site' &&
-                parts
+              {/* Kept in the row while viewing cut/fill (faded) so the buttons don't shift */}
+              {parts
                   .filter((p) => (p.key === 'walls' || p.key === 'rim') && present[p.key])
                   .map((p) => (
                     <button
                       key={p.key}
                       type="button"
                       aria-pressed={isShown(p.key)}
+                      disabled={focusMode !== 'site'}
                       onClick={() => setShown((s) => ({ ...s, [p.key]: !isShown(p.key) }))}
-                      className={`flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-mono transition ${
+                      className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold transition disabled:opacity-30 disabled:cursor-not-allowed ${
                         isShown(p.key) ? 'border-line text-ink bg-canvas' : 'border-line/50 text-muted opacity-60'
                       }`}
                     >
@@ -544,7 +545,7 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
                 type="button"
                 aria-pressed={isShown(p.key)}
                 onClick={() => setShown((s) => ({ ...s, [p.key]: !isShown(p.key) }))}
-                className={`flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-mono transition ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold transition ${
                   isShown(p.key) ? 'border-line text-ink bg-canvas' : 'border-line/50 text-muted opacity-60'
                 }`}
               >
@@ -555,41 +556,41 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
           )}
         </div>
       </div>
-      <div className="relative rounded-lg border border-line bg-canvas/60 overflow-hidden h-[380px]">
+      <div className="relative rounded-xl border border-line bg-canvas/60 overflow-hidden h-[380px]">
         <div ref={mountRef} className="absolute inset-0" />
         {model?.caption && (
-          <span className="absolute top-2 left-2 bg-ink/80 text-white text-[10px] font-mono px-2 py-0.5 rounded pointer-events-none">
+          <span className="absolute top-2 left-2 bg-ink/80 text-white text-xs px-2 py-0.5 rounded-full pointer-events-none">
             {model.caption}
           </span>
         )}
         {model?.chip && (
-          <span className="absolute top-2 right-2 bg-accent/90 text-white text-[10px] font-mono px-2 py-0.5 rounded font-bold pointer-events-none">
+          <span className="absolute top-2 right-2 bg-accent/90 text-white text-xs px-2 py-0.5 rounded-full font-bold pointer-events-none">
             {model.chip}
           </span>
         )}
         {status === 'ready' && isEarthworks && focusStats && (
-          <span className="absolute bottom-2 left-2 bg-ink/85 text-white text-[10px] font-mono px-2.5 py-1 rounded pointer-events-none">
-            {focusStats.mode === 'cut' ? 'Weekly Cut' : 'Weekly Fill'}: <b>{focusStats.volumeM3.toLocaleString()} m³</b> · Min {focusStats.minM.toFixed(2)} m · Avg {focusStats.avgM.toFixed(2)} m · Max {focusStats.maxM.toFixed(2)} m
+          <span className="absolute bottom-2 left-2 bg-ink/85 text-white text-xs px-2.5 py-1 rounded-full pointer-events-none">
+            {focusStats.mode === 'cut' ? 'Weekly Cut' : 'Weekly Fill'}: <b>{focusStats.volumeM3.toLocaleString()} m³</b>, Min {focusStats.minM.toFixed(2)} m, Avg {focusStats.avgM.toFixed(2)} m, Max {focusStats.maxM.toFixed(2)} m
           </span>
         )}
         {status === 'ready' && meshVolumes && (
-          <span className="absolute bottom-2 left-2 bg-ink/85 text-white text-[10px] font-mono px-2.5 py-1 rounded pointer-events-none">
-            Three.js Mesh: <b>{meshVolumes.pct}% demolished</b> · Standing {meshVolumes.remaining.toLocaleString()} m³ · Removed {meshVolumes.removed.toLocaleString()} m³
-            {meshVolumes.rubble > 0 ? ` · Rubble ${meshVolumes.rubble.toLocaleString()} m³` : ''}
+          <span className="absolute bottom-2 left-2 bg-ink/85 text-white text-xs px-2.5 py-1 rounded-full pointer-events-none">
+            Three.js Mesh: <b>{meshVolumes.pct}% demolished</b>, Standing {meshVolumes.remaining.toLocaleString()} m³, Removed {meshVolumes.removed.toLocaleString()} m³
+            {meshVolumes.rubble > 0 ? `, Rubble ${meshVolumes.rubble.toLocaleString()} m³` : ''}
           </span>
         )}
         {model?.note && (
-          <span className="absolute bottom-9 left-2 bg-ink/80 text-white text-[10px] font-mono px-2 py-0.5 rounded pointer-events-none">
+          <span className="absolute bottom-9 left-2 bg-ink/80 text-white text-xs px-2 py-0.5 rounded-full pointer-events-none">
             {model.note}
           </span>
         )}
         {status !== 'ready' && (
-          <div className="absolute inset-0 flex items-center justify-center text-xs font-mono text-muted pointer-events-none">
+          <div className="absolute inset-0 flex items-center justify-center text-xs text-muted pointer-events-none">
             {status === 'loading' ? 'Loading model…' : 'No 3D model is stored for this week.'}
           </div>
         )}
       </div>
-      <p className="text-[11px] font-mono text-muted">
+      <p className="text-xs text-muted">
         {zone === 'huntington'
           ? 'Drag to rotate, scroll to zoom. Optical earthworks model (MoGe-2 depth, wall-toe anchored); volumes are estimates within the stated confidence band.'
           : zone === 'civil'

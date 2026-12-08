@@ -28,13 +28,13 @@ export default function ImageLightboxModal({ isOpen, onClose, src, title, timest
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-3.5 border-b border-line bg-canvas">
           <div className="flex items-center gap-2.5">
-            <span className="p-1.5 rounded-lg bg-accent/10 text-accent">
+            <span className="p-1.5 rounded-xl bg-accent/10 text-accent">
               <Compass className="w-4 h-4" />
             </span>
             <div>
               <h3 className="text-sm font-semibold text-ink leading-tight">{title || 'Baseline Reference'}</h3>
               {timestamp && (
-                <p className="text-[11px] text-muted font-mono flex items-center gap-1 mt-0.5">
+                <p className="text-xs text-muted flex items-center gap-1 mt-0.5">
                   <Calendar className="w-3 h-3 text-accent" />
                   {timestamp}
                 </p>
@@ -46,14 +46,14 @@ export default function ImageLightboxModal({ isOpen, onClose, src, title, timest
               href={src}
               target="_blank"
               rel="noopener noreferrer"
-              className="p-1.5 rounded-lg border border-line bg-panel text-muted hover:text-ink hover:bg-canvas transition"
+              className="p-1.5 rounded-xl border border-line bg-panel text-muted hover:text-ink hover:bg-canvas transition"
               title="Open full size in new tab"
             >
               <ExternalLink className="w-4 h-4" />
             </a>
             <button
               onClick={onClose}
-              className="p-1.5 rounded-lg border border-line bg-panel text-muted hover:text-ink hover:bg-canvas transition"
+              className="p-1.5 rounded-full border border-line bg-panel text-muted hover:text-ink hover:bg-canvas transition"
               aria-label="Close image modal"
             >
               <X className="w-4 h-4" />

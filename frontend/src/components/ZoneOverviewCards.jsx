@@ -3,7 +3,6 @@ import { Camera } from 'lucide-react';
 import ErrorBox from './ErrorBox';
 import InfoTip from './InfoTip';
 import { FOCUS } from './ZoneCard';
-import { CFG } from '../clearanceConfig';
 import { HUNTINGTON_STRATA_METRICS } from './SoilStrataViewer';
 
 // Zone Overview (Option 4 layout: top row from option A, progress card from option B). Reads the same /api/kpi and /api/timeline data as KpiRibbon + VelocityCurve.
@@ -37,7 +36,7 @@ function latestFrame(milestones) {
 const CARD = 'bg-panel rounded-[20px] p-[22px]';
 
 function Chip({ children, tone = 'accent' }) {
-  const tones = { accent: 'bg-accent/10 text-accent-ink', muted: 'bg-canvas text-muted' };
+  const tones = { accent: 'bg-accent/10 text-accent-ink', positive: 'bg-positive/15 text-positive-ink', muted: 'bg-canvas text-muted' };
   return <span className={`inline-block rounded-full px-2.5 py-1 text-xs font-bold ${tones[tone]}`}>{children}</span>;
 }
 
@@ -52,7 +51,7 @@ function FrameTile({ milestones }) {
       {frame && !failed ? (
         <img src={frame.frame_url} alt="" onError={() => setFailed(true)} className="absolute inset-0 w-full h-full object-cover" />
       ) : (
-        <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white/50 text-sm">
+        <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white/75 text-sm">
           <Camera className="w-6 h-6" aria-hidden="true" />
           Latest camera frame
         </span>
@@ -60,11 +59,11 @@ function FrameTile({ milestones }) {
       {frame && (
         <>
           <span className="absolute left-4 top-4 rounded-full bg-white/90 px-3 py-1.5 text-xs font-bold text-ink">
-            {frame.camera_label} · W{frame.week}
+            {frame.camera_label}, W{frame.week}
           </span>
           {frame.timestamp && (
             <span className="absolute right-4 bottom-4 rounded-full bg-white/90 px-3 py-1.5 text-xs font-bold text-ink">
-              {dayMonthYear(frame.timestamp)} · {frame.timestamp.slice(11, 16)}
+              {dayMonthYear(frame.timestamp)}, {frame.timestamp.slice(11, 16)}
             </span>
           )}
         </>
@@ -89,7 +88,7 @@ function weekChange(usable) {
 function CardTitle({ title, info }) {
   return (
     <div className="flex items-center justify-between gap-2">
-      <p className="text-[13px] font-semibold text-muted">{title}</p>
+      <p className="text-sm font-bold text-accent">{title}</p>
       <InfoTip text={info} />
     </div>
   );
@@ -98,30 +97,48 @@ function CardTitle({ title, info }) {
 // The focus card: Overall % as a big gauge on black
 function OverallCard({ pct, startDate, footprint }) {
   const value = Math.max(0, Math.min(100, pct ?? 0));
-  const ARC = 282.7; // length of the half circle path below
+  // Heading and hero figure at the top; progress bar and details grouped at the bottom
   return (
-    <section className="bg-ink text-white rounded-[20px] p-[22px] h-full flex flex-col">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[13px] font-semibold text-white/60">Overall</p>
-        <InfoTip dark text="Average of the cameras that counted, compared with each camera's first frame (its baseline)." />
-      </div>
-      <div className="mx-auto my-auto pt-4 w-full">
-        <div className="relative mx-auto w-[250px] max-w-full">
-          <svg viewBox="0 0 200 110" role="img" aria-label={`${value} percent cleared`} className="block w-full">
-            <path d="M10 100 A90 90 0 0 1 190 100" fill="none" stroke="rgba(255,255,255,0.14)" strokeWidth="20" strokeLinecap="round" />
-            <path
-              d="M10 100 A90 90 0 0 1 190 100"
-              fill="none"
-              stroke="#C7BEF0"
-              strokeWidth="20"
-              strokeLinecap="round"
-              strokeDasharray={`${(value / 100) * ARC} ${ARC}`}
-            />
-          </svg>
-          <div className="absolute inset-x-0 bottom-0 text-center text-[52px] leading-none font-extrabold tracking-tight tabular-nums">{pct ?? '—'}%</div>
+    <section className="bg-[#E1DAF7] border border-accent/25 rounded-[20px] p-[22px] h-full flex flex-col">
+      <CardTitle title="Overall" info="Average of the cameras that counted, compared with each camera's first frame (its baseline)." />
+
+      <div className="flex-1 flex flex-col justify-between gap-4 pt-2">
+        <div>
+          <p className="text-[68px] leading-[0.9] font-extrabold tracking-tight tabular-nums text-ink">{pct ?? '—'}%</p>
+          <p className="mt-1.5 text-base font-semibold text-accent-ink">of the zone cleared</p>
         </div>
-        <p className="mt-2 text-center text-[13px] text-white/60">of the zone cleared since the {dayMonth(startDate)} baseline</p>
-        {footprint != null && <p className="mt-1 text-center text-xs text-white/50">Worked footprint {footprint.toFixed(1)}%</p>}
+
+        <div>
+          {/* Progress bar: purple = cleared, white = still to clear */}
+          <div
+            role="progressbar"
+            aria-valuenow={value}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label="Zone cleared"
+            className="h-3 rounded-full bg-white overflow-hidden"
+          >
+            <div className="h-full rounded-full bg-accent" style={{ width: `${value}%` }} />
+          </div>
+          <div className="mt-1.5 flex justify-between text-xs font-medium text-accent-ink/80 tabular-nums">
+            <span>0%</span>
+            <span>100%</span>
+          </div>
+
+          {/* Supporting details */}
+          <dl className="mt-3 border-t border-accent/25 pt-2.5 space-y-1 text-[13px]">
+            <div className="flex items-center justify-between gap-3">
+              <dt className="text-accent-ink/80">Measured since</dt>
+              <dd className="font-semibold text-ink">{dayMonth(startDate)} Baseline</dd>
+            </div>
+            {footprint != null && (
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-accent-ink/80">Worked footprint</dt>
+                <dd className="font-semibold text-ink tabular-nums">{footprint.toFixed(1)}%</dd>
+              </div>
+            )}
+          </dl>
+        </div>
       </div>
     </section>
   );
@@ -159,7 +176,7 @@ function SlabCard({ latest, first, week }) {
       <CardTitle title="Cured concrete slab" info={`Foundation slab and blinding coverage across the site fence (${first.slab}% in Week 1 → ${latest.slab}% in Week ${week}).`} />
       <p className="mt-1.5 text-[34px] leading-none font-extrabold tracking-tight tabular-nums">{latest.slab.toFixed(1)}%</p>
       <p className="mt-1.5 text-xs text-muted">
-        of the foundation bays · {delta >= 0 ? '+' : ''}
+        of the foundation bays, {delta >= 0 ? '+' : ''}
         {delta}% since Week 1
       </p>
       <div className="mt-3 h-2 rounded-full bg-line">
@@ -191,11 +208,11 @@ function WeekTooltip({ m, prev, leftPct }) {
       className="pointer-events-none absolute top-2 z-10 min-w-[220px] rounded-xl bg-ink px-4 py-3 text-sm text-white shadow-xl"
       style={{ left: `${leftPct}%`, transform: flip ? 'translateX(calc(-100% - 14px))' : 'translateX(14px)' }}
     >
-      <p className="text-xs font-semibold text-white/60">
-        Week {m.week} · {dayMonthYear(m.date)}
+      <p className="text-xs font-semibold text-white/75">
+        Week {m.week}, {dayMonthYear(m.date)}
       </p>
       <p className="mt-1 text-2xl font-extrabold tabular-nums">{round1(m.clearance_percent)}% cleared</p>
-      <p className={`text-xs font-bold ${delta == null ? 'text-white/60' : delta < 0 ? 'text-warn' : 'text-lavender'}`}>
+      <p className={`text-xs font-bold ${delta == null ? 'text-white/75' : delta < 0 ? 'text-warn' : 'text-lavender'}`}>
         {delta == null ? 'First week' : `${delta > 0 ? '+' : ''}${delta}% vs previous week`}
       </p>
       <div className="mt-2 space-y-0.5 border-t border-white/15 pt-2">
@@ -239,20 +256,31 @@ function ProgressCurve({ milestones, startDate, selectedDate, onOpenWeek, footer
   const points = milestones.map((m, i) => ({ m, i })).filter(({ m }) => m.clearance_percent != null);
   const line = points.map(({ m, i }) => `${x(i)},${y(m.clearance_percent)}`).join(' ');
   const area = points.length ? `${x(points[0].i)},${H - PAD} ${line} ${x(points[points.length - 1].i)},${H - PAD}` : '';
-  const done = milestones.find((m) => m.clearance_percent != null && m.clearance_percent >= CFG.clearedPct);
-  // Up to 8 week labels, spread evenly, always including the first and last week
-  const labelCount = Math.min(8, milestones.length);
-  const labelIdx = [...new Set(Array.from({ length: labelCount }, (_, k) => Math.round((k * (milestones.length - 1)) / Math.max(1, labelCount - 1))))];
+  const latest = [...milestones].reverse().find((m) => m.clearance_percent != null);
+  // First week the zone reached its latest figure, e.g. a zone at 100% since Week 6 reads "100% by Week 6"
+  const latestPct = latest ? Math.round(latest.clearance_percent) : null;
+  const reachedAt = latest ? milestones.find((m) => m.clearance_percent != null && Math.round(m.clearance_percent) >= latestPct) : null;
+  const completed = latestPct === 100; // green only once the zone is fully cleared
+  const markWeek = reachedAt?.week;
+  const markColour = completed ? '#3F7A55' : '#5B4A9E';
+  // Every week labelled up to 12 weeks; beyond that every 2nd (or 3rd...) week, counted back from the latest so it is always shown
+  const step = Math.ceil(milestones.length / 12);
+  const labelIdx = [];
+  for (let k = milestones.length - 1; k >= 0; k -= step) labelIdx.push(k);
 
   return (
     <section className={CARD}>
       <div className="flex items-start justify-between gap-3 mb-3.5">
         <div>
-          <p className="text-[13px] font-semibold text-muted">Progress by week</p>
+          <p className="text-sm font-bold text-accent">Progress by week</p>
           <p className="mt-1.5 text-xs text-muted">% cleared each week</p>
         </div>
         <div className="flex items-center gap-2">
-          <Chip tone={done ? 'accent' : 'muted'}>{done ? `Done by W${done.week}` : `Not at ${CFG.clearedPct}% yet`}</Chip>
+          {latest && (
+            <Chip tone={completed ? 'positive' : 'accent'}>
+              {completed ? `Completed in Week ${reachedAt.week}` : `${latestPct}% by Week ${reachedAt.week}`}
+            </Chip>
+          )}
           <InfoTip text={`Each point is the % of ground cleared that week, measured against the ${dayMonth(startDate)} baseline. Click a point to open that week in Insights.`} />
         </div>
       </div>
@@ -294,9 +322,9 @@ function ProgressCurve({ milestones, startDate, selectedDate, onOpenWeek, footer
               <circle
                 cx={x(i)}
                 cy={y(m.clearance_percent)}
-                r={selected || hovered === i ? 7 : 5}
-                fill={selected || hovered === i ? '#5B4A9E' : '#FFFFFF'}
-                stroke="#5B4A9E"
+                r={selected || hovered === i || m.week === markWeek ? 7 : 5}
+                fill={m.week === markWeek || (completed && m.week > markWeek) ? markColour : selected || hovered === i ? '#5B4A9E' : '#FFFFFF'}
+                stroke={m.week === markWeek || (completed && m.week > markWeek) ? markColour : '#5B4A9E'}
                 strokeWidth="3"
               />
             </g>
@@ -315,10 +343,18 @@ function ProgressCurve({ milestones, startDate, selectedDate, onOpenWeek, footer
         {labelIdx.map((i) => (
           <span
             key={i}
-            className="absolute text-xs text-muted whitespace-nowrap"
+            className={`absolute text-xs whitespace-nowrap ${
+              completed && milestones[i].week >= markWeek
+                ? '-mt-0.5 rounded-full px-2 py-0.5 font-bold bg-positive/15 text-positive-ink'
+                : i === milestones.length - 1
+                ? '-mt-0.5 rounded-full px-2 py-0.5 font-bold bg-lavender/50 text-accent-ink'
+                : hovered === i
+                ? 'font-bold text-ink'
+                : 'text-muted'
+            }`}
             style={{ left: `${(x(i) / W) * 100}%`, transform: i === 0 ? 'none' : i === milestones.length - 1 ? 'translateX(-100%)' : 'translateX(-50%)' }}
           >
-            W{milestones[i].week} · {dayMonth(milestones[i].date)}
+            W{milestones[i].week}, {dayMonth(milestones[i].date)}
           </span>
         ))}
       </div>
@@ -336,7 +372,7 @@ function FootageStrip({ k, milestones }) {
   return (
     <div className="mt-4 flex items-center gap-4 border-t border-line pt-4">
       <p className="text-[13px] text-muted whitespace-nowrap">
-        <span className="font-semibold">Footage</span> · <span className="font-bold text-ink">{weeksWith} of {milestones.length}</span> weeks have usable video · {camText}
+        <span className="font-semibold">Footage</span>, <span className="font-bold text-ink">{weeksWith} of {milestones.length}</span> weeks have usable video, {camText}
       </p>
       <div className="flex-1 flex gap-1" aria-hidden="true">
         {hadFootage.map((ok, i) => (
@@ -382,7 +418,7 @@ export default function ZoneOverviewCards({ kpi, timeline, selectedDate, onOpenW
       <div className="col-span-12 md:col-span-6 lg:col-span-3">
         <OverallCard pct={k.overall_clearance_percent} startDate={startDate} footprint={strata ? strata.footprint : null} />
       </div>
-      <div className="col-span-12 md:col-span-6 lg:col-span-3 flex flex-col gap-4">
+      <div className="col-span-12 md:col-span-6 lg:col-span-3 flex flex-col gap-4 [&>section]:flex-1">
         <ChangeCard usable={usable} />
         {strata ? (
           <SlabCard latest={strata} first={HUNTINGTON_STRATA_METRICS[1]} week={k.weeks_measured} />

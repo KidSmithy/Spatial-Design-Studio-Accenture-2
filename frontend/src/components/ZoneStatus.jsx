@@ -21,7 +21,7 @@ export function zoneProgress(timelineData) {
   return {
     status: timelineData ? siteStatus(timelineData) : null,
     latest,
-    latestText: latest ? `Week ${latest.week} · ${DATE.format(new Date(`${latest.date}T00:00:00Z`))}` : '',
+    latestText: latest ? `Week ${latest.week}, ${DATE.format(new Date(`${latest.date}T00:00:00Z`))}` : '',
     doneWeek: doneAt ? doneAt.week : null,
   };
 }

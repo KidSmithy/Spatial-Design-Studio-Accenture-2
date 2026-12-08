@@ -117,7 +117,7 @@ function CardHead({ title, sub, info, children }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <h2 className="text-[13px] font-semibold text-muted">{title}</h2>
+        <h2 className="text-sm font-bold text-accent">{title}</h2>
         {sub && <p className="mt-1 text-xs text-muted">{sub}</p>}
       </div>
       <div className="flex items-center gap-2">
@@ -170,7 +170,7 @@ function PeriodBar({ mode, onMode, milestones, weekDate, weekIndex, onSelectDate
           >
             {milestones.map((m) => (
               <option key={m.date} value={m.date}>
-                Week {m.week} · {dayMonthYear(m.date)}
+                Week {m.week}, {dayMonthYear(m.date)}
               </option>
             ))}
           </select>
@@ -210,7 +210,7 @@ function PeriodBar({ mode, onMode, milestones, weekDate, weekIndex, onSelectDate
         {/* Month view only: how many weekly checks the month's figures are based on (in week view it would repeat the dropdown) */}
         {data && mode === 'month' && (
           <span className="rounded-full bg-canvas px-3 py-1.5 text-xs font-semibold text-muted">
-            {data.label} · {data.stats.milestones} weekly check{data.stats.milestones === 1 ? '' : 's'}
+            {data.label}, {data.stats.milestones} weekly check{data.stats.milestones === 1 ? '' : 's'}
           </span>
         )}
         {progress.latest && weekDate !== progress.latest.date && (
@@ -227,7 +227,7 @@ function PeriodBar({ mode, onMode, milestones, weekDate, weekIndex, onSelectDate
   );
 }
 
-function SummaryCard({ title, mode, narrative, onRegenerate, stats, compareText, verdict, strata, zone, geometry, monthlyFinancials }) {
+function SummaryCard({ title, mode, narrative, stats, compareText, verdict, strata, zone, geometry, monthlyFinancials }) {
   const v = verdictOf(verdict);
   const labels = domainLabels(zone);
   const isMonth = mode === 'month' && Boolean(monthlyFinancials);
@@ -263,7 +263,7 @@ function SummaryCard({ title, mode, narrative, onRegenerate, stats, compareText,
   return (
     <section aria-label="Summary" className="bg-ink text-white rounded-[20px] p-[22px] h-full flex flex-col">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-[13px] font-semibold text-white/60">{title}</h2>
+        <h2 className="text-sm font-bold text-lavender">{title}</h2>
         <InfoTip
           dark
           text={
@@ -278,7 +278,7 @@ function SummaryCard({ title, mode, narrative, onRegenerate, stats, compareText,
         <div role="status" className="mt-3 space-y-2 animate-pulse">
           <div className="h-5 rounded bg-white/15 w-11/12" />
           <div className="h-5 rounded bg-white/15 w-3/4" />
-          <p className="pt-1 text-xs text-white/50">Structuring summary from 3D measurements…</p>
+          <p className="pt-1 text-xs text-white/75">Structuring summary from 3D measurements…</p>
         </div>
       )}
       {narrative.error && (
@@ -288,65 +288,57 @@ function SummaryCard({ title, mode, narrative, onRegenerate, stats, compareText,
       )}
       {headline && <p className="mt-3 text-[19px] leading-snug font-bold">{headline}</p>}
       {execChanges.length > 0 && (
-        <ul className="mt-3 space-y-2.5 text-xs text-white/85">
+        <ul className="mt-3 space-y-2.5 text-sm text-white/85">
           {execChanges.slice(0, 3).map((item, idx) => {
             const isFin = item.category === 'FINANCIAL';
             return (
               <li
                 key={idx}
-                className="flex flex-col items-start gap-2 leading-snug rounded-[28px] border border-lavender bg-white text-accent px-5 py-4 shadow-lg shadow-black/20"
+                className="flex flex-col items-start gap-2 leading-snug rounded-[20px] border border-lavender bg-white text-ink px-5 py-4 shadow-lg shadow-black/20"
               >
                 <span
-                  className={`shrink-0 rounded-full px-3 py-0.5 text-[10px] font-mono font-bold tracking-wide ${
-                    isFin ? 'bg-accent text-white' : 'bg-lavender/20 text-accent'
+                  className={`shrink-0 rounded-full px-3 py-0.5 text-xs font-bold ${
+                    isFin ? 'bg-accent text-white' : 'bg-lavender/40 text-accent-ink'
                   }`}
                 >
                   {item.category}
                 </span>
-                <span className="text-accent">{item.text}</span>
+                <span className="text-ink">{item.text}</span>
               </li>
             );
           })}
         </ul>
       )}
-      {narrative.data && (
-        <p className="mt-2.5 text-xs text-white/50">
-          Structured from {labels.sourceLabel}{isMonth ? ' & contract claim' : ' & camera notes'} ·{' '}
-          <button type="button" onClick={onRegenerate} className={`underline text-lavender hover:text-white ${FOCUS}`}>
-            Regenerate summary
-          </button>
-        </p>
-      )}
 
       <div className="mt-auto pt-5 grid grid-cols-3 gap-4 border-t border-white/15">
         <div>
-          <p className="text-xs text-white/60">{labels.kpiTitle}</p>
+          <p className="text-xs text-white/75">{labels.kpiTitle}</p>
           <p className="text-[28px] font-extrabold leading-tight tabular-nums">{pct1(stats.end_clearance_percent)}</p>
-          <p className={`text-xs ${stats.clearance_change < 0 ? 'text-warn' : 'text-white/60'}`}>
+          <p className={`text-xs ${stats.clearance_change < 0 ? 'text-warn' : 'text-white/75'}`}>
             {stats.clearance_change === 0 ? `no change vs ${compareText}` : `${signedPct(stats.clearance_change)} vs ${compareText}`}
           </p>
         </div>
         <div>
-          <p className="text-xs text-white/60">{col2Label}</p>
+          <p className="text-xs text-white/75">{col2Label}</p>
           <p className="text-[28px] font-extrabold leading-tight tabular-nums">{col2Value}</p>
-          <p className="text-xs text-white/60">{col2Sub}</p>
+          <p className="text-xs text-white/75">{col2Sub}</p>
         </div>
         {isMonth ? (
           <div>
-            <p className="text-xs text-white/60">Earned this month</p>
+            <p className="text-xs text-white/75">Earned this month</p>
             <p className="text-[24px] font-extrabold leading-tight tabular-nums text-lavender mt-0.5">
               {fmtSgd(monthlyFinancials.earned_this_month_sgd)}
             </p>
-            <p className="text-xs text-white/60">
-              {fmtSgdShort(monthlyFinancials.cumulative_earned_sgd)} / {fmtSgdShort(monthlyFinancials.contract_total_sgd)} · {monthlyFinancials.cumulative_earned_pct.toFixed(1)}%
+            <p className="text-xs text-white/75">
+              {fmtSgdShort(monthlyFinancials.cumulative_earned_sgd)} / {fmtSgdShort(monthlyFinancials.contract_total_sgd)}, {monthlyFinancials.cumulative_earned_pct.toFixed(1)}%
               {monthlyFinancials.is_simulated ? ' (est.)' : ''}
             </p>
           </div>
         ) : (
           <div>
-            <p className="text-xs text-white/60">Camera check</p>
+            <p className="text-xs text-white/75">Camera check</p>
             <p className={`mt-1.5 text-lg font-extrabold leading-tight ${v.tone}`}>{v.short}</p>
-            <p className="text-xs text-white/60">{v.long}</p>
+            <p className="text-xs text-white/75">{v.long}</p>
           </div>
         )}
       </div>
@@ -370,32 +362,32 @@ function WhatChangedCard({ mode, zone, milestone, refMilestone, priorClearance, 
   const badge =
     changeVsRef == null
       ? 'First week'
-      : `${changeVsRef === 0 ? 'No change' : signedPct(changeVsRef)} · ${priorClearance != null ? pct1(priorClearance) : '0.0%'} → ${pct1(currentClearance)}`;
+      : `${changeVsRef === 0 ? 'No change' : signedPct(changeVsRef)}, ${priorClearance != null ? pct1(priorClearance) : '0.0%'} → ${pct1(currentClearance)}`;
 
   let secondarySub = '';
   if (zone === 'cambridge') {
     if (geometry?.rubble_m3 != null && geometry.rubble_m3 > 0) {
-      secondarySub = `· ${Math.round(geometry.rubble_m3).toLocaleString()} m³ rubble on site`;
+      secondarySub = `, ${Math.round(geometry.rubble_m3).toLocaleString()} m³ rubble on site`;
     } else if (currentClearance >= 99) {
-      secondarySub = '· site cleared of rubble';
+      secondarySub = ', site cleared of rubble';
     }
   } else if (zone === 'spidle') {
     if (geometry?.standing_m3 != null && geometry.standing_m3 > 0) {
-      secondarySub = `· ${Math.round(geometry.standing_m3).toLocaleString()} m³ standing`;
+      secondarySub = `, ${Math.round(geometry.standing_m3).toLocaleString()} m³ standing`;
     } else if (currentClearance >= 99) {
-      secondarySub = '· structure removed';
+      secondarySub = ', structure removed';
     }
   } else if (zone === 'huntington') {
     const slab = geometry?.slab_pct ?? scrapingPct;
-    secondarySub = `· ${pct1(slab)} cured slab`;
+    secondarySub = `, ${pct1(slab)} cured slab`;
     if (geometry?.cum_net_excavated_m3 != null) {
-      secondarySub += ` · ${Math.round(geometry.cum_net_excavated_m3).toLocaleString()} m³ cut`;
+      secondarySub += `, ${Math.round(geometry.cum_net_excavated_m3).toLocaleString()} m³ cut`;
     }
   } else {
     const pitPct = geometry?.secondary_percent ?? scrapingPct;
-    secondarySub = `· ${pct1(pitPct)} active pit`;
+    secondarySub = `, ${pct1(pitPct)} active pit`;
     if (geometry?.weekly_cut_m3 != null && geometry.weekly_cut_m3 > 0) {
-      secondarySub += ` · +${Math.round(geometry.weekly_cut_m3).toLocaleString()} m³ cut`;
+      secondarySub += `, +${Math.round(geometry.weekly_cut_m3).toLocaleString()} m³ cut`;
     }
   }
 
@@ -409,7 +401,7 @@ function WhatChangedCard({ mode, zone, milestone, refMilestone, priorClearance, 
           <button
             type="button"
             onClick={() => setShowSecondCam((v) => !v)}
-            className={`rounded-full border border-line px-2.5 py-1 text-[11px] font-semibold text-muted hover:text-ink hover:bg-canvas transition ${FOCUS}`}
+            className={`rounded-full border border-line px-2.5 py-1 text-xs font-semibold text-muted hover:text-ink hover:bg-canvas transition ${FOCUS}`}
           >
             {showSecondCam ? 'Hide Cam 2 note' : 'Show Cam 2 note'}
           </button>
@@ -417,40 +409,50 @@ function WhatChangedCard({ mode, zone, milestone, refMilestone, priorClearance, 
         <span className={`rounded-full px-3 py-1 text-xs font-bold ${changeVsRef < 0 ? 'bg-warn/15 text-warn-ink' : 'bg-canvas'}`}>{badge}</span>
       </CardHead>
       <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4 flex-1">
-        <div className="rounded-2xl bg-canvas p-4">
-          <p className="text-xs font-semibold text-muted">
-            {isWeek ? 'Last week' : sameMonth ? 'Start of month' : 'Last month'}
-            {refMilestone ? ` · Week ${refMilestone.week} · ${dayMonth(refMilestone.date)}` : ''}
-          </p>
-          <p className="text-[26px] font-extrabold tabular-nums">
-            {priorClearance != null ? pct1(priorClearance) : '—'} <span className="text-sm font-semibold text-muted">{labels.verb}</span>
-          </p>
-          <p className="mt-2 text-xs font-semibold text-muted">Site condition</p>
-          <div className="mt-1 space-y-1.5 text-sm leading-relaxed">
-            {visiblePrior.length > 0 ? (
-              visiblePrior.map((c) => (
-                <p key={c.camera_id}>
-                  {showSecondCam && priorObs.length > 1 && (
-                    <span className="mr-1.5 rounded-full bg-line/70 px-2 py-0.5 text-[11px] font-bold text-ink">
-                      {c.camera_label?.replace(/\s*\([^)]*\)/g, '') || c.camera_id}
-                    </span>
-                  )}
-                  {cleanCameraComparison(c.evidence)}
-                </p>
-              ))
-            ) : (
-              <p>{cleanPhysicalCondition(refMilestone?.notes) || 'No earlier check to compare with.'}</p>
-            )}
+        {/* First week: keep the same left/right layout, with an empty left side */}
+        {!refMilestone ? (
+          <div className="rounded-2xl bg-canvas p-4">
+            <p className="text-xs font-bold text-accent-ink">{isWeek ? 'Last week' : 'Last month'}</p>
+            <p className="text-[26px] font-extrabold tabular-nums text-muted">—</p>
+            <p className="mt-2 text-xs font-semibold text-muted">Site condition</p>
+            <p className="mt-1 text-sm leading-relaxed text-muted">First week, nothing to compare yet.</p>
           </div>
-        </div>
+        ) : (
+          <div className="rounded-2xl bg-canvas p-4">
+            <p className="text-xs font-bold text-accent-ink">
+              {isWeek ? 'Last week' : sameMonth ? 'Start of month' : 'Last month'}
+              {refMilestone ? `, Week ${refMilestone.week}, ${dayMonth(refMilestone.date)}` : ''}
+            </p>
+            <p className="text-[26px] font-extrabold tabular-nums">
+              {priorClearance != null ? pct1(priorClearance) : '—'} <span className="text-sm font-semibold text-muted">{labels.verb}</span>
+            </p>
+            <p className="mt-2 text-xs font-semibold text-muted">Site condition</p>
+            <div className="mt-1 space-y-1.5 text-sm leading-relaxed">
+              {visiblePrior.length > 0 ? (
+                visiblePrior.map((c) => (
+                  <p key={c.camera_id}>
+                    {showSecondCam && priorObs.length > 1 && (
+                      <span className="mr-1.5 rounded-full bg-line/70 px-2 py-0.5 text-xs font-bold text-ink">
+                        {c.camera_label?.replace(/\s*\([^)]*\)/g, '') || c.camera_id}
+                      </span>
+                    )}
+                    {cleanCameraComparison(c.evidence)}
+                  </p>
+                ))
+              ) : (
+                <p>{cleanPhysicalCondition(refMilestone?.notes) || 'No earlier check to compare with.'}</p>
+              )}
+            </div>
+          </div>
+        )}
         <div className="rounded-2xl bg-accent/10 p-4">
-          <p className="text-xs font-semibold text-accent-ink">
-            {isWeek ? 'This week' : sameMonth ? 'End of month' : 'This month'} · Week {milestone.week} · {dayMonth(milestone.date)}
+          <p className="text-xs font-bold text-accent-ink">
+            {isWeek ? 'This week' : sameMonth ? 'End of month' : 'This month'}, Week {milestone.week}, {dayMonth(milestone.date)}
           </p>
           <p className="text-[26px] font-extrabold tabular-nums">
             {pct1(currentClearance)}{' '}
             <span className="text-sm font-semibold text-muted">
-              {labels.verb} {secondarySub}
+              {labels.verb}{secondarySub}
             </span>
           </p>
           <p className="mt-2 text-xs font-semibold text-accent-ink">New work observed</p>
@@ -459,7 +461,7 @@ function WhatChangedCard({ mode, zone, milestone, refMilestone, priorClearance, 
               visibleComparisons.map((c) => (
                 <p key={c.camera_id}>
                   {showSecondCam && multiCamera && (
-                    <span className="mr-1.5 rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-bold text-accent-ink">
+                    <span className="mr-1.5 rounded-full bg-accent/15 px-2 py-0.5 text-xs font-bold text-accent-ink">
                       {c.camera_label?.replace(/\s*\([^)]*\)/g, '') || c.camera_id}
                     </span>
                   )}
@@ -488,7 +490,7 @@ function FootageCard({ milestone, cameras, offlineCameras, isDemolition, onOpenC
   return (
     <section aria-label="Camera footage" className={`${CARD} space-y-4`}>
       <CardHead
-        title={`Camera footage · ${dayMonthYear(milestone.date)}`}
+        title={`Camera footage, ${dayMonthYear(milestone.date)}`}
         sub={hasBaseline ? "Day 1 photo on the left, this week's 5.5-second shift video on the right" : 'Press play on any camera to watch the 5.5-second shift video'}
       >
         {zone === 'huntington' && (
@@ -523,10 +525,10 @@ function FootageCard({ milestone, cameras, offlineCameras, isDemolition, onOpenC
             <figure key={c.camera_id}>
               <div className="relative aspect-video rounded-2xl overflow-hidden bg-ink">
                 <img src={c.frame_url || c.baseline_frame_url} alt={c.camera_label || 'Day 1 photo'} className="w-full h-full object-cover" />
-                <span className={tag}>{isDemolition ? 'Day 1 · before demolition' : 'Day 1 · starting point'}</span>
+                <span className={tag}>{isDemolition ? 'Day 1, before demolition' : 'Day 1, starting point'}</span>
               </div>
               <figcaption className="mt-2 text-xs text-muted">
-                Starting point · {c.clearance_pct != null ? `${round1(c.clearance_pct)}% cleared` : 'Day 1'} ·{' '}
+                Starting point, {c.clearance_pct != null ? `${round1(c.clearance_pct)}% cleared` : 'Day 1'},{' '}
                 {c.camera_label?.replace(/\s*\(Baseline\)/i, '') || 'Before work started'}
               </figcaption>
             </figure>
@@ -550,13 +552,13 @@ function FootageCard({ milestone, cameras, offlineCameras, isDemolition, onOpenC
                   <ClipPlayer date={milestone.date} cameraId={c.camera_id} poster={c.frame_url} label={c.camera_label} />
                 )}
                 <span className={tag}>
-                  {dayMonth(milestone.date)} · {c.timestamp ? showTimestamp(c.timestamp).slice(11, 16) : '12:00'} shift video
+                  {dayMonth(milestone.date)}, {c.timestamp ? showTimestamp(c.timestamp).slice(11, 16) : '12:00'} shift video
                 </span>
               </div>
               <figcaption className="mt-2 text-xs text-muted">
                 <b className={c.included ? 'text-positive-ink' : 'text-warn-ink'}>{c.included ? 'Counted' : 'Left out'}</b>
-                {c.clearance_pct != null ? ` · ${round1(c.clearance_pct)}% cleared` : ''} · {c.camera_label}
-                {zone === 'huntington' && colourOverlay && overlayMissing === milestone.date && ' · no colour-overlay video for this week, showing raw footage'}
+                {c.clearance_pct != null ? `, ${round1(c.clearance_pct)}% cleared` : ''}, {c.camera_label}
+                {zone === 'huntington' && colourOverlay && overlayMissing === milestone.date && ', no colour-overlay video for this week, showing raw footage'}
               </figcaption>
             </figure>
           )
@@ -568,8 +570,8 @@ function FootageCard({ milestone, cameras, offlineCameras, isDemolition, onOpenC
               <span className={tag}>{c.camera_label}</span>
             </div>
             <figcaption className="mt-2 text-xs text-muted">
-              <b className="text-warn-ink">Camera offline</b> · left out of this reading
-              {c.exclusion_detail ? ` · ${c.exclusion_detail}` : ''}
+              <b className="text-warn-ink">Camera offline</b>, left out of this reading
+              {c.exclusion_detail ? `, ${c.exclusion_detail}` : ''}
             </figcaption>
           </figure>
         ))}
@@ -778,7 +780,7 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
   if (timeline.loading) return <div className={`${CARD} text-sm text-muted`}>Loading timeline…</div>;
   if (timeline.error) return <ErrorBox title="Timeline unavailable" error={timeline.error} />;
 
-  const refLabel = refMilestone ? `Week ${refMilestone.week} · ${dayMonth(refMilestone.date)}` : null;
+  const refLabel = refMilestone ? `Week ${refMilestone.week}, ${dayMonth(refMilestone.date)}` : null;
   // Huntington: slab and footprint figures for this week (same source as InsightsPage)
   const strataRow = zone === 'huntington' ? HUNTINGTON_STRATA_METRICS[milestone?.week || 1] : null;
   const strata = strataRow ? { slab: strataRow.slab ?? 0, footprint: strataRow.footprint ?? 0 } : null;
