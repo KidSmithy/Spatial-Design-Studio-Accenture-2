@@ -249,6 +249,8 @@ reported flags added since. `audit_log` is kept. Needs `20261208000001_demo_chec
 | Resolve | On a flag, tap **✅ Resolve** → **Yes, resolved** | Insights, that flag's week: the marker turns green; the list says *Resolved by …, date* |
 | Defer | Tap **⏸ Defer**, tap **+10 days** (or type `15 Dec`), type the reason | Insights: amber marker, *Deferred until … by …* and the reason |
 | Dispute | Tap **❌ Dispute**, type the reason | Insights: amber marker, *Disputed by …* and the reason; the AI reading is unchanged |
+| Site check (matches) | `/start` → **📋 4. Site check** → Zone 4 → **✅ Matches site** | Insights, that week (the latest): *Verified on site by Lead RTO* |
+| Site check (disputed) | **❌ Doesn't match** → tap or type the site figure (e.g. 90) → reason → send a photo → **✅ Submit** | Insights, latest week: the progress figure is the Lead RTO's site assessment (AI's reading beside it, reason, photo); the monthly claim (dashboard and bot) uses it. Earlier weeks never change; `demo_checkpoint restore` removes the check |
 | Monthly claim | `/start` → **💰 2. Finance** → tap a site | The same per-task amounts and total as the Overview's monthly payment panel; ‹ › for other months |
 | Recommend | On the claim, tap **✅ Recommend** → **Yes, recommend** | Overview → monthly payment: *Recommended by …*; the other Lead RTOs get a message |
 | Question | Tap **❓ Question**, type what is wrong | Overview shows *Questioned* with the reason. If new scans change the amount later, both places say so |

@@ -23,6 +23,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 from backend.config import settings
 from backend.services.claim_service import ClaimError, ClaimService
+from backend.services.site_check_service import SiteCheckError, SiteCheckService, metric_label
 from backend.services.flag_service import FlagError, FlagService, Notice, actions_for
 from backend.services.site_store import SiteStore, is_demo_flag
 from backend.services.summary_service import NotFound, SummaryService
@@ -75,13 +76,14 @@ AWAIT_SECONDS = 15 * 60            # how long a "type the reason" prompt waits
 # The only actions on a flag in the bot, in button order. Each one shows on the dashboard's Insights.
 ACTION_LABEL = {"resolve": "✅ Resolve", "defer": "⏸ Defer", "dispute": "❌ Dispute"}
 # Button taps that continue a prompt instead of cancelling it
-CONTINUES = ("deferdate",)
+CONTINUES = ("deferdate", "checkval", "checksave")
 
 
 @dataclass
 class Pending:
     """What the bot asked this user for: the next text or button tap answers it."""
     kind: str                       # dispute_reason | defer_date | defer_reason | claim_reason
+                                    # | check_value | check_reason | check_photo | check_confirm
     flag_id: Optional[int]
     site_id: Optional[str]
     data: dict
@@ -107,7 +109,7 @@ def timeline_dates(site_id: str) -> Optional[set]:
         return hit[1]
     try:
         from backend.services.zone_service import zone_service      # heavy (cv2, Gemini); loaded on first use
-        dates = {m.date for m in zone_service.get_timeline(site_id).milestones}
+        dates = {m.date for m in zone_service.get_timeline(site_id, apply_checks=False).milestones}
     except Exception:
         dates = None
     _TIMELINE_CACHE[site_id] = (time.time() + 60, dates)
@@ -128,7 +130,8 @@ class BotLogic:
     def __init__(self, store: SiteStore, summaries: SummaryService,
                  lead_ids: Optional[Sequence[int]] = None, today: Callable[[], datetime.date] = datetime.date.today,
                  claims: Optional[ClaimService] = None,
-                 timeline: Callable[[str], Optional[set]] = timeline_dates):
+                 timeline: Callable[[str], Optional[set]] = timeline_dates,
+                 checks: Optional[SiteCheckService] = None):
         self.store = store
         self.summaries = summaries
         self.lead_ids = list(lead_ids) if lead_ids is not None else lead_ids_from_env()
@@ -136,6 +139,7 @@ class BotLogic:
         self.flag_service = FlagService(store)
         self.claims = claims or ClaimService(store)
         self.timeline = timeline
+        self.checks = checks or SiteCheckService(store)
         self.last_site: Dict[int, str] = {}   # user -> site last asked about (in memory; resets on restart)
         self.awaiting: Dict[int, Pending] = {}  # user -> what the bot asked them for
 
@@ -208,7 +212,7 @@ class BotLogic:
     def _picker(self, s: Sender, u: dict, cmd: str) -> Optional[Result]:
         """Step 2: which site, for status / finance / flags. None when there is only one to choose."""
         every = sorted(self.summaries.sites(self.site_ids_for(u)), key=lambda x: x["name"])   # Zone 1, 2, 3, 4
-        sites = [x for x in every if not self._finished(x)] if cmd == "status" else every
+        sites = [x for x in every if not self._finished(x)] if cmd in ("status", "check") else every
         if len(sites) == 1:
             return None
         counts = {x["id"]: len(self._flags(x["id"])) for x in sites} if cmd == "flags" else None
@@ -224,7 +228,7 @@ class BotLogic:
         if pick is not None:
             return pick
         every = self.summaries.sites(self.site_ids_for(u))
-        only = [x for x in every if not self._finished(x)] if cmd == "status" else every
+        only = [x for x in every if not self._finished(x)] if cmd in ("status", "check") else every
         return self.resolve_site(s, u, [only[0]["id"]])
 
     def _on_timeline(self, site_id: str) -> Callable[[dict], bool]:
@@ -494,6 +498,15 @@ class BotLogic:
             if p.kind == "claim_reason":
                 site, _ = self.resolve_site(s, u, [p.site_id])
                 return self._review(s, u, site, p.data["month"], "questioned", text)
+            if p.kind == "check_value":
+                return self._check_got_value(s, u, p, text)
+            if p.kind == "check_reason":
+                if not text:
+                    raise BotError("Type a short reason.")
+                p.data["reason"] = text[:300]
+                return self._check_ask(s, "check_photo", p.site_id, p.data, fmt.ask_check_photo())
+            if p.kind == "check_photo":
+                raise BotError("Send a photo (not text) of what you see.")
             raise BotError("Tap one of the buttons above first.")
         except BotError as exc:
             if not isinstance(exc, NotAuthorised):          # let them try again
@@ -502,13 +515,125 @@ class BotLogic:
             return Result(f"⚠️ {exc}")
 
     def take_photo(self, s: Sender, data: bytes = b"", caption: Optional[str] = None,
-                   file_id: Optional[str] = None) -> Result:
-        """Photos are not used: nothing is stored, the reply says what the bot does instead."""
+                   file_id: Optional[str] = None, mime: str = "image/jpeg") -> Result:
+        """A photo is only used as the evidence of a site check dispute; otherwise nothing is stored."""
         try:
             self._require(s)
         except NotAuthorised as exc:
             return Result(str(exc))
-        return Result(fmt.no_photos(), buttons=[[("🏠 Menu", "menu")]])
+        p = self.awaiting.get(s.user_id)
+        if p is None or p.deadline < time.time() or p.kind != "check_photo" or not data:
+            return Result(fmt.no_photos(), buttons=[[("🏠 Menu", "menu")]])
+        site = self.store.get_site(p.site_id)
+        data_ = {**p.data, "photo": bytes(data), "mime": mime}
+        w = self.checks.latest(p.site_id)
+        return self._check_ask(s, "check_confirm", p.site_id, data_,
+                               fmt.check_confirm(metric_label(p.site_id), w, data_["value"], data_["reason"]),
+                               rows=[[("✅ Submit", f"checksave {p.site_id}")]])
+
+    # ---- site check: the Lead RTO checks this week's AI reading on site -------------------------
+
+    def _check_ask(self, s: Sender, kind: str, site_id: str, data: dict, text: str, rows=()) -> Result:
+        self.awaiting[s.user_id] = Pending(kind, None, site_id, data, time.time() + AWAIT_SECONDS)
+        return Result(text, site_id=site_id, buttons=self._rows(*rows, [("Cancel", f"check {site_id}")]))
+
+    def _latest(self, site_id: str):
+        try:
+            return self.checks.latest(site_id)
+        except SiteCheckError as exc:
+            raise BotError(str(exc))
+        except Exception as exc:
+            raise BotError(f"This week's AI reading could not be loaded ({fmt.e(type(exc).__name__)}).")
+
+    def check(self, s: Sender, args: List[str], header: str = "") -> Result:
+        """/check [site]: this week's AI reading, and whether it matches the site."""
+        u = self._require(s)
+        found = self._site_for(s, u, "check", args)
+        if isinstance(found, Result):
+            return found
+        site, _ = found
+        sid, w = site["id"], self._latest(site["id"])
+        current = self.checks.current(sid, w.week)
+        buttons = self._rows([("✅ Matches site", f"checkok {sid}"), ("❌ Doesn't match", f"checkno {sid}")],
+                             self._home_row(u, sid, overview=False))
+        return Result(header + fmt.check_card(site["name"], metric_label(sid), w, current), site_id=sid, buttons=buttons)
+
+    def _check_site(self, s: Sender, u: dict, args: List[str]) -> dict:
+        if not args:
+            raise BotError("That button has expired. Open 📋 Site check again.")
+        site, _ = self.resolve_site(s, u, [args[0]])
+        return site
+
+    def _told(self, s: Sender, site: dict, c: dict) -> List[Outgoing]:
+        others = [x for x in self.store.list_lead_rtos(site["id"]) if x["telegram_user_id"] != s.user_id]
+        return [Outgoing(x["telegram_user_id"], fmt.check_notice(site["name"], metric_label(site["id"]), c), site["id"],
+                         buttons=[[("📋 Open site check", f"check {site['id']}")]]) for x in others]
+
+    def check_ok(self, s: Sender, args: List[str]) -> Result:
+        u = self._require(s)
+        site = self._check_site(s, u, args)
+        c = self.checks.verify(site["id"], u["name"] or s.name, telegram_user_id=s.user_id)
+        r = self.check(s, [site["id"]], fmt.check_saved("verified", None, None, None))
+        r.notify = self._told(s, site, c)
+        return r
+
+    def check_no(self, s: Sender, args: List[str]) -> Result:
+        u = self._require(s)
+        site = self._check_site(s, u, args)
+        w = self._latest(site["id"])
+        picks = sorted({int(x) for x in (w.ai_value - 1, w.ai_value - 2, w.prev_value, w.ai_value - 6)
+                        if x is not None and 0 <= x < w.ai_value}, reverse=True)[:4]
+        rows = [[(f"{p}%", f"checkval {site['id']} {p}") for p in picks]] if picks else []
+        return self._check_ask(s, "check_value", site["id"], {"week": w.week},
+                               fmt.ask_check_value(metric_label(site["id"]), w), rows=rows)
+
+    def check_value(self, s: Sender, args: List[str]) -> Result:
+        u = self._require(s)
+        site = self._check_site(s, u, args)
+        p = self.awaiting.get(s.user_id)
+        if p is None or p.kind != "check_value" or p.site_id != site["id"] or p.deadline < time.time():
+            raise BotError("That button has expired. Open 📋 Site check again.")
+        return self._check_got_value(s, u, p, " ".join(args[1:]))
+
+    def _check_got_value(self, s: Sender, u: dict, p: Pending, text: str) -> Result:
+        m = re.fullmatch(r"(\d{1,3}(?:\.\d)?)\s*%?", text.strip())
+        if not m or not 0 <= float(m.group(1)) <= 100:
+            self.awaiting[s.user_id] = p
+            raise BotError("Type a number between 0 and 100, e.g. 90.")
+        value = float(m.group(1))
+        return self._check_ask(s, "check_reason", p.site_id, {**p.data, "value": value},
+                               fmt.ask_check_reason(metric_label(p.site_id), value))
+
+    def check_save(self, s: Sender, args: List[str]) -> Result:
+        u = self._require(s)
+        site = self._check_site(s, u, args)
+        p = self.awaiting.get(s.user_id)
+        if p is None or p.kind != "check_confirm" or p.site_id != site["id"] or p.deadline < time.time():
+            raise BotError("That button has expired. Open 📋 Site check again.")
+        sid, w = site["id"], self._latest(site["id"])
+        if w.week != p.data["week"]:
+            self.awaiting.pop(s.user_id, None)
+            raise BotError(f"A newer week (Week {w.week}) has come in. Check that week instead.")
+        before = self._claim_total(sid)
+        try:
+            c = self.checks.dispute(sid, p.data["value"], p.data["reason"], p.data["photo"], u["name"] or s.name,
+                                    telegram_user_id=s.user_id, mime=p.data.get("mime", "image/jpeg"))
+        except SiteCheckError as exc:
+            raise BotError(str(exc))
+        self.awaiting.pop(s.user_id, None)
+        after = self._claim_total(sid)
+        r = self.check(s, [sid], fmt.check_saved("disputed", before and before[1], after and after[1],
+                                                 after and after[0]))
+        r.notify = self._told(s, site, c)
+        return r
+
+    def _claim_total(self, site_id: str) -> Optional[Tuple[str, float]]:
+        """(month, total) of the latest monthly claim, or None when there is none."""
+        try:
+            c = self.claims.claim(site_id)
+            return c.month, c.total
+        except Exception:
+            return None
 
     # ---- finance: the monthly claim, recommended or questioned by the RTO -------------------
 
@@ -600,6 +725,9 @@ class BotLogic:
             "resolve": lambda: self.resolve(s, args),
             "defer": lambda: self.defer(s, args), "deferdate": lambda: self.defer_date(s, args),
             "dispute": lambda: self.dispute(s, args),
+            "check": lambda: self.check(s, args), "checkok": lambda: self.check_ok(s, args),
+            "checkno": lambda: self.check_no(s, args), "checkval": lambda: self.check_value(s, args),
+            "checksave": lambda: self.check_save(s, args),
             "finance": lambda: self.finance(s, args), "claim": lambda: self.finance(s, args),
             "claimok": lambda: self.claim_recommend(s, args), "claimq": lambda: self.claim_question(s, args),
             "cancel": lambda: Result("OK, cancelled."),

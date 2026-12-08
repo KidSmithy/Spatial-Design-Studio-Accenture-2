@@ -168,17 +168,87 @@ def status(site: dict, flags: Sequence[dict]) -> str:
 
 # ---- the main menu and the site picker -------------------------------------------------------
 
-MENU = [("📊 1. Site status", "status"), ("💰 2. Finance", "finance"), ("🚩 3. Flags", "flags")]
+MENU = [("📊 1. Site status", "status"), ("💰 2. Finance", "finance"), ("🚩 3. Flags", "flags"),
+        ("📋 4. Site check", "check")]
 
 MENU_TEXT = """<b>What do you want to do?</b>
 
 📊 <b>1. Site status</b> · progress of sites still in progress
 💰 <b>2. Finance</b> · this month's claim: recommend or question it
 🚩 <b>3. Flags</b> · issues to resolve, defer or dispute
+📋 <b>4. Site check</b> · on site: does this week's AI reading match what you see?
 
 Tap one 👇"""
 
-PICK_TITLE = {"status": "📊 <b>Site status</b>", "finance": "💰 <b>Finance</b>", "flags": "🚩 <b>Flags</b>"}
+PICK_TITLE = {"status": "📊 <b>Site status</b>", "finance": "💰 <b>Finance</b>", "flags": "🚩 <b>Flags</b>",
+              "check": "📋 <b>Site check</b>"}
+
+
+# ---- site check: the Lead RTO checks this week's AI reading on site -----------------------------
+
+def _check_state(label: str, c: Optional[dict]) -> List[str]:
+    if c is None:
+        return ["⏳ Not checked on site yet"]
+    when = day(str(c["created_at"]))
+    if c["decision"] == "verified":
+        return [f"✅ <b>Verified on site</b> by {ROLE}, {when}"]
+    return [f"❌ <b>Disputed on site</b> by {ROLE}, {when}",
+            f"     Site assessment <b>{num(float(c['rto_value']))}%</b> (AI read {num(float(c['ai_value']))}%)",
+            f"     <i>“{e(c.get('reason') or '')}”</i> 📷"]
+
+
+def check_card(site_name: str, label: str, w, c: Optional[dict]) -> str:
+    """w: site_check_service.LatestWeek; c: the latest check of that week, if any."""
+    prev = f"\nLast week (Week {w.prev_week}): {num(w.prev_value)}%" if w.prev_value is not None else ""
+    return "\n".join([
+        "📋 <b>Site check</b>", f"<b>{e(site_name)}</b> · Week {w.week} · {day(w.date)}", "",
+        f"AI reading this week: <b>{e(label)} {num(w.ai_value)}%</b>{prev}", "",
+        *_check_state(label, c), "",
+        "Does the AI reading match what you see on site? 👇",
+    ])
+
+
+def ask_check_value(label: str, w) -> str:
+    prev = f"   Last week: {num(w.prev_value)}%" if w.prev_value is not None else ""
+    return (f"❌ <b>{e(label)}</b> · Week {w.week}\nAI reading: {num(w.ai_value)}%{prev}\n\n"
+            "What do you assess on site? Tap, or type a number 👇")
+
+
+def ask_check_reason(label: str, value: float) -> str:
+    return f"Site assessment: <b>{e(label)} {num(value)}%</b>\n\nWhy is the AI reading wrong? Type a short reason 👇"
+
+
+def ask_check_photo() -> str:
+    return "📷 Send one photo of what you see, as evidence 👇"
+
+
+def check_confirm(label: str, w, value: float, reason: str) -> str:
+    below = (f"\n⚠️ That is below last week's {num(w.prev_value)}%. Progress normally does not go backwards; "
+             "submit only if you are sure." if w.prev_value is not None and value < w.prev_value else "")
+    return (f"Submit this site check?\n\n<b>{e(label)}</b> · Week {w.week}\n"
+            f"AI {num(w.ai_value)}% → site <b>{num(value)}%</b>\n<i>“{e(reason)}”</i> 📷 1 photo{below}\n\n"
+            "<i>The dashboard and the monthly claim will use your figure for this week. The AI's reading is kept.</i>")
+
+
+def check_saved(decision: str, claim_before: Optional[float], claim_after: Optional[float], month: Optional[str]) -> str:
+    if decision == "verified":
+        return "✔️ <i>Saved: shown as verified on site on the dashboard</i>\n\n"
+    claim = ""
+    if claim_before is not None and claim_after is not None and month and round(claim_before) != round(claim_after):
+        claim = f", {month_name(month)} claim {sgd(claim_before)} → <b>{sgd(claim_after)}</b>"
+    return f"✔️ <i>Saved: the dashboard now uses your figure{claim}</i>\n\n"
+
+
+def check_notice(site_name: str, label: str, c: dict) -> str:
+    """Telegram message to the site's other Lead RTOs."""
+    head = "✅ <b>Verified on site</b>" if c["decision"] == "verified" else "❌ <b>Disputed on site</b>"
+    lines = [f"{head} by {ROLE}", f"<i>{e(site_name)} · Week {c['week']}</i>", ""]
+    if c["decision"] == "disputed":
+        lines += [f"{e(label)}: AI {num(float(c['ai_value']))}% → site <b>{num(float(c['rto_value']))}%</b>",
+                  f"<i>“{e(c.get('reason') or '')}”</i>"]
+    else:
+        lines.append(f"{e(label)} {num(float(c['ai_value']))}% matches the site")
+    return "\n".join(lines)
 
 
 def site_picker(cmd: str, sites: Sequence[dict], completed: int = 0, open_flags: Optional[dict] = None) -> str:

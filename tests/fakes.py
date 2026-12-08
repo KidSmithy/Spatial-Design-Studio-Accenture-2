@@ -114,6 +114,18 @@ class FakeStore:
     def photo_urls(self, paths, expires_s: int = 3600) -> Dict[str, str]:
         return {p: f"https://signed.example/{p}" for p in paths if p}
 
+    def add_site_check(self, row: dict) -> dict:
+        if not hasattr(self, "site_checks"):
+            self.site_checks = []
+        row = {"id": next(self._ids), "created_at": "2026-01-02T00:00:00+00:00", "rto_value": None, "reason": None,
+               "photo_path": None, "actor_telegram_id": None, "metric": "progress", "source": "telegram", **row}
+        self.site_checks.append(row)
+        return row
+
+    def list_site_checks(self, site_id: str, week: Optional[int] = None, limit: int = 200) -> List[dict]:
+        rows = [r for r in getattr(self, "site_checks", []) if r["site_id"] == site_id and (week is None or r["week"] == week)]
+        return sorted(rows, key=lambda r: -r["id"])[:limit]
+
     def add_claim_review(self, row: dict) -> dict:
         if not hasattr(self, "claim_reviews"):
             self.claim_reviews = []

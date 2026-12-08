@@ -79,6 +79,22 @@ const CLAIM_ZONES = ['civil', 'spidle', 'cambridge', 'huntington'];
     loadOverview();
   }, [currentZone, loadOverview, navigate]);
 
+  // Lead RTO site checks arrive from Telegram: re-read the timeline every 15 s, quietly, and swap it in
+  // only when a site check changed (so the page does not flicker or reset otherwise).
+  useEffect(() => {
+    if (!siteId) return undefined;
+    const sig = (d) => JSON.stringify((d?.milestones || []).map((m) => m.site_check || null));
+    const t = setInterval(async () => {
+      try {
+        const data = await api(`/api/timeline?zone=${encodeURIComponent(siteId)}`);
+        setTimeline((prev) => (prev.zone === siteId && prev.data && sig(prev.data) !== sig(data) ? { ...prev, data } : prev));
+      } catch {
+        /* keep what is shown */
+      }
+    }, 15000);
+    return () => clearInterval(t);
+  }, [siteId]);
+
   // Selected date synced with searchParams (?date=YYYY-MM-DD)
   const urlDate = searchParams.get('date');
   const selectedDate = useMemo(() => {

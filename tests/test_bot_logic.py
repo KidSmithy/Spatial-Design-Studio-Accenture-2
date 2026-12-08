@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from backend.services.claim_service import ClaimService
+from backend.services.site_check_service import SiteCheckService
 from backend.services.summary_service import SummaryService
 from backend.telegram_bot import formatting as fmt
 from backend.telegram_bot.logic import BotLogic, Sender
@@ -33,7 +34,8 @@ def env():
     store.sites["other"] = {**store.sites["demo"], "id": "other", "name": "Other Site"}
     bot = BotLogic(store, SummaryService(store), lead_ids=[LEAD], today=lambda: TODAY,
                    claims=ClaimService(store, scans=lambda site_id: SCANS.get(site_id, [])),
-                   timeline=lambda site_id: TIMELINE.get(site_id))
+                   timeline=lambda site_id: TIMELINE.get(site_id),
+                   checks=SiteCheckService(store, milestones=lambda site_id: SCANS.get(site_id, [])))
     bot.handle(dm(LEAD, "Lead"), "start", [])                    # env id: added to the whitelist on first use
     store.add_lead_rto(RTO, "Rita", site_ids=["demo"])           # whitelisted for one site only
     return bot, store, store.photos
@@ -254,7 +256,8 @@ def test_all_sites_finished():
 def test_menu_is_three_steps(env):
     bot, _, _ = env
     r = bot.handle(dm(LEAD), "menu", [])
-    assert r.buttons == [[("📊 1. Site status", "status")], [("💰 2. Finance", "finance")], [("🚩 3. Flags", "flags")]]
+    assert r.buttons == [[("📊 1. Site status", "status")], [("💰 2. Finance", "finance")], [("🚩 3. Flags", "flags")],
+                         [("📋 4. Site check", "check")]]
     flags = bot.handle(dm(LEAD), "flags", [])
     assert "Flags</b> · which site?" in flags.reply and ("🏗 Demo Site (0)", "flags demo") in [b for row in flags.buttons for b in row]
     for screen in (bot.handle(dm(RTO), "status", []), bot.handle(dm(RTO), "finance", []), bot.handle(dm(RTO), "flags", []),
@@ -390,7 +393,7 @@ def test_start_shows_sites_with_buttons(env):
     bot, _, _ = env
     r = bot.handle(dm(RTO, "Rita"), "start", [])
     assert "Hi Rita" in r.reply and "What do you want to do?" in r.reply
-    assert [d for row in r.buttons for _, d in row] == ["status", "finance", "flags"]
+    assert [d for row in r.buttons for _, d in row] == ["status", "finance", "flags", "check"]
 
 
 def test_short_flag_lines():
@@ -406,3 +409,76 @@ def test_short_flag_lines():
 def test_html_is_escaped():
     assert fmt.e("<b>x</b> & y") == "&lt;b&gt;x&lt;/b&gt; &amp; y"
     assert fmt.bar(65) == "▰▰▰▰▰▰▰▱▱▱" and fmt.bar(0) == "▱" * 10 and fmt.bar(100) == "▰" * 10
+
+
+# ---- site check: the Lead RTO checks this week's AI reading on site --------------------------
+
+def test_site_check_shows_this_weeks_ai_reading(env):
+    bot, _, _ = env
+    r = bot.handle(dm(RTO), "check", [])
+    assert "Site check" in r.reply and "Week 3" in r.reply and "Progress 50%" in r.reply and "Last week (Week 2): 30%" in r.reply
+    assert "Not checked on site yet" in r.reply
+    assert r.buttons[0] == [("✅ Matches site", "checkok demo"), ("❌ Doesn't match", "checkno demo")]
+
+
+def test_site_check_verified_in_one_tap(env):
+    bot, store, _ = env
+    r = bot.handle(dm(RTO, "Rita"), "checkok", ["demo"])
+    [c] = store.site_checks
+    assert (c["decision"], c["week"], c["week_date"], c["ai_value"], c["rto_value"]) == ("verified", 3, "2026-12-08", 50.0, None)
+    assert "Verified on site</b> by Lead RTO" in r.reply and [n.chat_id for n in r.notify] == [LEAD]
+
+
+def test_site_check_dispute_needs_figure_reason_and_photo(env):
+    bot, store, photos = env
+    ask = bot.handle(dm(RTO), "checkno", ["demo"])
+    assert ask.buttons[0] == [("49%", "checkval demo 49"), ("48%", "checkval demo 48"), ("44%", "checkval demo 44"),
+                              ("30%", "checkval demo 30")]                       # AI 50%, last week 30%
+    assert "between 0 and 100" in bot.take_text(dm(RTO), "about half").reply      # asks again
+    assert "Why is the AI reading wrong?" in bot.handle(dm(RTO), "checkval", ["demo", "45"]).reply
+    assert "Send one photo" in bot.take_text(dm(RTO), "east bay slab not poured").reply
+    assert "Send a photo (not text)" in bot.take_text(dm(RTO), "no photo").reply
+    confirm = bot.take_photo(dm(RTO), b"jpegbytes")
+    assert "AI 50% → site <b>45%</b>" in confirm.reply and confirm.buttons[0] == [("✅ Submit", "checksave demo")]
+    assert not getattr(store, "site_checks", [])                                   # nothing saved before Submit
+    r = bot.handle(dm(RTO, "Rita"), "checksave", ["demo"])
+    [c] = store.site_checks
+    assert (c["decision"], c["ai_value"], c["rto_value"], c["reason"]) == ("disputed", 50.0, 45.0, "east bay slab not poured")
+    assert photos[c["photo_path"]] == b"jpegbytes" and c["photo_path"].startswith("demo/site-checks/")
+    assert "dashboard now uses your figure" in r.reply and "Disputed on site</b> by Lead RTO" in r.reply
+    assert "Site assessment <b>45%</b> (AI read 50%)" in r.reply and [n.chat_id for n in r.notify] == [LEAD]
+
+
+def test_site_check_below_last_week_is_warned(env):
+    bot, _, _ = env
+    bot.handle(dm(RTO), "checkno", ["demo"])
+    bot.handle(dm(RTO), "checkval", ["demo", "25"])
+    bot.take_text(dm(RTO), "rework")
+    assert "below last week's 30%" in bot.take_photo(dm(RTO), b"x").reply
+
+
+def test_photo_outside_a_site_check_is_not_stored(env):
+    bot, store, photos = env
+    assert "doesn't take photos" in bot.take_photo(dm(RTO), b"x").reply and not photos
+
+
+def test_dispute_replaces_only_that_weeks_figure_on_the_timeline():
+    from backend.models.schemas import MilestoneItem, TimelineResponse
+    from backend.services.site_check_service import apply_site_checks
+    from tests.fakes import demo_store
+    store = demo_store()
+    mk = lambda w, d, p: MilestoneItem(week=w, date=d, clearance_percent=p, clearance_min_pct=p, clearance_max_pct=p,
+                                       spread_pct=0, surface_scraped_pct=0, trees_boxed=0, verdict="SINGLE_SOURCE",
+                                       notes="", cameras=[])
+    tl = TimelineResponse(total_weeks=2, start_date="2026-12-01", end_date="2026-12-15",
+                          milestones=[mk(10, "2026-12-08", 93.0), mk(11, "2026-12-15", 96.0)])
+    assert apply_site_checks("demo", tl, store) is tl                              # no checks: unchanged
+    store.add_site_check({"site_id": "demo", "week": 11, "week_date": "2026-12-15", "decision": "disputed",
+                          "ai_value": 96.0, "rto_value": 90.0, "reason": "east bay", "photo_path": "demo/x.jpg",
+                          "actor_name": "Lead RTO"})
+    out = apply_site_checks("demo", tl, store)
+    w10, w11 = out.milestones
+    assert (w11.clearance_percent, w11.ai_clearance_percent, w11.site_check["decision"]) == (90.0, 96.0, "disputed")
+    assert w11.site_check["photo_url"].startswith("https://signed")
+    assert (w10.clearance_percent, w10.ai_clearance_percent, w10.site_check) == (93.0, None, None)   # earlier weeks untouched
+    assert tl.milestones[1].clearance_percent == 96.0                              # the source is never changed

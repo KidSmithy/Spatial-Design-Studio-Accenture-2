@@ -156,7 +156,16 @@ class ZoneService:
 
     # ---------------- Timeline & KPIs ---------------- #
 
-    def get_timeline(self, zone_id: str) -> TimelineResponse:
+    def get_timeline(self, zone_id: str, apply_checks: bool = True) -> TimelineResponse:
+        """The weekly timeline. With apply_checks (default), the Lead RTO's site checks are laid over it:
+        a standing dispute replaces that week's progress figure (see site_check_service)."""
+        timeline = self._build_timeline(zone_id)
+        if not apply_checks:
+            return timeline
+        from backend.services.site_check_service import apply_site_checks
+        return apply_site_checks(settings.get_zone(zone_id).id, timeline)
+
+    def _build_timeline(self, zone_id: str) -> TimelineResponse:
         zone = settings.get_zone(zone_id)
         if zone.id == "civil":
             from backend.services.timeline_service import timeline_service

@@ -70,6 +70,50 @@ function reason(f) {
 }
 
 /**
+ * The Lead RTO's site check of this week (milestone.site_check from /api/timeline). Verified: one green line.
+ * Disputed: the RTO's site assessment against the AI's reading, the reason and the photo. Nothing when unchecked.
+ */
+export function SiteCheckStrip({ check, week }) {
+  if (!check) return null;
+  const when = shortDate(check.created_at);
+  if (check.decision === 'verified') {
+    return (
+      <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl border border-positive/30 bg-positive/5 px-4 py-2.5 text-sm">
+        <span className="h-2 w-2 shrink-0 rounded-full bg-positive" aria-hidden="true" />
+        <span className="font-semibold text-ink">Site check</span>
+        <span className="rounded-full bg-positive/10 px-2 py-0.5 text-xs font-bold text-positive-ink">Verified on site</span>
+        <span className="text-xs text-muted-ink">
+          by Lead RTO · {when} · {check.metric_label} {check.ai_value}% matches the site
+        </span>
+      </div>
+    );
+  }
+  return (
+    <div className="mt-4 flex gap-3 rounded-2xl border border-warn/40 bg-warn/5 px-4 py-3">
+      <div className="min-w-0 flex-1">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+          <span className="h-2 w-2 shrink-0 rounded-full bg-warn" aria-hidden="true" />
+          <span className="font-semibold text-ink">Site check · Week {week}</span>
+          <span className="rounded-full bg-warn/15 px-2 py-0.5 text-xs font-bold text-warn-ink">Disputed on site</span>
+          <span className="text-xs text-muted-ink">by Lead RTO · {when}</span>
+        </div>
+        <p className="mt-1.5 pl-4 text-sm">
+          {check.metric_label}: <span className="font-bold">{check.rto_value}%</span>{' '}
+          <span className="text-muted">Lead RTO site assessment · AI read {check.ai_value}%</span>
+        </p>
+        {check.reason && <p className="mt-0.5 pl-4 text-xs italic text-muted-ink">“{check.reason}”</p>}
+        <p className="mt-1 pl-4 text-xs text-muted">This week's figures and the monthly claim use the site assessment.</p>
+      </div>
+      {check.photo_url && (
+        <a href={check.photo_url} target="_blank" rel="noreferrer" className="shrink-0" title="Open the site photo">
+          <img src={check.photo_url} alt="Site photo from the Lead RTO" className="h-20 w-28 rounded-xl object-cover" />
+        </a>
+      )}
+    </div>
+  );
+}
+
+/**
  * Compact "Flagged issues" strip inside "What changed": one line per flag in this period. Renders
  * nothing when the period has no flags, so it takes no space. The full message is the row's tooltip.
  */

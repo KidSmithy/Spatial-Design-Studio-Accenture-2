@@ -17,7 +17,7 @@ import CivilVolumetricsPanel from './CivilVolumetricsPanel';
 import HuntingtonVolumetricsPanel from './HuntingtonVolumetricsPanel';
 import { FOCUS } from './ZoneCard';
 import { SITES_WITH_MODELS } from '../constants/siteModels';
-import { FlagStrip, flagColor, useSiteFlags } from './InsightsFlags';
+import { FlagStrip, SiteCheckStrip, flagColor, useSiteFlags } from './InsightsFlags';
 
 // Insights tab in the new look. Same data and the same /api requests as InsightsPage + UnifiedMilestoneVerification,
 // shown answer first: summary and what changed, then the evidence (video, before/after, 3D), then trend and reliability.
@@ -457,6 +457,11 @@ function WhatChangedCard({ mode, zone, milestone, refMilestone, priorClearance, 
               {labels.verb} {secondarySub}
             </span>
           </p>
+          {milestone.site_check?.decision === 'disputed' && (
+            <p className="text-xs font-semibold text-warn-ink">
+              Lead RTO site assessment · AI read {pct1(milestone.ai_clearance_percent ?? milestone.site_check.ai_value)}
+            </p>
+          )}
           <p className="mt-2 text-xs font-semibold text-accent-ink">New work observed</p>
           <div className="mt-1 space-y-2 text-sm leading-relaxed">
             {visibleComparisons.length > 0 ? (
@@ -727,7 +732,12 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
   const isDemolition = zone === 'spidle' || zone === 'cambridge';
   const [start, end] = !weekDate ? ['', ''] : mode === 'week' ? [weekDate, weekDate] : monthRange(month);
   const query = start ? `start=${start}&end=${end}&compare=${mode}&zone=${encodeURIComponent(zone)}` : '';
-  const insights = useRequest(query ? `/api/insights?${query}` : null);
+  // Reload the period's figures when a Lead RTO site check changes (it can replace a week's progress)
+  const checkKey = milestones
+    .filter((m) => m.site_check)
+    .map((m) => `${m.week}:${m.site_check.decision}:${m.site_check.created_at}`)
+    .join('|');
+  const insights = useRequest(query ? `/api/insights?${query}${checkKey ? `&checks=${encodeURIComponent(checkKey)}` : ''}` : null);
   const baselines = useRequest(zone ? `/api/baselines?zone=${encodeURIComponent(zone)}` : '/api/baselines');
   // Regenerate applies only to the period it was clicked for; `n` makes each click a new request
   const forceRefresh = refresh.query === query ? `&refresh=true&n=${refresh.n}` : '';
@@ -860,10 +870,13 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
                 multiCamera={liveCameras.length > 1}
                 geometry={milestone.geometry || insightMilestone?.geometry}
                 flags={
-                  <FlagStrip
-                    flags={siteFlags.data}
-                    dates={data.series.filter((p) => p.in_period).map((p) => p.date)}
-                  />
+                  <>
+                    <SiteCheckStrip check={milestone.site_check} week={milestone.week} />
+                    <FlagStrip
+                      flags={siteFlags.data}
+                      dates={data.series.filter((p) => p.in_period).map((p) => p.date)}
+                    />
+                  </>
                 }
               />
             </div>

@@ -204,6 +204,10 @@ class MilestoneItem(BaseModel):
     notes: str = Field(description="Deterministic provenance summary or legacy arbiter reasoning")
     cameras: List[MilestoneCamera]
     geometry: Optional[GeometryMetrics] = None
+    # Lead RTO site check (backend/services/site_check_service.py). When a dispute stands for this week,
+    # clearance_percent is the RTO's site assessment and ai_clearance_percent keeps the AI's reading.
+    ai_clearance_percent: Optional[float] = Field(None, description="The AI's reading, set only when a Lead RTO site assessment replaces it")
+    site_check: Optional[Dict] = Field(None, description="Latest Lead RTO site check of this week (verified / disputed)")
 
 
 class TimelineResponse(BaseModel):

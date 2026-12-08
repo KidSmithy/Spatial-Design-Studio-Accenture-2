@@ -47,6 +47,8 @@ export default function MonthlyClaimPanel({ siteId, scans = [], tasks = PAYMENT_
   if (!r) return null;
 
   const { start, end } = r;
+  // A scan in this claim's period whose progress is the Lead RTO's site assessment (a disputed site check)
+  const siteAssessed = [start, end].find((s) => s?.site_check?.decision === 'disputed');
   const monthName = formatMonthYear(r.month).split(' ')[0];
   const biggest = Math.max(1, ...r.rows.map((t) => t.value));
   const dipped = r.rows.filter((t) => t.dipped);
@@ -154,9 +156,18 @@ export default function MonthlyClaimPanel({ siteId, scans = [], tasks = PAYMENT_
         </div>
       </div>
 
-      {/* Notes: skipped tasks, start-point assumption, month still in progress */}
-      {(r.skipped.length > 0 || !r.startIsPreviousMonth || r.inProgress) && (
+      {/* Notes: Lead RTO site figure used, skipped tasks, start-point assumption, month still in progress */}
+      {(siteAssessed || r.skipped.length > 0 || !r.startIsPreviousMonth || r.inProgress) && (
         <ul className="space-y-1 text-xs text-muted">
+          {siteAssessed && (
+            <li className="flex items-start gap-1.5 font-semibold text-warn-ink">
+              <AlertTriangle className="w-3.5 h-3.5 mt-px shrink-0" aria-hidden="true" />
+              <span>
+                Uses the Lead RTO's site assessment for Week {siteAssessed.week}: {siteAssessed.clearance_percent}% (AI read{' '}
+                {siteAssessed.ai_clearance_percent}%).
+              </span>
+            </li>
+          )}
           {r.skipped.map((t) => (
             <li key={t.id} className="flex items-start gap-1.5 text-warn-ink">
               <AlertTriangle className="w-3.5 h-3.5 mt-px shrink-0" aria-hidden="true" />
