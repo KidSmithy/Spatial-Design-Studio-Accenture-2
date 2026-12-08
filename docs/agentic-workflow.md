@@ -85,7 +85,7 @@ flowchart TD
 
 ## 1 - Timeline Build (Still-Image Pipeline)
 
-Source: [build_timeline.py](file:///c:/Users/Rald999/Documents/GitHub/Spatial-Design-Studio-Accenture-2/backend/build_timeline.py), [progress_service.py](file:///c:/Users/Rald999/Documents/GitHub/Spatial-Design-Studio-Accenture-2/backend/services/progress_service.py), [agent_service.py](file:///c:/Users/Rald999/Documents/GitHub/Spatial-Design-Studio-Accenture-2/backend/services/agent_service.py)
+Source: [build_timeline.py](../backend/build_timeline.py), [progress_service.py](../backend/services/progress_service.py), [agent_service.py](../backend/services/agent_service.py)
 
 *Measures cumulative site clearance against historical reference frames. Ground clearance changes cumulatively over weeks, so static high-resolution keyframes are used.*
 
@@ -157,7 +157,7 @@ flowchart TD
 
 ## 2 - Live Investigation (Multi-Zone Video-Native Flow)
 
-Source: [investigate.py](file:///c:/Users/Rald999/Documents/GitHub/Spatial-Design-Studio-Accenture-2/backend/routers/investigate.py) & [zone_service.py](file:///c:/Users/Rald999/Documents/GitHub/Spatial-Design-Studio-Accenture-2/backend/services/zone_service.py)
+Source: [investigate.py](../backend/routers/investigate.py) & [zone_service.py](../backend/services/zone_service.py)
 
 *Dynamic motion analysis ingests the native H.264 MP4 video file directly to detect equipment activity, hauling transit, and worker tasks, while keyframe photos are measured against historical baseline anchors.*
 
@@ -207,7 +207,7 @@ flowchart TD
 
 ## 3 - Chat and Insights (Text-Only)
 
-Source: [adk_assistant.py](file:///c:/Users/Rald999/Documents/GitHub/Spatial-Design-Studio-Accenture-2/backend/agents/adk_assistant.py), [insights_service.py](file:///c:/Users/Rald999/Documents/GitHub/Spatial-Design-Studio-Accenture-2/backend/services/insights_service.py)
+Source: [adk_assistant.py](../backend/agents/adk_assistant.py), [insights_service.py](../backend/services/insights_service.py)
 
 ### Insights Narrative
 
@@ -267,7 +267,7 @@ flowchart TD
 
 ## Pure-Python Optical DEM Volumetrics (Zero Blender, 100% Supabase + GCS)
 
-Source: [volumetric_service.py](file:///c:/Users/Rald999/Documents/GitHub/Spatial-Design-Studio-Accenture-2/backend/services/volumetric_service.py), [adk_soilworks.py](file:///c:/Users/Rald999/Documents/GitHub/Spatial-Design-Studio-Accenture-2/backend/agents/adk_soilworks.py), [volumetrics.py](file:///c:/Users/Rald999/Documents/GitHub/Spatial-Design-Studio-Accenture-2/backend/routers/volumetrics.py)
+Source: [volumetric_service.py](../backend/services/volumetric_service.py), [adk_soilworks.py](../backend/agents/adk_soilworks.py), [volumetrics.py](../backend/routers/volumetrics.py)
 
 - **Flow 1 (`SoilworksSurveyorAgent`)**: Pulls `MoGe-2` & `Depth Pro` anchored heightfields, `calibrated_camera.json`, and `gemini_wall_toe_anchors.json` strictly from GCS, computes bilinear quad-prism Cut/Fill $\text{m}^3$ + `[Low..High]` (`±%`) confidence bands, renders 11 3-panel 2D DEM Cut/Fill Heatmap PNGs, uploads heatmaps to GCS (`frames/huntington/milestone_XX_dem_diff.png`), and upserts `volumetrics_run:{zone}` + `volumetrics_milestone:{zone}:{mm}` into Supabase `insight_narratives` (zero local fallbacks).
 - **Flow 3 (`GET /api/volumetrics` & `POST /api/volumetrics/chat`)**: Serves stored Supabase metrics + GCS `/media/...` heatmaps to `SoilStrataViewer.jsx`, `InsightsAnalyst` (`facts_for_narrative`), Telegram RTO Q&A (`backend/telegram_bot/qa.py`), and `VolumetricAssistant`.

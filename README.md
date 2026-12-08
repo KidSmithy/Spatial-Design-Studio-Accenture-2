@@ -277,4 +277,4 @@ Spatial-Design-Studio-Accenture-2/
 
 - Measurements are noisy (about ±5 points between runs on the same frame) and are reported as measured.
 - There is no automated test suite. Behaviour was checked against the real videos and the Gemini API.
-- See `PROJECT.md` for the detailed rules, verdict logic and response contracts.
+- See [`docs/architecture.md`](docs/architecture.md) for the detailed rules, verdict logic and response contracts.

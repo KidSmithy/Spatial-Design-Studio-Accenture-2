@@ -28,7 +28,7 @@ flowchart TD
 
 ## 2. Stage 1 — Daylight Temporal-Median Clean Plates
 
-In [`scripts/zone1_clean_plates.py`](./scripts/zone1_clean_plates.py):
+In [`scripts/zone1_clean_plates.py`](../../scripts/zone1_clean_plates.py):
 - Extracted **15 quality-gated `1280×720` daylight temporal-median clean plates** (`n = 30` frames per milestone, `min_bg_corr >= 0.676`) from `filtered_videos/video1_groundwork.mp4` and `filtered_videos/video2_groundwork.mp4` using Supabase `clock_states` probes:
   - `W01` (`2025-10-08`) – `W03` (`2025-10-22`): `cam1`-only (locked into the shared dual-camera 3D frame).
   - `W04` (`2025-10-29`): pairs `cam1` with `cam2` from `2025-10-30` midday (skipping `cam2`'s Oct 29 zoom-on-trees glitch).
@@ -41,7 +41,7 @@ In [`scripts/zone1_clean_plates.py`](./scripts/zone1_clean_plates.py):
 
 ## 3. Stage 2 — Closed-Form `H_floor` Stereo Calibration
 
-In [`scripts/zone1_dual_calibrate.py`](./scripts/zone1_dual_calibrate.py):
+In [`scripts/zone1_dual_calibrate.py`](../../scripts/zone1_dual_calibrate.py):
 - Solved closed-form pit-floor homography `H_floor` across **9 synchronized stationary machinery bases (`F01`–`F09`, Nov 14–Dec 03)**, decomposed via `cv2.decomposeHomographyMat` (disambiguated using the `1203` crane boom tip `B10`), and refined with pure-NumPy Levenberg-Marquardt bundle adjustment enforcing a shared horizontal plane normal across `F01`–`F09` and the `G01`–`G03` terrace grade rim.
 - Grounded metric scale via `MoGe-2` / `MapAnything` ray-distance consensus (`scale_factor = 88.0096`, `±2.2%` IQR):
   - **`cam1`**: `f = 1174.03 px` (`33.02 mm` on 36 mm sensor), `C1 = [+1.78, -31.35, +10.32] m`, `reproj_rmse = 4.016 px`
@@ -56,7 +56,7 @@ In [`scripts/zone1_dual_calibrate.py`](./scripts/zone1_dual_calibrate.py):
 
 ## 4. Stages 3 & 4 — Runpod Multi-View Depth Extraction & Non-Circular Benchmark
 
-Ran [`scripts/runpod_zone1_multiview_extract.py`](./scripts/runpod_zone1_multiview_extract.py) on a single self-terminating Runpod `NVIDIA A40` pod (`4.19 min @ $0.59/hr ≈ $0.0412`, `151.4 MB` downloaded across `W01_depths.npz`–`W09_depths.npz`, verified `Remaining pods: []`), then evaluated all stacks + a single-camera ablation in [`scripts/benchmark_zone1_dual_depth.py`](./scripts/benchmark_zone1_dual_depth.py) on the final `103 × 85` grid:
+Ran [`scripts/runpod_zone1_multiview_extract.py`](../../scripts/runpod_zone1_multiview_extract.py) on a single self-terminating Runpod `NVIDIA A40` pod (`4.19 min @ $0.59/hr ≈ $0.0412`, `151.4 MB` downloaded across `W01_depths.npz`–`W09_depths.npz`, verified `Remaining pods: []`), then evaluated all stacks + a single-camera ablation in [`scripts/benchmark_zone1_dual_depth.py`](../../scripts/benchmark_zone1_dual_depth.py) on the final `103 × 85` grid:
 
 | Rank | Model | Score | Blind Stereo `RMSE_Z` | Blind `MAE_Z` | Cross-Cam `cam1 vs cam2` RMSE | Terrace `Z=0` RMSE | `W01..W06` `ρ` |
 |---:|---|---:|---:|---:|---:|---:|---:|
@@ -89,7 +89,7 @@ Unlike Huntington (a 4-sided rectangle bounded by straight concrete shoring wall
 | #6 | `SAM 2.1 + Gemini Robotics-ER 2 Prompts` | Spatial VLM → GPU | 42.1 | 0.4449 | 0.6158 | 0.748 | 0.523 | 57.3 px | 116 px | `425 m²` |
 | #7 | `SAM 2.1 + MoGe-2 3D Depth Prompts` | 3D Depth → GPU | 39.7 | 0.4162 | 0.5878 | **0.867** | 0.445 | 62.5 px | 125 px | `357 m²` |
 
-**Selected Production Boundary**: **`#5 SAM 2.1 + Hybrid (Gemini Robotics-ER 2 + MoGe-2 3D Depth)`** applied via [`scripts/zone1_apply_ai_boundary.py`](./scripts/zone1_apply_ai_boundary.py) using visibility-aware dual-cam 3D fusion (`cam1` trusted under `cam2`'s oak canopy; `cam2` completing foreground edges near `cam1`'s frame border) and monotonic cumulative weekly union (`M_WXX = union(M_W02..M_WXX)`):
+**Selected Production Boundary**: **`#5 SAM 2.1 + Hybrid (Gemini Robotics-ER 2 + MoGe-2 3D Depth)`** applied via [`scripts/zone1_apply_ai_boundary.py`](../../scripts/zone1_apply_ai_boundary.py) using visibility-aware dual-cam 3D fusion (`cam1` trusted under `cam2`'s oak canopy; `cam2` completing foreground edges near `cam1`'s frame border) and monotonic cumulative weekly union (`M_WXX = union(M_W02..M_WXX)`):
 - **Zero concrete-terrace spill** (unlike `#2`'s early `W02` terrace bleed), clean far-left bank to `x = 0`, clean SW peninsula carve, and full East sloped ramp capture.
 - **Master Site Block (`W09`)**: **`912.7 m²`** (`25` vertices, `103 × 85` grid spanning `X ∈ [-28.0, +28.0] m`, `Y ∈ [-16.0, +30.0] m`).
 - Full report & visual overlays: [`blender_soilworks/civil_dual_optical/ai_boundary/AI_PIT_BOUNDARY_BENCHMARK.md`](./blender_soilworks/civil_dual_optical/ai_boundary/AI_PIT_BOUNDARY_BENCHMARK.md).
@@ -102,7 +102,7 @@ Unlike Huntington (a 4-sided rectangle bounded by straight concrete shoring wall
 
 ## 6. Stage 6 — Clean-Earthworks Evolving-Mask Heightfields & 9-Week Volumetric Summary
 
-In [`scripts/zone1_fuse_heightfields.py`](./scripts/zone1_fuse_heightfields.py):
+In [`scripts/zone1_fuse_heightfields.py`](../../scripts/zone1_fuse_heightfields.py):
 - Fused **`MoGe-2 ViT-L [Dual-View]`** (primary) + **`MapAnything [Multi-View Posed]`** (secondary CI cross-check), rejecting `cam2` foreground oak canopy and `W07`–`W09` stationary rotary drilling-rig/crane spikes (`Z > +0.35 m`), removing `W01`–`W03` single-cam pitch tilt differentially against `W01`, and clamping `~pit_mask_WXX` cleanly to `Z = 0.0 m`.
 - Integrating over the shared `103 × 85` Master Site Block with evolving per-week masks yields **100% monotonic `W01` → `W09` excavation (`0.0 → 997.0 m³`)** and exact mass conservation (`|ΔCum_Net − (WkCut − WkFill)| < 0.5 m³`):
 

@@ -9,7 +9,7 @@
 You are being evaluated on building accurate, watertight, groundwork-only 3D Soilworks CAD scenes in **Blender 5.0.1** using **Blender MCP** (`execute_blender_code`, `get_scene_info`, `look`) from pre-computed `MoGe-2` optical DEM heightfields for the **Huntington Apartments** excavation site.
 
 First, read Section 8 ("Agent Handoff & Reproduction Spec") of:
-`HUNTINGTON_3D_SOILWORKS_PIPELINE.md`
+`docs/pipelines/huntington.md`
 
 ### Scope Mode
 - `TARGET_MILESTONES`: **M01, M04, M09** *(change to `M01..M11` for the full 11-week benchmark)*

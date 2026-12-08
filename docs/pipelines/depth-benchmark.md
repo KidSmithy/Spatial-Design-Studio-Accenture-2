@@ -3,7 +3,7 @@
 > **Site**: Zone 4 — Huntington Apartments (`40.0 m × 42.19 m`, `1,687.6 m²`, calibrated `0.016 px` rooftop CCTV camera, `f = 727.94 px`)  
 > **Primary Model (Winner)**: **`MoGe-2 ViT-L (2026)`** (`Ruicheng/moge-2-vitl-normal`) — **Composite Score `59.6 / 100`** (swept 7 of 8 independent metrics)  
 > **Secondary Cross-Check (Confidence Band)**: **`Depth Pro (2024)`** (`apple/DepthPro-hf`) — **Composite Score `56.3 / 100`**  
-> **Related Docs**: [BENCHMARK_EVAL_REPORT.md](file:///c:/Users/Rald999/Documents/GitHub/Spatial-Design-Studio-Accenture-2/blender_soilworks/huntington_v2_optical/benchmark_2026/BENCHMARK_EVAL_REPORT.md) | [HUNTINGTON_3D_SOILWORKS_PIPELINE.md](file:///c:/Users/Rald999/Documents/GitHub/Spatial-Design-Studio-Accenture-2/HUNTINGTON_3D_SOILWORKS_PIPELINE.md)
+> **Related Docs**: [BENCHMARK_EVAL_REPORT.md](file:///c:/Users/Rald999/Documents/GitHub/Spatial-Design-Studio-Accenture-2/blender_soilworks/huntington_v2_optical/benchmark_2026/BENCHMARK_EVAL_REPORT.md) | [Huntington pipeline](./huntington.md)
 
 ---
 
@@ -90,7 +90,7 @@ Comparing all 6 models across `M01`–`M11` on real Huntington footage (showing 
 
 ## 4. How `MoGe-2` Extracts the Depth of the Groundworks (Step-by-Step)
 
-A single monocular CCTV image cannot measure exact absolute pit depth on its own because of perspective scale ambiguity and oblique rooftop foreshortening. Our pipeline ([scripts/huntington_moge2_prep.py](file:///c:/Users/Rald999/Documents/GitHub/Spatial-Design-Studio-Accenture-2/scripts/huntington_moge2_prep.py)) solves this in **7 deterministic stages**, combining `MoGe-2`'s dense 3D geometry with calibrated camera raycasting and Gemini multimodal retaining-wall inspection:
+A single monocular CCTV image cannot measure exact absolute pit depth on its own because of perspective scale ambiguity and oblique rooftop foreshortening. Our pipeline ([scripts/huntington_moge2_prep.py](../../scripts/huntington_moge2_prep.py)) solves this in **7 deterministic stages**, combining `MoGe-2`'s dense 3D geometry with calibrated camera raycasting and Gemini multimodal retaining-wall inspection:
 
 ```mermaid
 flowchart TD
