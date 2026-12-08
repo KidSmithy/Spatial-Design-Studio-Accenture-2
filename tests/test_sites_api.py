@@ -213,3 +213,9 @@ def test_dashboard_review_is_saved_and_sent_to_telegram(claim_client, store):
     bad = client.post("/api/sites/demo/claim/2026-12/review", json={"author": "Emma", "decision": "questioned"})
     assert bad.status_code == 400 and "what is wrong" in bad.json()["detail"].lower()
     assert len(store.claim_reviews) == 1
+
+
+def test_flags_carry_their_week_date_for_the_dashboard_timeline(client):
+    flags = client.get("/api/sites/demo/flags?include_resolved=true").json()
+    dates = {"1": "2025-01-01", "2": "2025-01-08", "3": "2025-01-15"}
+    assert flags and all(f["week_date"] == dates[str(f["week"])] for f in flags if f["week"] is not None)

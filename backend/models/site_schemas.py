@@ -22,6 +22,8 @@ class FlagOut(BaseModel):
     site_id: str
     zone_id: Optional[str] = None
     week: Optional[int] = None
+    week_date: Optional[str] = Field(None, description="The date of that week's measurement (weekly_progress), "
+                                                       "used to place the flag on the dashboard timeline")
     type: str = Field(description="velocity | payment_mismatch | obstruction | site_report | dispute | low_confidence | debris")
     severity: str = Field(description="info | warning | critical")
     message: str

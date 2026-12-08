@@ -42,10 +42,19 @@ def _s(v):
     return str(v) if v is not None else None
 
 
-def _flag_json(f: dict, flags: FlagService, names: Dict[int, Optional[str]], photos: Dict[int, int]) -> dict:
+def _week_dates(store, site_id: str) -> Dict[int, str]:
+    """week number -> that week's date in weekly_progress (what a flag's week refers to)."""
+    return {p["week"]: str(p["date"]) for p in store.list_progress(site_id)}
+
+
+def _flag_json(f: dict, flags: FlagService, names: Dict[int, Optional[str]], photos: Dict[int, int],
+               week_dates: Optional[Dict[int, str]] = None) -> dict:
     if f.get("created_by") is not None and f["created_by"] not in names:
         names[f["created_by"]] = flags.creator_name(f)
-    return {**f, "created_at": str(f["created_at"]), "resolved_at": _s(f.get("resolved_at")),
+    if week_dates is None:
+        week_dates = _week_dates(flags.store, f["site_id"])
+    return {**f, "week_date": week_dates.get(f.get("week")), "created_at": str(f["created_at"]),
+            "resolved_at": _s(f.get("resolved_at")),
             "status_changed_at": _s(f.get("status_changed_at")), "deferred_until": _s(f.get("deferred_until")),
             "status": f.get("status", "resolved" if f.get("resolved") else "open"),
             "created_by_name": names.get(f.get("created_by")), "photo_count": photos.get(f["id"], 0)}
@@ -75,7 +84,8 @@ def site_flags(site_id: str, include_resolved: bool = Query(False), zone_id: Opt
     rows = [f for f in svc.store.list_flags(site_id, include_resolved) if zone_id is None or f.get("zone_id") == zone_id]
     photos = svc.store.count_flag_photos([f["id"] for f in rows])
     names: Dict[int, Optional[str]] = {}
-    return [_flag_json(f, flags, names, photos) for f in rows]
+    week_dates = _week_dates(svc.store, site_id)
+    return [_flag_json(f, flags, names, photos, week_dates) for f in rows]
 
 
 @router.get("/sites/{site_id}/flags/{flag_id}/history", response_model=FlagHistoryOut,

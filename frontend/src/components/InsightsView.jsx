@@ -17,6 +17,7 @@ import CivilVolumetricsPanel from './CivilVolumetricsPanel';
 import HuntingtonVolumetricsPanel from './HuntingtonVolumetricsPanel';
 import { FOCUS } from './ZoneCard';
 import { SITES_WITH_MODELS } from '../constants/siteModels';
+import { FlagList, flagColor, useSiteFlags } from './InsightsFlags';
 
 // Insights tab in the new look. Same data and the same /api requests as InsightsPage + UnifiedMilestoneVerification,
 // shown answer first: summary and what changed, then the evidence (video, before/after, 3D), then trend and reliability.
@@ -606,7 +607,7 @@ function ModelsCard({ zone, milestone, timelineMilestones }) {
   );
 }
 
-function TrendCard({ series, events }) {
+function TrendCard({ series, events, flags = { data: [], error: null } }) {
   const W = 1000;
   const H = 190;
   const PX = 64; // room on the left for the 0% / 50% / 100% labels
@@ -617,11 +618,21 @@ function TrendCard({ series, events }) {
   const indexOfDate = (d) => series.findIndex((p) => p.date === d);
   const line = series.map((p, i) => `${x(i)},${y(p.clearance_percent)}`).join(' ');
   const marked = events.filter((e) => e.severity !== 'info' && indexOfDate(e.date) >= 0);
+  // Lead RTO flags (Supabase), stacked under the event dots of the same week; green once resolved
+  const flagged = flags.data.filter((f) => indexOfDate(f.week_date) >= 0);
+  const stackAt = {};
+  marked.forEach((e) => { stackAt[e.date] = (stackAt[e.date] || 0) + 1; });
+  const flagDots = flagged.map((f) => {
+    const k = stackAt[f.week_date] || 0;
+    stackAt[f.week_date] = k + 1;
+    return { f, cy: 8 + k * 13 };
+  });
+  const periodDates = series.filter((p) => p.in_period).map((p) => p.date);
   return (
     <section aria-label="Progress over this period" className={`${CARD} h-full`}>
       <CardHead
         title="Progress over this period"
-        info="% cleared at each weekly check in this period. Amber and red dots above a week mark something to look at (hover them)."
+        info="% cleared at each weekly check in this period. Amber and red dots above a week mark something to look at (hover them). Square markers are the Lead RTO's flags: red open, amber in progress, green resolved."
       />
       <svg viewBox={`0 0 ${W} ${H}`} className="mt-3 block w-full" role="img" aria-label="Progress percent at each weekly check">
         {[0, 50, 100].map((v) => (
@@ -649,8 +660,14 @@ function TrendCard({ series, events }) {
             <title>{e.title}</title>
           </circle>
         ))}
+        {flagDots.map(({ f, cy }) => (
+          <rect key={`flag-${f.id}`} x={x(indexOfDate(f.week_date)) - 5} y={cy - 5} width="10" height="10" rx="2" fill={flagColor(f)}>
+            <title>{`#${f.id} ${f.status}: ${f.message}`}</title>
+          </rect>
+        ))}
       </svg>
       {series.some((p) => !p.in_period) && <p className="mt-1 text-xs text-muted">White dot: the week before this period, for comparison</p>}
+      <FlagList flags={flags.data} dates={periodDates} error={flags.error} />
     </section>
   );
 }
@@ -717,6 +734,7 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
   const narrative = useRequest(query ? `/api/insights/narrative?${query}${forceRefresh}` : null);
 
   const milestone = milestones[weekIndex];
+  const siteFlags = useSiteFlags(zone);
 
   // Previous check to compare with: the week before, or about a month before in month view
   const refMilestone = useMemo(() => {
@@ -859,7 +877,7 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
           {/* 3. Trend and how reliable the reading is */}
           <div className="grid grid-cols-12 gap-4">
             <div className="col-span-12 xl:col-span-8">
-              <TrendCard series={data.series} events={data.events} />
+              <TrendCard series={data.series} events={data.events} flags={siteFlags} />
             </div>
             <div className="col-span-12 xl:col-span-4">
               <ReliabilityCard stats={data.stats} zone={zone} geometry={milestone.geometry || insightMilestone?.geometry} />

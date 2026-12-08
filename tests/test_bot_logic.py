@@ -20,6 +20,7 @@ def scan(week, date, clearance, scraped):
 
 
 SCANS = {"demo": [scan(1, "2026-11-24", 10, 5), scan(2, "2026-12-01", 30, 20), scan(3, "2026-12-08", 50, 25)]}
+TIMELINE = {}       # site -> dashboard timeline dates; missing = timeline unknown, every flag shown
 
 
 def dm(uid, name="User"):
@@ -31,7 +32,8 @@ def env():
     store = demo_store()
     store.sites["other"] = {**store.sites["demo"], "id": "other", "name": "Other Site"}
     bot = BotLogic(store, SummaryService(store), lead_ids=[LEAD], today=lambda: TODAY,
-                   claims=ClaimService(store, scans=lambda site_id: SCANS.get(site_id, [])))
+                   claims=ClaimService(store, scans=lambda site_id: SCANS.get(site_id, [])),
+                   timeline=lambda site_id: TIMELINE.get(site_id))
     bot.handle(dm(LEAD, "Lead"), "start", [])                    # env id: added to the whitelist on first use
     store.add_lead_rto(RTO, "Rita", site_ids=["demo"])           # whitelisted for one site only
     return bot, store, store.photos
@@ -368,6 +370,32 @@ def test_claim_for_a_month_without_scans(env):
 def test_strangers_photos_are_refused(env):
     bot, store, _ = env
     assert "Not authorised" in bot.take_photo(dm(STRANGER), b"x", None, "s1").reply and not store.uploads
+
+
+def test_flags_on_weeks_missing_from_the_dashboard_timeline_are_hidden(env):
+    """Like Civil: weekly_progress has weeks the dashboard timeline does not, so their flags are hidden."""
+    bot, store, _ = env
+    SummaryService(store).refresh_flags("demo")
+    week3 = [f for f in store.flags if f["site_id"] == "demo" and f["week"] == 3 and f["type"] != "payment_mismatch"]
+    assert week3                                                   # demo week 3 (2025-01-15) has flags
+    report = bot.handle(dm(RTO), "flag", ["stockpile", "at", "gate"])
+    TIMELINE["demo"] = {"2025-01-01", "2025-01-08"}                # the dashboard only has weeks 1 and 2
+    try:
+        r = bot.handle(dm(RTO), "flags", [])
+        assert not any(f"view {f['id']}" in str(r.buttons) for f in week3)
+        rid = next(f["id"] for f in store.flags if f["type"] == "site_report")
+        assert f"view {rid}" in str(r.buttons)                     # on-site reports have no week: always shown
+    finally:
+        TIMELINE.pop("demo")
+    assert all(f"view {f['id']}" in str(bot.handle(dm(RTO), "flags", []).buttons) for f in week3[:9])
+
+
+def test_leftover_demo_flags_are_never_shown(env):
+    bot, store, _ = env
+    demo = store.add_flag({"site_id": "demo", "week": 2, "type": "debris", "severity": "warning", "source": "system",
+                           "message": "Debris not cleared (demo)", "dedupe_key": "demo:demo:1"})
+    assert f"view {demo['id']}" not in str(bot.handle(dm(RTO), "flags", []).buttons)
+    assert "There is no flag" in bot.handle(dm(RTO), "view", [str(demo["id"])]).reply
 
 
 def test_flag_needs_a_message(env):

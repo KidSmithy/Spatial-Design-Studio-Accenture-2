@@ -24,7 +24,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 from backend.config import settings
 from backend.services.claim_service import ClaimError, ClaimService
 from backend.services.flag_service import FlagError, FlagService, Notice, actions_for
-from backend.services.site_store import SiteStore
+from backend.services.site_store import SiteStore, is_demo_flag
 from backend.services.summary_service import NotFound, SummaryService
 from backend.telegram_bot import formatting as fmt
 
@@ -96,6 +96,24 @@ class Result:
     buttons: List[List[Button]] = field(default_factory=list)   # rows of tap buttons under the reply
 
 
+_TIMELINE_CACHE: Dict[str, Tuple[float, Optional[set]]] = {}
+
+
+def timeline_dates(site_id: str) -> Optional[set]:
+    """Dates of the site's weekly checks on the dashboard timeline (GET /api/timeline), cached for a
+    minute. None when the timeline cannot be read, so the bot then shows every flag."""
+    hit = _TIMELINE_CACHE.get(site_id)
+    if hit and hit[0] > time.time():
+        return hit[1]
+    try:
+        from backend.services.zone_service import zone_service      # heavy (cv2, Gemini); loaded on first use
+        dates = {m.date for m in zone_service.get_timeline(site_id).milestones}
+    except Exception:
+        dates = None
+    _TIMELINE_CACHE[site_id] = (time.time() + 60, dates)
+    return dates
+
+
 def lead_ids_from_env() -> List[int]:
     return [int(x) for x in re.findall(r"\d+", settings.LEAD_RTO_TELEGRAM_IDS or "")]
 
@@ -109,13 +127,15 @@ def _int(token: str, what: str) -> int:
 class BotLogic:
     def __init__(self, store: SiteStore, summaries: SummaryService,
                  lead_ids: Optional[Sequence[int]] = None, today: Callable[[], datetime.date] = datetime.date.today,
-                 claims: Optional[ClaimService] = None):
+                 claims: Optional[ClaimService] = None,
+                 timeline: Callable[[str], Optional[set]] = timeline_dates):
         self.store = store
         self.summaries = summaries
         self.lead_ids = list(lead_ids) if lead_ids is not None else lead_ids_from_env()
         self.today = today
         self.flag_service = FlagService(store)
         self.claims = claims or ClaimService(store)
+        self.timeline = timeline
         self.last_site: Dict[int, str] = {}   # user -> site last asked about (in memory; resets on restart)
         self.awaiting: Dict[int, Pending] = {}  # user -> what the bot asked them for
 
@@ -207,11 +227,23 @@ class BotLogic:
         only = [x for x in every if not self._finished(x)] if cmd == "status" else every
         return self.resolve_site(s, u, [only[0]["id"]])
 
-    def _flags(self, site_id: str, week: Optional[int] = None) -> List[dict]:
-        """Open flags the bot shows (payment checks are left to the dashboard). Each site (Zone 1-4) is one
+    def _on_timeline(self, site_id: str) -> Callable[[dict], bool]:
+        """Keeps a flag when its week is one of the dashboard's weekly checks (matched by date), so the bot
+        and the dashboard's Insights show the same flags. Flags without a week (on-site reports) are kept.
+        Civil's weekly_progress has weeks the dashboard timeline does not (10-56); their flags are hidden."""
+        dates = self.timeline(site_id)
+        if dates is None:
+            return lambda f: True
+        week_dates = {p["week"]: str(p["date"]) for p in self.store.list_progress(site_id)}
+        return lambda f: f.get("week") is None or week_dates.get(f["week"]) in dates
+
+    def _flags(self, site_id: str, week: Optional[int] = None, include_resolved: bool = False) -> List[dict]:
+        """Flags the bot shows (payment checks are left to the dashboard). Each site (Zone 1-4) is one
         area: the zones table only holds unsurveyed placeholder splits, so the bot does not use it."""
-        rows = self.store.list_flags(site_id, week=week)
-        return [f for f in rows if f["type"] not in HIDDEN_FLAG_TYPES]
+        keep = self._on_timeline(site_id)
+        rows = self.store.list_flags(site_id, include_resolved=include_resolved) if include_resolved \
+            else self.store.list_flags(site_id, week=week)
+        return [f for f in rows if f["type"] not in HIDDEN_FLAG_TYPES and keep(f)]
 
     # ---- buttons ----------------------------------------------------------------------------
 
@@ -309,8 +341,7 @@ class BotLogic:
         site, rest = found
         sid = site["id"]
         if rest and rest[0].lower() in ("done", "resolved"):
-            done = [f for f in self.store.list_flags(sid, include_resolved=True)
-                    if f["resolved"] and f["type"] not in HIDDEN_FLAG_TYPES]
+            done = [f for f in self._flags(sid, include_resolved=True) if f["resolved"]]
             done.sort(key=lambda f: str(f.get("resolved_at") or ""), reverse=True)
             buttons = self._rows(*[[(f"✅ #{f['id']}", f"view {f['id']}") for f in done[i:i + 3]]
                                    for i in range(0, min(len(done), 6), 3)],
@@ -333,7 +364,7 @@ class BotLogic:
             flag = self.flag_service.get(None, flag_id)
         except FlagError as exc:
             raise BotError(str(exc))
-        if flag["site_id"] not in self.site_ids_for(u):
+        if flag["site_id"] not in self.site_ids_for(u) or is_demo_flag(flag):
             raise BotError(f"There is no flag #{flag_id}.")      # not revealing other sites' flags
         self.last_site[s.user_id] = flag["site_id"]
         return flag

@@ -184,9 +184,11 @@ A private-chat bot for the **Lead RTO only**, with three jobs:
   its price, from `frontend/src/components/monthlyPaymentConfig.js`), which the RTO **recommends** for
   certification or **questions** with a reason. A QS certifies; nothing releases money.
 
-Everything is written to Supabase and shows on the dashboard: flags on the **Flags** tab (status, history,
-photos), claim decisions on the Overview's monthly payment panel. Actions taken on the dashboard
-are messaged back to the Lead RTOs on Telegram.
+Everything is written to Supabase and shows on the dashboard: flags on **Insights → Progress over this
+period** (a square marker above the week, red open / amber in progress / green resolved, and the list
+"Flagged on site this period" with who changed the status and their note), plus the **Flags** tab
+(history, photos); claim decisions on the Overview's monthly payment panel. Actions taken on the
+dashboard are messaged back to the Lead RTOs on Telegram.
 
 ### Setup
 
@@ -218,10 +220,12 @@ are messaged back to the Lead RTOs on Telegram.
    ```
 
    Only one copy can run at a time (a hosted webhook or one PC polling).
-5. **Demo data**: `python -m backend.scripts.seed_demo_flags` adds six open flags on Spidle and Civil, in
-   zones, one for each reason (too fast, too slow, low AI confidence, camera blocked, debris). Their
-   messages end in "(demo)". Run it again to put them back to open; `--remove` closes them. History and
-   photos are append-only, so they stay.
+
+There is no made-up data: every flag comes from the measured weeks (system flags) or from a Lead RTO
+(`/flag`). Two rows left over from an earlier demo seeding (`dedupe_key` starting `demo:`) are never
+shown. A flag is shown only when its week is one of the dashboard timeline's weekly checks (matched by
+date); Civil's `weekly_progress` has weeks 10–56 that the timeline does not, so their flags are hidden
+until that data is confirmed.
 
 ### Demo reset (showcase)
 

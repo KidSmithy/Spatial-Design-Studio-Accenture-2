@@ -45,7 +45,8 @@ class FakeStore:
 
     def list_flags(self, site_id: str, include_resolved: bool = False, week: Optional[int] = None) -> List[dict]:
         return [f for f in self.flags if f["site_id"] == site_id and (include_resolved or not f["resolved"])
-                and (week is None or f.get("week") == week)]
+                and (week is None or f.get("week") == week)
+                and not str(f.get("dedupe_key") or "").startswith("demo:")]      # as SiteStore.list_flags
 
     def add_flag(self, row: dict) -> dict:
         row = {"id": next(self._ids), "status": "open", "created_at": "2026-01-01T00:00:00+00:00",

@@ -28,6 +28,11 @@ def terms_from_site(row: dict) -> SiteTerms:
 PHOTO_BUCKET = "site-photos"
 
 
+def is_demo_flag(f: dict) -> bool:
+    """A row left over from the old demo seeding (removed); never shown anywhere."""
+    return str(f.get("dedupe_key") or "").startswith("demo:")
+
+
 def touched_by_person(flag: dict) -> bool:
     """A person (bot or dashboard) changed this flag's status at some point."""
     return flag.get("status_changed_by") not in (None, "system") or flag.get("resolved_by") is not None
@@ -114,12 +119,15 @@ class SiteStore:
 
     # ---- flags ----------------------------------------------------------------------------
     def list_flags(self, site_id: str, include_resolved: bool = False, week: Optional[int] = None) -> List[dict]:
+        """Real flags only: rows left over from the old demo seeding (dedupe_key 'demo:...') are never
+        listed, so the bot, the dashboard and the AI answers show measured or reported issues only."""
         q = self.db.table("flags").select("*").eq("site_id", site_id)
         if not include_resolved:
             q = q.eq("resolved", False)
         if week is not None:
             q = q.eq("week", week)
-        return q.order("week", desc=True).order("created_at", desc=True).execute().data
+        rows = q.order("week", desc=True).order("created_at", desc=True).execute().data
+        return [f for f in rows if not is_demo_flag(f)]
 
     def add_flag(self, row: dict) -> dict:
         return self.db.table("flags").insert(row).execute().data[0]
@@ -154,11 +162,14 @@ class SiteStore:
         return self.db.table("flag_events").insert(row).execute().data[0]
 
     def list_flag_events(self, site_id: str, flag_id: Optional[int] = None, limit: int = 50) -> List[dict]:
-        """Newest first."""
+        """Newest first. History of the old demo flags is left out, like the flags themselves."""
+        demo = {f["id"] for f in self.db.table("flags").select("id").eq("site_id", site_id)
+                .like("dedupe_key", "demo:%").execute().data}
         q = self.db.table("flag_events").select("*").eq("site_id", site_id)
         if flag_id is not None:
             q = q.eq("flag_id", flag_id)
-        return q.order("id", desc=True).limit(limit).execute().data
+        rows = q.order("id", desc=True).limit(limit + len(demo) * 10).execute().data
+        return [e for e in rows if e["flag_id"] not in demo][:limit]
 
     def add_upload(self, row: dict) -> dict:
         return self.db.table("site_uploads").insert(row).execute().data[0]
