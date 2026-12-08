@@ -27,7 +27,7 @@ const STATUS = {
   acknowledged: { word: 'Acknowledged', pill: 'bg-warn/15 text-warn-ink' },
   disputed: { word: 'Disputed', pill: 'bg-warn/15 text-warn-ink' },
   deferred: { word: 'Deferred', pill: 'bg-warn/15 text-warn-ink' },
-  resolved: { word: 'Resolved', pill: 'bg-positive/10 text-positive-ink' },
+  resolved: { word: 'Resolved on site', pill: 'bg-positive/10 text-positive-ink' },
 };
 
 function shortDate(iso) {
@@ -70,7 +70,7 @@ function reason(f) {
 }
 
 /**
- * Compact "Flagged on site" strip inside "What changed": one line per flag in this period. Renders
+ * Compact "Flagged issues" strip inside "What changed": one line per flag in this period. Renders
  * nothing when the period has no flags, so it takes no space. The full message is the row's tooltip.
  */
 export function FlagStrip({ flags, dates }) {
@@ -79,9 +79,9 @@ export function FlagStrip({ flags, dates }) {
     .sort((a, b) => b.week_date.localeCompare(a.week_date) || a.id - b.id);
   if (shown.length === 0) return null;
   return (
-    <div className="mt-4 rounded-2xl border border-line px-4 py-2" aria-label="Flagged on site">
+    <div className="mt-4 rounded-2xl border border-line px-4 py-2" aria-label="Flagged issues">
       <div className="flex items-center justify-between gap-3 text-xs">
-        <span className="font-semibold text-muted">Flagged on site</span>
+        <span className="font-semibold text-muted">Flagged issues</span>
         <span className="flex items-center gap-1.5 text-muted" title="Updates every 15 seconds from the Lead RTO's Telegram bot">
           <span className="h-1.5 w-1.5 rounded-full bg-positive" aria-hidden="true" />
           Live from Telegram
