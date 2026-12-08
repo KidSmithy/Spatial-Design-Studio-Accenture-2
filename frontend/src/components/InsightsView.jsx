@@ -1,6 +1,6 @@
 import React, { Suspense, lazy, useEffect, useMemo, useState } from 'react';
 import { ArrowRight, ChevronLeft, ChevronRight } from 'lucide-react';
-import { api, showTimestamp } from '../api';
+import { api, resolveBackendUrl, showTimestamp } from '../api';
 import ErrorBox from './ErrorBox';
 import InfoTip from './InfoTip';
 import { zoneProgress } from './ZoneStatus';
@@ -538,7 +538,7 @@ function FootageCard({ milestone, cameras, offlineCameras, isDemolition, onOpenC
                 {showOverlay ? (
                   <video
                     key={`colored-${milestone.date}`}
-                    src={`/media/clips/huntington/huntington_${milestone.date}_colored_web.mp4`}
+                    src={resolveBackendUrl(`/media/clips/huntington/huntington_${milestone.date}_colored_web.mp4`)}
                     poster={c.frame_url}
                     controls
                     autoPlay

@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import { resolveBackendUrl } from '../api';
 import {
   Layers,
   ShieldCheck,
@@ -118,7 +119,7 @@ export default function SoilStrataViewer({
 
   const compositeUrl = useMemo(() => {
     const padWeek = String(activeWeek).padStart(2, '0');
-    return `/media/frames/huntington/milestone_${padWeek}_composite.jpg`;
+    return resolveBackendUrl(`/media/frames/huntington/milestone_${padWeek}_composite.jpg`);
   }, [activeWeek]);
 
   const currentVolumetric = useMemo(() => {
@@ -128,30 +129,30 @@ export default function SoilStrataViewer({
 
   const demDiffUrl = useMemo(() => {
     if (currentVolumetric?.heatmap_media_url) {
-      return currentVolumetric.heatmap_media_url;
+      return resolveBackendUrl(currentVolumetric.heatmap_media_url);
     }
     const padWeek = String(activeWeek).padStart(2, '0');
-    return `/media/frames/huntington/milestone_${padWeek}_dem_diff.png`;
+    return resolveBackendUrl(`/media/frames/huntington/milestone_${padWeek}_dem_diff.png`);
   }, [currentVolumetric, activeWeek]);
 
   const rawUrl = useMemo(() => {
     if (currentMilestone) {
-      return `/media/frames/huntington/huntington_${currentMilestone.date}.jpg`;
+      return resolveBackendUrl(`/media/frames/huntington/huntington_${currentMilestone.date}.jpg`);
     }
     const padWeek = String(activeWeek).padStart(2, '0');
-    return `/media/frames/huntington/milestone_${padWeek}_raw.jpg`;
+    return resolveBackendUrl(`/media/frames/huntington/milestone_${padWeek}_raw.jpg`);
   }, [currentMilestone, activeWeek]);
 
   const videoUrl = useMemo(() => {
     if (currentMilestone) {
-      return `/media/clips/huntington/huntington_${currentMilestone.date}_web.mp4`;
+      return resolveBackendUrl(`/media/clips/huntington/huntington_${currentMilestone.date}_web.mp4`);
     }
     return '';
   }, [currentMilestone]);
 
   const coloredVideoUrl = useMemo(() => {
     if (currentMilestone) {
-      return `/media/clips/huntington/huntington_${currentMilestone.date}_colored_web.mp4`;
+      return resolveBackendUrl(`/media/clips/huntington/huntington_${currentMilestone.date}_colored_web.mp4`);
     }
     return '';
   }, [currentMilestone]);

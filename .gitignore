@@ -77,3 +77,9 @@ blender_soilworks/**/renders/
 
 # Local backups
 sites_names_backup.json
+
+# Firebase deploy cache
+.firebase/
+
+# Scratch Blender test output
+blender_soilworks/huntington_opencode_test/

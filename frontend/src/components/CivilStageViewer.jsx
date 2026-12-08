@@ -1,11 +1,21 @@
 import React, { useEffect, useState } from 'react';
 import { Box } from 'lucide-react';
 import CompareToggle from './CompareToggle';
+import { resolveBackendUrl } from '../api';
 
 // Zone 1 (civil) has one Blender earthworks model per dashboard week (W01..W09), served from the bucket at
 // models/civil/weekN.glb (dual-camera optical estimate, no LiDAR).
 const WEEKS = 9;
-const modelUrl = (week) => `/media/models/civil/week${week}.glb`;
+const modelUrl = (week) => resolveBackendUrl(`/media/models/civil/v3/week${week}.glb`);
+// Opaque v3 weekly cut/fill materials (plus legacy v2 names) hidden in the side-by-side Site comparison cards.
+const HIDDEN_MATERIALS = new Set([
+  'Mat_Maquette_Cut_Top',
+  'Mat_Maquette_Cut_Side',
+  'Mat_Maquette_Fill_Top',
+  'Mat_Maquette_Fill_Side',
+  'Mat_Vol_WeeklyCut_Red',
+  'Mat_Vol_WeeklyFill_Green',
+]);
 
 function StagePane({ week, label, date }) {
   const [status, setStatus] = useState('loading'); // loading | ready | error
@@ -15,7 +25,16 @@ function StagePane({ week, label, date }) {
   useEffect(() => {
     if (!el) return undefined;
     setStatus('loading');
-    const onLoad = () => setStatus('ready');
+    const onLoad = () => {
+      for (const m of el.model?.materials || []) {
+        if (HIDDEN_MATERIALS.has(m.name)) {
+          m.setAlphaMode('MASK');
+          m.setAlphaCutoff(1.0);
+          m.pbrMetallicRoughness.setBaseColorFactor([0, 0, 0, 0]);
+        }
+      }
+      setStatus('ready');
+    };
     const onError = () => setStatus('error');
     el.addEventListener('load', onLoad);
     el.addEventListener('error', onError);

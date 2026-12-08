@@ -1,10 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { Box } from 'lucide-react';
 import CompareToggle from './CompareToggle';
+import { resolveBackendUrl } from '../api';
 
 // Cambridge has one 3D model per dashboard week (1..14), served from the bucket at models/cambridge/v3/weekN.glb.
 const WEEKS = 14;
-const modelUrl = (week) => `/media/models/cambridge/v3/week${week}.glb`;
+const modelUrl = (week) => resolveBackendUrl(`/media/models/cambridge/v3/week${week}.glb`);
 
 function StagePane({ week, label, date }) {
   const [status, setStatus] = useState('loading'); // loading | ready | error
