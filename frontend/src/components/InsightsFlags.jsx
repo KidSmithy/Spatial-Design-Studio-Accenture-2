@@ -68,71 +68,45 @@ function reason(f) {
   return { resolved: f.resolution_note, deferred: f.defer_reason, disputed: f.dispute_reason }[f.status] || null;
 }
 
-function FlagItem({ f }) {
-  const s = STATUS[f.status] || STATUS.acknowledged;
-  const who = changedBy(f);
-  const note = reason(f);
-  return (
-    <li className="flex gap-3 rounded-2xl bg-canvas px-4 py-3">
-      <span className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: flagColor(f) }} aria-hidden="true" />
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <p className="text-sm font-bold text-ink">{TYPE_LABEL[f.type] || f.type}</p>
-          <p className="text-xs text-muted tabular-nums">
-            #{f.id} · Week {f.week} · {shortDate(f.week_date)}
-          </p>
-        </div>
-        <p className="mt-0.5 text-xs leading-relaxed text-muted">{f.message}</p>
-        <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-          <span className={`rounded-full px-2.5 py-0.5 font-bold ${s.pill}`}>
-            {s.word}
-            {f.status === 'deferred' && f.deferred_until ? ` until ${shortDate(f.deferred_until)}` : ''}
-          </span>
-          {who && <span className="text-muted-ink">{who}</span>}
-          {f.status === 'disputed' && f.corrected_value != null && (
-            <span className="text-muted-ink">· RTO's figure {f.corrected_value}%</span>
-          )}
-        </div>
-        {note && <p className="mt-1.5 text-xs italic text-muted-ink">“{note}”</p>}
-      </div>
-    </li>
-  );
-}
-
-/** "Flagged on site" card at the top of Insights: the flags on the weeks in this period. */
-export function FlagList({ flags, dates, error, className = '' }) {
+/**
+ * Compact "Flagged on site" strip inside "What changed": one line per flag in this period. Renders
+ * nothing when the period has no flags, so it takes no space. The full message is the row's tooltip.
+ */
+export function FlagStrip({ flags, dates }) {
   const shown = flags
     .filter((f) => dates.includes(f.week_date))
     .sort((a, b) => b.week_date.localeCompare(a.week_date) || a.id - b.id);
-  const open = shown.filter((f) => f.status !== 'resolved').length;
+  if (shown.length === 0) return null;
   return (
-    <section aria-label="Flagged on site" className={className}>
-      <div className="flex items-center justify-between gap-3">
-        <p className="text-[13px] font-semibold text-muted">
-          Flagged on site
-          {shown.length > 0 && (
-            <span className={`ml-2 rounded-full px-2 py-0.5 text-xs font-bold ${open ? 'bg-critical/10 text-critical' : 'bg-positive/10 text-positive-ink'}`}>
-              {open ? `${open} open` : 'all resolved'}
-              {shown.length > open && open ? ` · ${shown.length - open} resolved` : ''}
-            </span>
-          )}
-        </p>
-        <span className="flex items-center gap-1.5 text-xs text-muted" title="Updates every 15 seconds from the Lead RTO's Telegram bot">
+    <div className="mt-4 rounded-2xl border border-line px-4 py-2" aria-label="Flagged on site">
+      <div className="flex items-center justify-between gap-3 text-xs">
+        <span className="font-semibold text-muted">Flagged on site</span>
+        <span className="flex items-center gap-1.5 text-muted" title="Updates every 15 seconds from the Lead RTO's Telegram bot">
           <span className="h-1.5 w-1.5 rounded-full bg-positive" aria-hidden="true" />
           Live from Telegram
         </span>
       </div>
-      {error && flags.length === 0 ? (
-        <p className="mt-3 text-xs text-muted">Flags unavailable: {error.message}</p>
-      ) : shown.length === 0 ? (
-        <p className="mt-2 text-sm text-muted">No flags for this period.</p>
-      ) : (
-        <ul className="mt-3 grid grid-cols-1 gap-2 lg:grid-cols-2">
-          {shown.map((f) => (
-            <FlagItem key={f.id} f={f} />
-          ))}
-        </ul>
-      )}
-    </section>
+      <ul className="divide-y divide-line">
+        {shown.map((f) => {
+          const s = STATUS[f.status] || STATUS.acknowledged;
+          const who = changedBy(f);
+          const note = reason(f);
+          return (
+            <li key={f.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2 text-sm" title={f.message}>
+              <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: flagColor(f) }} aria-hidden="true" />
+              <span className="font-semibold text-ink">{TYPE_LABEL[f.type] || f.type}</span>
+              <span className="text-xs text-muted">#{f.id}</span>
+              <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${s.pill}`}>
+                {s.word}
+                {f.status === 'deferred' && f.deferred_until ? ` until ${shortDate(f.deferred_until)}` : ''}
+              </span>
+              {who && <span className="text-xs text-muted-ink">{who}</span>}
+              {note && <span className="min-w-0 truncate text-xs italic text-muted-ink">“{note}”</span>}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
+

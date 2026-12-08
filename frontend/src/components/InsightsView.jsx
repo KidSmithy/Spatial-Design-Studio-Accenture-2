@@ -17,7 +17,7 @@ import CivilVolumetricsPanel from './CivilVolumetricsPanel';
 import HuntingtonVolumetricsPanel from './HuntingtonVolumetricsPanel';
 import { FOCUS } from './ZoneCard';
 import { SITES_WITH_MODELS } from '../constants/siteModels';
-import { FlagList, flagColor, useSiteFlags } from './InsightsFlags';
+import { FlagStrip, flagColor, useSiteFlags } from './InsightsFlags';
 
 // Insights tab in the new look. Same data and the same /api requests as InsightsPage + UnifiedMilestoneVerification,
 // shown answer first: summary and what changed, then the evidence (video, before/after, 3D), then trend and reliability.
@@ -356,7 +356,7 @@ function SummaryCard({ title, mode, narrative, onRegenerate, stats, compareText,
   );
 }
 
-function WhatChangedCard({ mode, zone, milestone, refMilestone, priorClearance, currentClearance, changeVsRef, scrapingPct, comparisons, multiCamera, geometry }) {
+function WhatChangedCard({ mode, zone, milestone, refMilestone, priorClearance, currentClearance, changeVsRef, scrapingPct, comparisons, multiCamera, geometry, flags = null }) {
   const [showSecondCam, setShowSecondCam] = useState(false);
   const isWeek = mode === 'week';
   const sameMonth = !isWeek && refMilestone?.date?.slice(0, 7) === milestone?.date?.slice(0, 7);
@@ -418,6 +418,8 @@ function WhatChangedCard({ mode, zone, milestone, refMilestone, priorClearance, 
         )}
         <span className={`rounded-full px-3 py-1 text-xs font-bold ${changeVsRef < 0 ? 'bg-warn/15 text-warn-ink' : 'bg-canvas'}`}>{badge}</span>
       </CardHead>
+      {/* The Lead RTO's flags for this period (live from Supabase / Telegram); nothing when there are none */}
+      {flags}
       <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4 flex-1">
         <div className="rounded-2xl bg-canvas p-4">
           <p className="text-xs font-semibold text-muted">
@@ -827,14 +829,6 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
 
       {data && milestone && (
         <>
-          {/* 0. The Lead RTO's flags for this period, first so they are seen (live from Supabase / Telegram) */}
-          <FlagList
-            className={CARD}
-            flags={siteFlags.data}
-            error={siteFlags.error}
-            dates={data.series.filter((p) => p.in_period).map((p) => p.date)}
-          />
-
           {/* 1. The answer first: summary and what changed */}
           <div className="grid grid-cols-12 gap-4">
             <div className="col-span-12 xl:col-span-5">
@@ -865,6 +859,12 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
                 comparisons={comparisons}
                 multiCamera={liveCameras.length > 1}
                 geometry={milestone.geometry || insightMilestone?.geometry}
+                flags={
+                  <FlagStrip
+                    flags={siteFlags.data}
+                    dates={data.series.filter((p) => p.in_period).map((p) => p.date)}
+                  />
+                }
               />
             </div>
           </div>
