@@ -39,7 +39,7 @@ function Status({ review, changed }) {
     <div className="space-y-1">
       <p className={`flex items-center gap-1.5 text-sm font-semibold ${ok ? 'text-accent' : 'text-warn-ink'}`}>
         <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
-        {ok ? 'Recommended' : 'Questioned'} by {review.actor_name}
+        {ok ? 'Recommended' : 'Questioned'} by {review.source === 'telegram' ? 'Lead RTO' : review.actor_name}
         <span className="font-normal text-muted">
           ({review.source === 'telegram' ? 'Telegram' : 'dashboard'}, {shortDate(review.created_at)}, {formatSgd(review.amount_sgd)})
         </span>

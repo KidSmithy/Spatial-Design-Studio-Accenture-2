@@ -56,10 +56,11 @@ export function useSiteFlags(zone) {
   return flags;
 }
 
-/** "by hanah · 8 Dec" (or "automatically" for the system), for any status but open. */
+/** "by Lead RTO · 8 Dec" (or "automatically" for the system), for any status but open. People are shown by
+ *  their role, not their name: only whitelisted Lead RTOs can change a flag. */
 function changedBy(f) {
   if (f.status === 'open') return null;
-  const by = !f.status_changed_by ? null : f.status_changed_by === 'system' ? 'automatically' : `by ${f.status_changed_by}`;
+  const by = !f.status_changed_by ? null : f.status_changed_by === 'system' ? 'automatically' : 'by Lead RTO';
   return [by, f.status_changed_at && shortDate(f.status_changed_at)].filter(Boolean).join(' · ');
 }
 

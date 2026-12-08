@@ -224,14 +224,19 @@ def resolved_list(site_name: str, flags: Sequence[dict]) -> str:
         return f"<b>{e(site_name)}</b> · resolved\n\nNothing resolved yet."
     lines = [f"<b>{e(site_name)}</b> · recently resolved", ""]
     for f in list(flags)[:10]:
-        who = f.get("status_changed_by") or "auto"
-        who = "auto" if who == "system" else who
+        who = "auto" if f.get("status_changed_by") in (None, "system") else ROLE
         when = f" {day(f['resolved_at'])}" if f.get("resolved_at") else ""
         lines.append(f"✅ <code>#{f['id']}</code> {e(flag_label(f))}  <i>· {e(who)}{when}</i>")
     return "\n".join(lines)
 
 
 SOURCE_TEXT = {"telegram": "Telegram", "dashboard": "dashboard"}
+ROLE = "Lead RTO"        # people who act in the bot are shown by role, not by name (as on the dashboard)
+
+
+def actor(name: Optional[str], source: Optional[str] = "telegram") -> str:
+    """Who did it: 'Lead RTO' for anything done in the bot, the typed name for the dashboard."""
+    return ROLE if source == "telegram" or not name else name
 EVENT_TEXT = {"acknowledge": "👍 acknowledged", "dispute": "❌ disputed", "defer": "⏸ deferred",
               "resolve": "✅ resolved", "reopen": "↩️ reopened", "note": "💬"}
 DONE = {"acknowledge": "👍 Acknowledged", "dispute": "❌ Disputed", "defer": "⏸ Deferred",
@@ -245,13 +250,13 @@ def _event_line(ev: dict) -> str:
     if ev.get("corrected_value") is not None:
         extra += f", says {num(float(ev['corrected_value']))}%"
     note = f" “{e(ev['reason'])}”" if ev.get("reason") else ""
-    return (f"• {day(ev['created_at'])} {e(ev['actor_name'])} {EVENT_TEXT.get(ev['action'], ev['action'])}"
+    return (f"• {day(ev['created_at'])} {e(actor(ev['actor_name'], ev['source']))} {EVENT_TEXT.get(ev['action'], ev['action'])}"
             f"{extra}{note}  <i>{SOURCE_TEXT.get(ev['source'], ev['source'])}</i>")
 
 
 def _state_lines(f: dict) -> List[str]:
     st, by = f.get("status", "open"), f.get("status_changed_by")
-    by = "" if not by or by == "system" else f" by {e(by)}"
+    by = "" if not by or by == "system" else f" by {ROLE}"
     if st == "disputed":
         out = [f"❌ <b>Disputed</b>{by}", f"     <i>“{e(f.get('dispute_reason') or '')}”</i>"]
         if f.get("corrected_value") is not None:
@@ -335,7 +340,7 @@ def review_line(r: Optional[dict]) -> List[str]:
     if r is None:
         return ["⏳ Not reviewed yet"]
     where = "Telegram" if r["source"] == "telegram" else "dashboard"
-    lines = [f"{REVIEW[r['decision']]} by {e(r['actor_name'])} ({where}), {day(r['created_at'])}"]
+    lines = [f"{REVIEW[r['decision']]} by {e(actor(r['actor_name'], r['source']))} ({where}), {day(r['created_at'])}"]
     if r.get("reason"):
         lines.append(f"     <i>“{e(r['reason'])}”</i>")
     return lines
@@ -381,7 +386,7 @@ def claim_notice(site_name: str, c) -> str:
     r = c.review
     where = "Telegram" if r["source"] == "telegram" else "dashboard"
     icon, word = REVIEW[r["decision"]].split(" ", 1)
-    lines = [f"{icon} {word} by {e(r['actor_name'])} ({where})", f"<i>{e(site_name)}</i>", "",
+    lines = [f"{icon} {word} by {e(actor(r['actor_name'], r['source']))} ({where})", f"<i>{e(site_name)}</i>", "",
              f"💰 {month_name(c.month)} claim: <b>{sgd(float(r['amount_sgd']))}</b>"]
     if r.get("reason"):
         lines.append(f"<i>“{e(r['reason'])}”</i>")
@@ -394,7 +399,7 @@ def flag_notice(site_name: str, f: dict, ev: dict) -> str:
         head = f"📍 <b>New report</b> from {e(ev['actor_name'])}"
     else:
         icon, words = DONE[ev["action"]].split(" ", 1)
-        head = f"{icon} <b>{words}</b> by {e(ev['actor_name'])} ({SOURCE_TEXT[ev['source']]})"
+        head = f"{icon} <b>{words}</b> by {e(actor(ev['actor_name'], ev['source']))} ({SOURCE_TEXT[ev['source']]})"
     lines = [head, f"<i>{e(site_name)}</i>", "", flag_short(f, with_id=True)]
     if ev.get("reason") and ev["action"] != "report":
         lines.append(f"<i>“{e(ev['reason'])}”</i>")

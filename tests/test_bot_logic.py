@@ -142,7 +142,7 @@ def test_resolve_is_one_confirmed_tap(env):
     assert ask.buttons == [[("✅ Yes, resolved", f"resolve {f['id']} yes"), ("Cancel", f"view {f['id']}")]]
     r = bot.handle(dm(RTO, "Rita"), "resolve", [str(f["id"]), "yes"])
     assert f["status"] == "resolved" and f["resolved"] and f["resolved_by"] == RTO and f["status_changed_by"] == "Rita"
-    assert "✅ <b>Resolved</b> by Rita" in r.reply and "Saved to the dashboard, 1 other Lead RTO told" in r.reply
+    assert "✅ <b>Resolved</b> by Lead RTO" in r.reply and "Saved to the dashboard, 1 other Lead RTO told" in r.reply
     assert [n.chat_id for n in r.notify] == [LEAD] and not store.uploads and not photos
     [ev] = store.flag_events
     assert (ev["action"], ev["from_status"], ev["to_status"], ev["source"]) == ("resolve", "open", "resolved", "telegram")
@@ -287,7 +287,7 @@ def test_recommend_asks_to_confirm_then_saves_and_tells_the_other_rtos(env):
     [rev] = store.claim_reviews
     assert (rev["decision"], rev["amount_sgd"], rev["actor_name"], rev["source"], rev["period_end"]) == \
         ("recommended", 384_000, "Rita", "telegram", "2026-12-08")
-    assert "Saved to the dashboard, 1 other Lead RTO told" in r.reply and "✅ <b>Recommended</b> by Rita" in r.reply
+    assert "Saved to the dashboard, 1 other Lead RTO told" in r.reply and "✅ <b>Recommended</b> by Lead RTO" in r.reply
     assert "claimok" not in str(r.buttons) and "claimq demo 2026-12" in str(r.buttons)   # can still change their mind
     assert [n.chat_id for n in r.notify] == [LEAD] and "S$384,000" in r.notify[0].text
 
