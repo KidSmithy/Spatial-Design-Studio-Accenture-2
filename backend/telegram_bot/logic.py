@@ -71,17 +71,17 @@ def notice_message(n: Notice) -> Outgoing:
                     buttons=[[("Open flag", f"view {n.flag['id']}")]])
 
 
-AWAIT_SECONDS = 15 * 60            # how long a "type the reason / send a photo" prompt waits
-ACTION_LABEL = {"acknowledge": "👍 Acknowledge", "dispute": "❌ Dispute", "defer": "⏸ Defer", "resolve": "✅ Resolve"}
+AWAIT_SECONDS = 15 * 60            # how long a "type the reason" prompt waits
+# The only actions on a flag in the bot, in button order. Each one shows on the dashboard's Insights.
+ACTION_LABEL = {"resolve": "✅ Resolve", "defer": "⏸ Defer", "dispute": "❌ Dispute"}
 # Button taps that continue a prompt instead of cancelling it
-CONTINUES = ("nodval", "deferdate")
+CONTINUES = ("deferdate",)
 
 
 @dataclass
 class Pending:
-    """What the bot asked this user for: the next text, photo or button tap answers it."""
-    kind: str                       # dispute_reason | dispute_value | defer_date | defer_reason | resolve | note
-                                    # | claim_reason
+    """What the bot asked this user for: the next text or button tap answers it."""
+    kind: str                       # dispute_reason | defer_date | defer_reason | claim_reason
     flag_id: Optional[int]
     site_id: Optional[str]
     data: dict
@@ -382,11 +382,10 @@ class BotLogic:
         site = self.store.get_site(sid)
         text = fmt.flag_card(site["name"], flag, None, self.flag_service.creator_name(flag),
                              self.flag_service.events(flag), self.flag_service.photo_count(flag))
-        acts = [(ACTION_LABEL[a], f"{a} {fid}") for a in actions_for(flag["status"]) if a in ACTION_LABEL]
+        allowed = actions_for(flag["status"])
+        acts = [(label, f"{a} {fid}") for a, label in ACTION_LABEL.items() if a in allowed]
         back = [("‹ Flags", f"flags {sid}")]
-        taps = acts + [("📷 Photo / note", f"addto {fid}")]
-        buttons = self._rows(*[taps[i:i + 2] for i in range(0, len(taps), 2)],
-                             back + self._home_row(u, sid, overview=False))
+        buttons = self._rows(acts, back + self._home_row(u, sid, overview=False))
         return Result(header + text, site_id=sid, buttons=buttons)
 
     def _check(self, flag: dict, action: str) -> None:
@@ -413,27 +412,14 @@ class BotLogic:
         cancel = [("Cancel", f"view {flag['id']}" if flag else "cancel")]
         return Result(text, site_id=sid, buttons=self._rows(*rows, cancel))
 
-    def acknowledge(self, s: Sender, args: List[str]) -> Result:
-        u, flag = self._start(s, args)
-        return self._act(s, u, flag, "acknowledge", reason=" ".join(args[1:]) or None)
-
     def dispute(self, s: Sender, args: List[str]) -> Result:
+        """The AI reading is wrong: a short typed reason."""
         u, flag = self._start(s, args)
         self._check(flag, "dispute")
         reason = " ".join(args[1:]).strip()
         if reason:                                      # /dispute 12 truck hid the cleared area
-            return self._ask_value(s, flag, reason)
+            return self._act(s, u, flag, "dispute", reason=reason)
         return self._ask(s, "dispute_reason", flag, fmt.ask_dispute_reason(flag))
-
-    def _ask_value(self, s: Sender, flag: dict, reason: str) -> Result:
-        return self._ask(s, "dispute_value", flag, fmt.ask_dispute_value(flag),
-                         [[("No corrected value", f"nodval {flag['id']}")]], reason=reason)
-
-    def no_value(self, s: Sender, args: List[str]) -> Result:
-        u, flag = self._start(s, args)
-        p = self._pending(s, flag, "dispute_value")
-        self.awaiting.pop(s.user_id, None)
-        return self._act(s, u, flag, "dispute", reason=p.data["reason"])
 
     def defer(self, s: Sender, args: List[str]) -> Result:
         u, flag = self._start(s, args)
@@ -454,19 +440,13 @@ class BotLogic:
         return self._ask(s, "defer_reason", flag, fmt.ask_defer_reason(flag, until.isoformat()), until=until.isoformat())
 
     def resolve(self, s: Sender, args: List[str]) -> Result:
+        """First tap asks to confirm; the 'yes' tap resolves it."""
         u, flag = self._start(s, args)
         self._check(flag, "resolve")
-        note, photos = " ".join(args[1:]).strip(), self.flag_service.photo_count(flag)
-        if note and photos:                             # /resolve 12 stockpile removed (photo sent earlier)
-            return self._act(s, u, flag, "resolve", reason=note)
-        return self._ask(s, "resolve", flag, fmt.ask_resolve(flag, photos), note=note or None)
-
-    def add_to(self, s: Sender, args: List[str]) -> Result:
-        u, flag = self._start(s, args)
-        note = " ".join(args[1:]).strip()
-        if note:                                        # /note 12 contractor says Friday
-            return self._act(s, u, flag, "note", reason=note)
-        return self._ask(s, "note", flag, fmt.ask_addto(flag))
+        if args[1:2] == ["yes"]:
+            return self._act(s, u, flag, "resolve")
+        return Result(fmt.ask_resolve(flag), site_id=flag["site_id"],
+                      buttons=[[("✅ Yes, resolved", f"resolve {flag['id']} yes"), ("Cancel", f"view {flag['id']}")]])
 
     # ---- what the user sends after a prompt ----------------------------------------------
 
@@ -506,22 +486,11 @@ class BotLogic:
             u = self._require(s)
             flag = self._flag_for(s, u, str(p.flag_id)) if p.flag_id else None
             if p.kind == "dispute_reason":
-                return self._ask_value(s, flag, text)
-            if p.kind == "dispute_value":
-                m = re.fullmatch(r"(\d{1,3}(?:\.\d+)?)\s*%?", text)
-                if not m:
-                    raise BotError("Type just a number between 0 and 100, e.g. 35, or tap No corrected value.")
-                return self._act(s, u, flag, "dispute", reason=p.data["reason"], corrected_value=float(m.group(1)))
+                return self._act(s, u, flag, "dispute", reason=text)
             if p.kind == "defer_date":
                 return self._ask_defer_reason(s, flag, self._parse_date(text))
             if p.kind == "defer_reason":
                 return self._act(s, u, flag, "defer", reason=text, deferred_until=p.data["until"])
-            if p.kind == "resolve":
-                if self.flag_service.photo_count(flag) < 1:
-                    raise BotError("Send a photo of the fixed area first 📷 (resolving needs at least one).")
-                return self._act(s, u, flag, "resolve", reason=text)
-            if p.kind == "note":
-                return self._act(s, u, flag, "note", reason=text)
             if p.kind == "claim_reason":
                 site, _ = self.resolve_site(s, u, [p.site_id])
                 return self._review(s, u, site, p.data["month"], "questioned", text)
@@ -532,45 +501,14 @@ class BotLogic:
                 self.awaiting[s.user_id] = p
             return Result(f"⚠️ {exc}")
 
-    def take_photo(self, s: Sender, data: bytes, caption: Optional[str] = None,
+    def take_photo(self, s: Sender, data: bytes = b"", caption: Optional[str] = None,
                    file_id: Optional[str] = None) -> Result:
-        """A photo without a /flag caption: evidence for the flag being worked on. Photos are only kept on flags."""
+        """Photos are not used: nothing is stored, the reply says what the bot does instead."""
         try:
-            u = self._require(s)
+            self._require(s)
         except NotAuthorised as exc:
             return Result(str(exc))
-        p = self.awaiting.get(s.user_id)
-        if p is not None and p.deadline < time.time():
-            p = None
-        try:
-            if p is not None and p.flag_id and p.kind in ("resolve", "note"):
-                flag = self._flag_for(s, u, str(p.flag_id))
-                self._store_photo(s, u, data, file_id, flag=flag, note=caption if p.kind == "note" else None)
-                n = self.flag_service.photo_count(flag)
-                if p.kind == "resolve":
-                    note = (caption or "").strip() or p.data.get("note")
-                    if note:
-                        self.awaiting.pop(s.user_id, None)
-                        return self._act(s, u, flag, "resolve", reason=note)
-                    return Result(fmt.photo_saved_for_resolve(flag, n), site_id=flag["site_id"],
-                                  buttons=[[("Cancel", f"view {flag['id']}")]])
-                return Result(fmt.photo_saved_for_note(flag, n), site_id=flag["site_id"],
-                              buttons=[[("Done", f"view {flag['id']}")]])
-            return Result(fmt.loose_photo())
-        except BotError as exc:
-            return Result(f"⚠️ {exc}")
-
-    def _store_photo(self, s: Sender, u: dict, data: bytes, file_id: Optional[str], **kw) -> dict:
-        try:
-            return self.flag_service.add_photo(kw.pop("site_id", None), data, u["name"] or s.name, "telegram",
-                                               telegram_user_id=s.user_id, telegram_file_id=file_id, **kw)
-        except FlagError as exc:
-            raise BotError(str(exc))
-        except Exception as exc:
-            if "duplicate" in str(exc).lower() or "23505" in str(exc):
-                raise BotError("That photo is already saved.")
-            raise BotError(f"The photo could not be stored ({fmt.e(type(exc).__name__)}). Nothing was saved; "
-                           "send it again.")
+        return Result(fmt.no_photos(), buttons=[[("🏠 Menu", "menu")]])
 
     # ---- finance: the monthly claim, recommended or questioned by the RTO -------------------
 
@@ -644,33 +582,6 @@ class BotLogic:
                              buttons=[[("💰 Open claim", f"finance {site['id']} {month}")]]) for x in others]
         return r
 
-    # ---- on-site reports: a new flag raised by the Lead RTO --------------------------------
-
-    def flag(self, s: Sender, args: List[str], photo: Optional[bytes] = None, photo_id: Optional[str] = None) -> Result:
-        u = self._require(s)
-        site, rest = self.resolve_site(s, u, args)
-        message = " ".join(rest).strip()
-        if not message:
-            raise BotError("Usage: /flag &lt;what you see&gt;, e.g. <code>/flag debris at the gate</code> "
-                           "(send a photo with this as its caption to attach it)")
-        flag = self.store.add_flag({"site_id": site["id"], "type": "site_report",
-                                    "severity": "warning", "source": "telegram", "created_by": s.user_id,
-                                    "message": message})
-        stored = ""
-        if photo is not None:
-            try:
-                self._store_photo(s, u, photo, photo_id, flag=flag)
-                stored = " 📷"
-            except BotError as exc:
-                stored = f"\n⚠️ {exc}"
-        _, notices = self.flag_service.reported(flag, s.user_id, u["name"] or s.name)
-        told = f" and {len(notices)} other Lead RTO{'s' if len(notices) != 1 else ''}" if notices else ""
-        return Result(f"📍 <b>Report #{flag['id']} saved</b>{stored}\n"
-                      f"{fmt.e(site['name'])}\n<i>{fmt.e(message)}</i>\n\n"
-                      f"Sent to the dashboard{told}.", site_id=site["id"],
-                      notify=[notice_message(n) for n in notices],
-                      buttons=[[("Open report", f"view {flag['id']}"), ("🚩 Flags", f"flags {site['id']}")]])
-
     # ---- free text --------------------------------------------------------------------------
 
     def site_for_question(self, s: Sender, text: str) -> Tuple[dict, dict]:
@@ -679,20 +590,16 @@ class BotLogic:
         site, _ = self.resolve_site(s, u, words)
         return u, site
 
-    def handle(self, s: Sender, command: str, args: List[str], photo: Optional[bytes] = None,
-               photo_id: Optional[str] = None) -> Result:
+    def handle(self, s: Sender, command: str, args: List[str]) -> Result:
         table = {
             "start": lambda: self.start(s), "menu": lambda: self.menu(s),
             "help": lambda: Result(fmt.HELP, buttons=[[("🏠 Menu", "menu")]]),
             "sites": lambda: self.sites(s), "status": lambda: self.status(s, args),
             "week": lambda: self.week(s, args), "compare": lambda: self.compare(s, args),
-            "flags": lambda: self.flags(s, args),
-            "flag": lambda: self.flag(s, args, photo, photo_id), "view": lambda: self.view(s, args),
-            "acknowledge": lambda: self.acknowledge(s, args), "ack": lambda: self.acknowledge(s, args),
-            "dispute": lambda: self.dispute(s, args), "nodval": lambda: self.no_value(s, args),
-            "defer": lambda: self.defer(s, args), "deferdate": lambda: self.defer_date(s, args),
+            "flags": lambda: self.flags(s, args), "view": lambda: self.view(s, args),
             "resolve": lambda: self.resolve(s, args),
-            "note": lambda: self.add_to(s, args), "addto": lambda: self.add_to(s, args),
+            "defer": lambda: self.defer(s, args), "deferdate": lambda: self.defer_date(s, args),
+            "dispute": lambda: self.dispute(s, args),
             "finance": lambda: self.finance(s, args), "claim": lambda: self.finance(s, args),
             "claimok": lambda: self.claim_recommend(s, args), "claimq": lambda: self.claim_question(s, args),
             "cancel": lambda: Result("OK, cancelled."),

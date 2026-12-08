@@ -174,7 +174,7 @@ MENU_TEXT = """<b>What do you want to do?</b>
 
 📊 <b>1. Site status</b> · progress of sites still in progress
 💰 <b>2. Finance</b> · this month's claim: recommend or question it
-🚩 <b>3. Flags</b> · issues to acknowledge, dispute, defer or resolve
+🚩 <b>3. Flags</b> · issues to resolve, defer or dispute
 
 Tap one 👇"""
 
@@ -207,18 +207,15 @@ def _progress_word(pct: float) -> str:
     return "✅ <b>Completed</b>" if pct >= 99.95 else f"<b>{num(pct)}%</b> done"
 
 
-NEW_ISSUE_HINT = "<i>New issue on site? Send a photo with the caption</i> <code>/flag what you see</code>"
-
-
 def flags_list(site_name: str, flags: Sequence[dict], week: Optional[int] = None) -> str:
     where = f" · Week {week}" if week is not None else ""
     head = f"🚩 <b>Flags</b>\n<b>{e(site_name)}</b>{where}"
     if not flags:
-        return f"{head}\n\n✅ No open flags\n\n{NEW_ISSUE_HINT}"
+        return f"{head}\n\n✅ No open flags"
     return f"{head} · {len(flags)} open\n\n" \
         + "\n".join(flag_short(f, with_id=True) for f in list(flags)[:12]) \
         + (f"\n<i>+{len(flags) - 12} more on the dashboard</i>" if len(flags) > 12 else "") \
-        + f"\n\nTap a flag to act on it 👇\n{NEW_ISSUE_HINT}"
+        + "\n\nTap a flag to ✅ resolve, ⏸ defer or ❌ dispute it 👇"
 
 
 def resolved_list(site_name: str, flags: Sequence[dict]) -> str:
@@ -280,8 +277,6 @@ def flag_card(site_name: str, f: dict, zone_name: Optional[str], creator: Option
           else "On-site report" if f["type"] == "site_report" else "Raised by the system")
     lines = [f"{flag_icon(f)} <b>#{f['id']} {e(flag_label(f))}</b>{wk}", f"<i>{where}</i>", "",
              e(f["message"]), f"<i>{by}, {day(f['created_at'])}</i>", "", *_state_lines(f)]
-    if photos:
-        lines.append(f"📷 {photos} photo{'s' if photos != 1 else ''} on the dashboard")
     events = list(events)
     if events and events[-1].get("to_status") == f.get("status"):
         events = events[:-1]                # the change that set the current status is shown just above
@@ -300,11 +295,6 @@ def ask_dispute_reason(f: dict) -> str:
     return f"❌ Disputing {_what(f)}\n\nWhy is the AI reading wrong? Type the reason 👇"
 
 
-def ask_dispute_value(f: dict) -> str:
-    return (f"❌ Disputing {_what(f)}\n\nWhat is the correct figure? Type a % (e.g. <code>35</code>) 👇\n"
-            "<i>or tap No corrected value</i>")
-
-
 def ask_defer_date(f: dict) -> str:
     return (f"⏸ Deferring {_what(f)}\n\nWhen can it be fixed? Tap, or type a date "
             "(<code>15 Dec</code>, <code>2026-12-15</code> or <code>10 days</code>) 👇")
@@ -314,30 +304,14 @@ def ask_defer_reason(f: dict, until: str) -> str:
     return f"⏸ Deferring {_what(f)} until <b>{day(until)}</b>\n\nWhy can't it be fixed yet? Type the reason 👇"
 
 
-def ask_resolve(f: dict, photos: int) -> str:
-    if photos:
-        return (f"✅ Resolving {_what(f)}\n\n📷 {photos} photo{'s' if photos != 1 else ''} already on it.\n"
-                "Type what was done 👇 <i>(or send another photo first)</i>")
-    return (f"✅ Resolving {_what(f)}\n\nSend a photo of the fixed area 📷\n"
-            "<i>Put what was done in the caption to finish in one go.</i>")
+def ask_resolve(f: dict) -> str:
+    return (f"✅ Mark {_what(f)} as resolved?\n\n"
+            "<i>It shows as Resolved on the dashboard (Insights) straight away.</i>")
 
 
-def photo_saved_for_resolve(f: dict, photos: int) -> str:
-    return f"📷 Photo saved ({photos} on #{f['id']}). Now type what was done 👇"
-
-
-def ask_addto(f: dict) -> str:
-    return (f"📷 Adding to {_what(f)}\n\nSend photos (a caption is saved with each), or type a note 👇\n"
-            "<i>Tip: put a drawing or item number in it, e.g. DWG-104.</i>")
-
-
-def photo_saved_for_note(f: dict, photos: int) -> str:
-    return f"📷 Saved to #{f['id']} ({photos} photo{'s' if photos != 1 else ''}). Send more, or tap Done."
-
-
-def loose_photo() -> str:
-    return ("📷 To save a photo, open a flag and tap <b>📷 Photo / note</b> (or <b>✅ Resolve</b>), then send it.\n"
-            "To report a new issue, send the photo with a caption like <code>/flag debris at the gate</code>.")
+def no_photos() -> str:
+    return ("This bot doesn't take photos.\n"
+            "Open 🚩 <b>Flags</b> from the menu and tap a flag to ✅ resolve, ⏸ defer or ❌ dispute it.")
 
 
 # ---- monthly claim (finance) ------------------------------------------------------------------

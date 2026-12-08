@@ -98,8 +98,6 @@ def test_dashboard_workflow_tells_lead_rtos_and_keeps_history(client, store, sen
                     json={"author": "Emma", "reason": "excavator booked", "deferred_until": "2099-01-10"})
     assert r.status_code == 200 and r.json()["notified"] == 1 and sent == [7]
     assert r.json()["flag"]["status"] == "deferred" and r.json()["flag"]["deferred_until"] == "2099-01-10"
-    no_photo = client.post(f"/api/sites/demo/flags/{fid}/resolve", json={"author": "Emma", "reason": "done"})
-    assert no_photo.status_code == 400 and "photo" in no_photo.json()["detail"]
     up = client.post("/api/sites/demo/uploads", data={"author": "Emma", "flag_id": str(fid), "note": "DWG-9 after"},
                      files={"file": ("a.jpg", b"jpegdata", "image/jpeg")})
     assert up.status_code == 200 and up.json()["url"].startswith("https://signed") and up.json()["drawing_ref"] == "DWG-9"

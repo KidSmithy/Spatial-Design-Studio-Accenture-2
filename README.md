@@ -176,19 +176,19 @@ The slider images are not in the bucket: they are static files in `frontend/publ
 A private-chat bot for the **Lead RTO only**, with three jobs:
 
 - **Progress**: a quick summary of the sites still in progress (finished sites are left out of `/sites`),
-  per site and zone, with AI confidence.
-- **Flags**: the open flags from Supabase. The RTO can **acknowledge**, **dispute** (the AI reading is wrong,
-  with a reason and a corrected %), **defer** (can't be fixed yet, with a date and reason) or **resolve** (a
-  note and at least one photo). Photos are only kept on flags.
+  with AI confidence.
+- **Flags**: the open flags from Supabase. The RTO can **resolve** (one confirmed tap), **defer** (can't be
+  fixed yet: a date and a short reason) or **dispute** (the AI reading is wrong: a short reason). The bot
+  takes no photos or notes and cannot create flags, so every action lands on a week shown in Insights.
 - **Finance**: the monthly contractor claim (Emma's monthly payment: each task's progress over the month ×
   its price, from `frontend/src/components/monthlyPaymentConfig.js`), which the RTO **recommends** for
   certification or **questions** with a reason. A QS certifies; nothing releases money.
 
 Everything is written to Supabase and shows on the dashboard: flags on **Insights → Progress over this
-period** (a square marker above the week, red open / amber in progress / green resolved, and the list
-"Flagged on site this period" with who changed the status and their note), plus the **Flags** tab
-(history, photos); claim decisions on the Overview's monthly payment panel. Actions taken on the
-dashboard are messaged back to the Lead RTOs on Telegram.
+period** (a square marker above the week, red open / amber deferred or disputed / green resolved, and the
+list "Flagged on site this period" with the status, who changed it, when, the defer date and their
+reason); claim decisions on the Overview's monthly payment panel. Actions taken on the dashboard are
+messaged back to the Lead RTOs on Telegram.
 
 ### Setup
 
@@ -221,8 +221,7 @@ dashboard are messaged back to the Lead RTOs on Telegram.
 
    Only one copy can run at a time (a hosted webhook or one PC polling).
 
-There is no made-up data: every flag comes from the measured weeks (system flags) or from a Lead RTO
-(`/flag`). Two rows left over from an earlier demo seeding (`dedupe_key` starting `demo:`) are never
+There is no made-up data: every flag comes from the measured weeks (system flags). Two rows left over from an earlier demo seeding (`dedupe_key` starting `demo:`) are never
 shown. A flag is shown only when its week is one of the dashboard timeline's weekly checks (matched by
 date); Civil's `weekly_progress` has weeks 10–56 that the timeline does not, so their flags are hidden
 until that data is confirmed.
@@ -247,21 +246,17 @@ reported flags added since. `audit_log` is kept. Needs `20261208000001_demo_chec
 | Access | Message the bot from an account that isn't whitelisted | Reply: "⛔ Not authorised" with that account's id |
 | Sites in progress | `/sites` | Only unfinished sites are listed, with progress and week; finished ones are counted at the bottom |
 | Menu → site → flag | `/start` → **🚩 3. Flags** → tap Zone 1 → tap a flag | The flag card with what to do next. Each site (Zone 1–4) is one area; there are no sub-zones |
-| Acknowledge | On a flag, tap **👍 Acknowledge** | Dashboard → Flags: status *Acknowledged*, a history line marked Telegram |
-| Dispute | Tap **❌ Dispute**, type the reason, then type a % (or tap *No corrected value*) | Dashboard shows *Disputed*, the reason and the RTO's figure; the AI reading is unchanged |
-| Defer | Tap **⏸ Defer**, tap **+10 days** (or type `15 Dec`), type the reason | Dashboard shows *Deferred till …* |
-| Resolve | Tap **✅ Resolve**, send a photo, type what was done (or put it in the photo's caption) | Dashboard: *Resolved*, the note, the photo in the flag's gallery. Without a photo the bot refuses |
-| Photo or note on a flag | Tap **📷 Photo / note**, send photos (caption = note; `DWG-104` in it is saved as the drawing number) | Photos appear under the flag on the dashboard. A photo sent without a flag is not saved; the bot explains how to attach it |
-| Monthly claim | `/finance huntington` (or **💰 Monthly claim** on a site) | The same per-task amounts and total as the Overview's monthly payment panel; ‹ › for other months |
+| Resolve | On a flag, tap **✅ Resolve** → **Yes, resolved** | Insights, that flag's week: the marker turns green; the list says *Resolved by …, date* |
+| Defer | Tap **⏸ Defer**, tap **+10 days** (or type `15 Dec`), type the reason | Insights: amber marker, *Deferred until … by …* and the reason |
+| Dispute | Tap **❌ Dispute**, type the reason | Insights: amber marker, *Disputed by …* and the reason; the AI reading is unchanged |
+| Monthly claim | `/start` → **💰 2. Finance** → tap a site | The same per-task amounts and total as the Overview's monthly payment panel; ‹ › for other months |
 | Recommend | On the claim, tap **✅ Recommend** → **Yes, recommend** | Overview → monthly payment: *Recommended by …*; the other Lead RTOs get a message |
 | Question | Tap **❓ Question**, type what is wrong | Overview shows *Questioned* with the reason. If new scans change the amount later, both places say so |
 | Dashboard → Telegram (claim) | On the Overview's monthly payment panel, tap **Recommend for certification** or **Question** | Every Lead RTO for that site gets a message with an **Open claim** button |
-| New issue | `/flag debris at gate`, or a photo with that as its caption | A new open flag on the site last opened |
-| Dashboard → Telegram | On the dashboard, enter your name, open a flag and acknowledge or add a note | Every whitelisted Lead RTO for that site gets a Telegram message with an **Open flag** button |
 | Question | Type `what changed between week 54 and week 56?` (after opening Civil) | A short answer from Civil's data only; one row in `ai_queries` with the token counts |
 
-Status rules: open → acknowledged → disputed / deferred → resolved. Disputed and deferred flags can go back
-to acknowledged; only the dashboard can reopen a resolved flag. Recomputing the system flags never
+Status rules: open → disputed / deferred → resolved; a deferred flag can be disputed and the other way
+round. Only the dashboard API can reopen a resolved flag. Recomputing the system flags never
 resets a status a person set. Every change is a row in `flag_events` (append-only), and every message in
 or out of the bot is in `audit_log`.
 

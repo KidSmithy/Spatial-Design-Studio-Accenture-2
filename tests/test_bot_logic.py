@@ -113,19 +113,7 @@ def test_status_has_no_sub_zones(env):
     assert "Unknown command" in bot.handle(dm(RTO), "zone", ["2"]).reply
 
 
-def test_rto_report_with_photo_is_stored_and_other_rtos_are_told(env):
-    bot, store, photos = env
-    r = bot.handle(dm(RTO, "Rita"), "flag", ["stockpile", "blocking", "drain"], photo=b"jpegbytes", photo_id="u1")
-    flag = next(f for f in store.flags if f["type"] == "site_report")
-    [up] = store.uploads
-    assert flag["message"] == "stockpile blocking drain" and not flag.get("zone_id") and up["flag_id"] == flag["id"]
-    assert photos[up["storage_path"]] == b"jpegbytes" and up["storage_path"].startswith("demo/")
-    assert "Report #" in r.reply and "📷" in r.reply
-    assert [n.chat_id for n in r.notify] == [LEAD] and "New report" in r.notify[0].text   # not back to Rita
-    assert r.notify[0].buttons == [[("Open flag", f"view {flag['id']}")]]
-
-
-# ---- the flag workflow ----------------------------------------------------------------------
+# ---- the flag workflow: resolve, defer, dispute only ----------------------------------------
 
 def _open_flag(store):
     SummaryService(store).refresh_flags("demo")
@@ -137,39 +125,41 @@ def _labels(r):
     return [label for row in r.buttons for label, _ in row]
 
 
-def test_card_offers_the_actions_for_its_status(env):
+def test_card_offers_only_resolve_defer_dispute(env):
     bot, store, _ = env
     f = _open_flag(store)
     card = bot.handle(dm(RTO), "view", [str(f["id"])])
     assert "🔴 <b>Open</b>" in card.reply
-    assert _labels(card)[:4] == ["👍 Acknowledge", "❌ Dispute", "⏸ Defer", "✅ Resolve"]
-    r = bot.handle(dm(RTO, "Rita"), "ack", [str(f["id"])])
-    assert f["status"] == "acknowledged" and "👍 <b>Acknowledged</b>" in r.reply and "Acknowledge" not in _labels(r)
-    assert [n.chat_id for n in r.notify] == [LEAD] and "Acknowledged</b> by Rita" in r.notify[0].text
+    assert _labels(card) == ["✅ Resolve", "⏸ Defer", "❌ Dispute", "‹ Flags", "🏠 Menu"]
+    assert "Acknowledge" not in str(card.buttons) and "Photo" not in str(card.buttons)
+
+
+def test_resolve_is_one_confirmed_tap(env):
+    bot, store, photos = env
+    f = _open_flag(store)
+    ask = bot.handle(dm(RTO), "resolve", [str(f["id"])])
+    assert "as resolved?" in ask.reply and f["status"] == "open"
+    assert ask.buttons == [[("✅ Yes, resolved", f"resolve {f['id']} yes"), ("Cancel", f"view {f['id']}")]]
+    r = bot.handle(dm(RTO, "Rita"), "resolve", [str(f["id"]), "yes"])
+    assert f["status"] == "resolved" and f["resolved"] and f["resolved_by"] == RTO and f["status_changed_by"] == "Rita"
+    assert "✅ <b>Resolved</b> by Rita" in r.reply and "Saved to the dashboard, 1 other Lead RTO told" in r.reply
+    assert [n.chat_id for n in r.notify] == [LEAD] and not store.uploads and not photos
     [ev] = store.flag_events
-    assert (ev["action"], ev["from_status"], ev["to_status"], ev["actor_name"], ev["source"]) == \
-        ("acknowledge", "open", "acknowledged", "Rita", "telegram")
+    assert (ev["action"], ev["from_status"], ev["to_status"], ev["source"]) == ("resolve", "open", "resolved", "telegram")
+    assert not [b for b in _labels(r) if b.startswith(("✅", "⏸", "❌"))]          # nothing left to do
+    SummaryService(store).refresh_flags("demo")                                     # stays resolved
+    assert f["status"] == "resolved"
+    assert f"#{f['id']}" in bot.handle(dm(LEAD), "flags", ["demo", "done"]).reply
 
 
-def test_dispute_asks_reason_then_corrected_value(env):
+def test_dispute_takes_a_short_reason(env):
     bot, store, _ = env
     f = _open_flag(store)
     assert "Why is the AI reading wrong?" in bot.handle(dm(RTO), "dispute", [str(f["id"])]).reply
-    ask = bot.take_text(dm(RTO), "truck hid the cleared area")
-    assert "correct figure" in ask.reply and ("No corrected value", f"nodval {f['id']}") in ask.buttons[0]
-    assert "number between 0 and 100" in bot.take_text(dm(RTO), "about half").reply      # asks again
-    r = bot.take_text(dm(RTO), "35%")
-    assert f["status"] == "disputed" and f["dispute_reason"] == "truck hid the cleared area" and f["corrected_value"] == 35
-    assert "RTO's figure: <b>35%</b>" in r.reply and "the AI reading is kept" in r.reply
-    assert store.flag_events[-1]["corrected_value"] == 35
-
-
-def test_dispute_without_value_by_button(env):
-    bot, store, _ = env
-    f = _open_flag(store)
-    bot.handle(dm(RTO), "dispute", [str(f["id"]), "camera", "was", "moved"])
-    bot.handle(dm(RTO), "nodval", [str(f["id"])])
-    assert f["status"] == "disputed" and f["corrected_value"] is None and f["dispute_reason"] == "camera was moved"
+    r = bot.take_text(dm(RTO), "truck hid the cleared area")
+    assert f["status"] == "disputed" and f["dispute_reason"] == "truck hid the cleared area" and f["corrected_value"] is None
+    assert "❌ <b>Disputed</b>" in r.reply and "truck hid the cleared area" in r.reply
+    bot.handle(dm(RTO), "dispute", [])                               # usage error, no crash
 
 
 def test_defer_takes_a_date_then_a_reason(env):
@@ -194,90 +184,53 @@ def test_defer_by_button_and_past_dates_refused(env):
     assert "Why can't" in bot.handle(dm(RTO), "deferdate", [str(f["id"]), "2026-12-05"]).reply
     bot.take_text(dm(RTO), "rain")
     assert f["deferred_until"] == "2026-12-05"
-    bot.handle(dm(RTO), "ack", [str(f["id"])])                       # back to acknowledged
+    bot.handle(dm(RTO), "dispute", [str(f["id"]), "reading", "is", "wrong"])   # deferred -> disputed
     bot.handle(dm(RTO), "defer", [str(f["id"])])
     assert "cannot be in the past" in bot.take_text(dm(RTO), "2026-11-01").reply
-
-
-def test_resolve_needs_a_photo_and_a_note(env):
-    bot, store, photos = env
-    f = _open_flag(store)
-    ask = bot.handle(dm(RTO), "resolve", [str(f["id"])])
-    assert "Send a photo of the fixed area" in ask.reply
-    assert "Send a photo of the fixed area first" in bot.take_text(dm(RTO), "all done").reply
-    assert f["status"] == "open"
-    saved = bot.take_photo(dm(RTO), b"after.jpg", None, "p1")
-    assert "Photo saved (1 on" in saved.reply and f["status"] == "open"
-    r = bot.take_text(dm(RTO, "Rita"), "stockpile removed, DWG-12 area clear")
-    assert f["status"] == "resolved" and f["resolved"] and f["resolution_note"] == "stockpile removed, DWG-12 area clear"
-    assert f["resolved_by"] == RTO and "✅ <b>Resolved</b>" in r.reply and "📷 1 photo" in r.reply
-    [up] = store.uploads
-    assert up["flag_id"] == f["id"] and up["zone_id"] == f.get("zone_id") and len(photos) == 1
-    assert not [b for b in _labels(r) if "Resolve" in b or "Defer" in b]          # nothing left but notes
-    SummaryService(store).refresh_flags("demo")                                     # stays resolved
-    assert f["status"] == "resolved"
-    assert f"#{f['id']}" in bot.handle(dm(LEAD), "flags", ["demo", "done"]).reply
-
-
-def test_resolve_in_one_go_with_photo_caption(env):
-    bot, store, _ = env
-    f = _open_flag(store)
-    bot.handle(dm(RTO), "resolve", [str(f["id"])])
-    r = bot.take_photo(dm(RTO), b"img", "debris cleared by contractor", "p2")
-    assert f["status"] == "resolved" and f["resolution_note"] == "debris cleared by contractor" and "✅ <b>Resolved</b>" in r.reply
 
 
 def test_status_rules_are_enforced(env):
     bot, store, _ = env
     f = _open_flag(store)
     bot.handle(dm(RTO), "dispute", [str(f["id"]), "wrong"])
-    bot.handle(dm(RTO), "nodval", [str(f["id"])])
     assert "cannot be disputed now" in bot.handle(dm(RTO), "dispute", [str(f["id"])]).reply
-    store.add_upload({"site_id": "demo", "flag_id": f["id"], "storage_path": "demo/x.jpg", "uploaded_by_name": "R",
-                      "source": "telegram"})
-    bot.handle(dm(RTO), "resolve", [str(f["id"]), "fixed"])
+    bot.handle(dm(RTO), "resolve", [str(f["id"]), "yes"])
     assert f["status"] == "resolved"
-    for cmd in ("ack", "dispute", "defer", "resolve"):
+    for cmd in ("dispute", "defer", "resolve"):
         assert "cannot be" in bot.handle(dm(RTO), cmd, [str(f["id"])]).reply
 
 
-def test_notes_and_photos_on_a_flag(env):
+def test_removed_actions_are_unknown(env):
     bot, store, _ = env
     f = _open_flag(store)
-    bot.handle(dm(LEAD, "Lead"), "note", [str(f["id"]), "contractor", "says", "Friday"])
-    assert bot.handle(dm(RTO), "addto", [str(f["id"])]).reply.startswith("📷 Adding to")
-    assert "Saved to #" in bot.take_photo(dm(RTO), b"a", "DWG-104 crack at slab edge", "p3").reply
-    [up] = store.uploads
-    assert up["drawing_ref"] == "DWG-104" and up["note"] == "crack at slab edge" and up["flag_id"] == f["id"]
-    card = bot.handle(dm(RTO), "view", [str(f["id"])]).reply
-    assert "Lead 💬 “contractor says Friday”" in card and "📷 1 photo" in card and f["status"] == "open"
+    for cmd in ("ack", "acknowledge", "note", "addto", "nodval", "flag", "update"):
+        assert "Unknown command" in bot.handle(dm(RTO), cmd, [str(f["id"]), "x"]).reply
+    assert f["status"] == "open" and not store.flag_events
 
 
 def test_prompt_is_cancelled_by_a_command(env):
     bot, store, _ = env
     f = _open_flag(store)
-    bot.handle(dm(RTO), "addto", [str(f["id"])])
+    bot.handle(dm(RTO), "dispute", [str(f["id"])])
     bot.handle(dm(RTO), "status", [])
     assert bot.take_text(dm(RTO), "hello") is None and not store.flag_events
 
 
 def test_cannot_see_or_act_on_other_sites_flags(env):
     bot, store, _ = env
-    other = store.add_flag({"site_id": "other", "type": "site_report", "severity": "warning",
-                            "source": "telegram", "message": "x"})
-    for cmd in ("view", "ack", "resolve", "dispute"):
-        assert "There is no flag" in bot.handle(dm(RTO), cmd, [str(other["id"]), "done"]).reply
+    other = store.add_flag({"site_id": "other", "type": "obstruction", "severity": "info",
+                            "source": "system", "message": "x"})
+    for cmd in ("view", "resolve", "dispute", "defer"):
+        assert "There is no flag" in bot.handle(dm(RTO), cmd, [str(other["id"]), "yes"]).reply
     assert other["status"] == "open"
 
 
-# ---- photos only go on flags (no general site updates) ----------------------------------------
+# ---- photos are not used ----------------------------------------------------------------------
 
-def test_photo_without_a_flag_is_not_saved_and_explains_how(env):
+def test_photos_are_not_stored(env):
     bot, store, photos = env
-    r = bot.take_photo(dm(RTO, "Rita"), b"p1", "slab poured", "a1")
-    assert "open a flag" in r.reply and "/flag" in r.reply
-    assert not store.uploads and not photos
-    assert "Unknown command" in bot.handle(dm(RTO), "update", ["z1", "hoarding"]).reply
+    r = bot.take_photo(dm(RTO, "Rita"))
+    assert "doesn't take photos" in r.reply and not store.uploads and not photos
 
 
 # ---- progress summary: sites still in progress only -----------------------------------------
@@ -367,9 +320,6 @@ def test_claim_for_a_month_without_scans(env):
     assert "no weekly scans yet" in bot.handle(dm(LEAD), "finance", ["other"]).reply
 
 
-def test_strangers_photos_are_refused(env):
-    bot, store, _ = env
-    assert "Not authorised" in bot.take_photo(dm(STRANGER), b"x", None, "s1").reply and not store.uploads
 
 
 def test_flags_on_weeks_missing_from_the_dashboard_timeline_are_hidden(env):
@@ -378,7 +328,8 @@ def test_flags_on_weeks_missing_from_the_dashboard_timeline_are_hidden(env):
     SummaryService(store).refresh_flags("demo")
     week3 = [f for f in store.flags if f["site_id"] == "demo" and f["week"] == 3 and f["type"] != "payment_mismatch"]
     assert week3                                                   # demo week 3 (2025-01-15) has flags
-    report = bot.handle(dm(RTO), "flag", ["stockpile", "at", "gate"])
+    store.add_flag({"site_id": "demo", "type": "site_report", "severity": "warning", "source": "telegram",
+                    "message": "stockpile at gate"})                # an earlier on-site report: no week
     TIMELINE["demo"] = {"2025-01-01", "2025-01-08"}                # the dashboard only has weeks 1 and 2
     try:
         r = bot.handle(dm(RTO), "flags", [])
@@ -398,18 +349,8 @@ def test_leftover_demo_flags_are_never_shown(env):
     assert "There is no flag" in bot.handle(dm(RTO), "view", [str(demo["id"])]).reply
 
 
-def test_flag_needs_a_message(env):
-    bot, _, _ = env
-    assert "Usage: /flag" in bot.handle(dm(RTO), "flag", []).reply
 
 
-def test_photo_failure_is_reported(env):
-    bot, store, _ = env
-    def broken(*a):
-        raise RuntimeError("bucket down")
-    store.put_photo = broken
-    r = bot.handle(dm(RTO), "flag", ["1", "hello"], photo=b"x")
-    assert "could not be stored" in r.reply and not store.uploads
 
 
 def test_compare(env):

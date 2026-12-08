@@ -4,9 +4,11 @@ The Lead RTO flag workflow, shared by the Telegram bot and the dashboard API.
 Status flow:  open -> acknowledged -> disputed / deferred -> resolved   (reopen: resolved -> open)
 
   acknowledge  from open, disputed or deferred (back to "we're on it")
-  dispute      the AI reading is wrong: a reason, and a corrected value (0-100 %) where relevant
+  dispute      the AI reading is wrong: a reason (and, from the dashboard, a corrected value 0-100 %)
   defer        cannot be fixed yet: a reason and an expected date (today or later)
-  resolve      a note and at least one photo on the flag (sent now or earlier)
+  resolve      fixed: one confirmed tap (a note is optional)
+
+The Telegram bot offers only resolve, defer and dispute; each one shows on the dashboard's Insights.
   reopen       a resolved flag comes back to open
   note         a comment; no status change
 
@@ -139,11 +141,7 @@ class FlagService:
                 raise FlagError("The expected date cannot be in the past.")
             deferred_until = until.isoformat()
             fields = {"deferred_until": deferred_until, "defer_reason": reason}
-        elif action == "resolve":
-            if not reason:
-                raise FlagError("Resolving needs a note (what was done).")
-            if self.photo_count(flag) < 1:
-                raise FlagError("Resolving needs at least one photo of the fixed area. Send one first.")
+        elif action == "resolve":                     # one confirmed tap; a note is optional
             fields = {"resolution_note": reason, "resolved_by": telegram_user_id, "resolved_at": _now()}
         elif action == "reopen":
             fields = {"resolved_by": None, "resolved_at": None}

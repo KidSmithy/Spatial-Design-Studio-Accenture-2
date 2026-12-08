@@ -64,12 +64,11 @@ function who(f) {
   return by === 'system' ? ' automatically' : ` by ${by}`;
 }
 
+// The RTO's own words for the current status (shown in quotes)
 function detail(f) {
   if (f.status === 'resolved') return f.resolution_note;
-  if (f.status === 'deferred') return [f.deferred_until && `until ${shortDate(f.deferred_until)}`, f.defer_reason].filter(Boolean).join(' · ');
-  if (f.status === 'disputed') {
-    return [f.dispute_reason, f.corrected_value != null && `RTO's figure ${f.corrected_value}%`].filter(Boolean).join(' · ');
-  }
+  if (f.status === 'deferred') return f.defer_reason;
+  if (f.status === 'disputed') return f.dispute_reason;
   return null;
 }
 
@@ -110,9 +109,13 @@ export function FlagList({ flags, dates, error }) {
                 <p className="mt-1 text-xs">
                   <span className="font-semibold">
                     {STATUS_WORD[f.status]}
+                    {f.status === 'deferred' && f.deferred_until ? ` until ${shortDate(f.deferred_until)}` : ''}
                     {who(f)}
                     {f.status_changed_at ? `, ${shortDate(f.status_changed_at)}` : ''}
                   </span>
+                  {f.status === 'disputed' && f.corrected_value != null && (
+                    <span className="text-muted"> · RTO's figure {f.corrected_value}%</span>
+                  )}
                   {note ? <span className="text-muted"> · “{note}”</span> : null}
                 </p>
               )}

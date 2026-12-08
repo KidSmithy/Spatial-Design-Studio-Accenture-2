@@ -35,7 +35,7 @@ MAX_LEN = 4000  # Telegram's limit is 4096
 
 # The command menu shown next to the message box in Telegram.
 # Only the three main functions; everything else (weeks, months, flag and claim actions) is a button
-# inside them. /start, /help and the typed shortcuts (/week 4, /flag debris at gate ...) still work.
+# inside them. /start, /help and the typed shortcut /week 4 still work.
 COMMANDS = [
     ("status", "1. Site status: progress of sites in progress"),
     ("finance", "2. Finance: this month's claim"),
@@ -71,7 +71,6 @@ class BotRuntime:
         a = self.application
         private = filters.ChatType.PRIVATE
         a.add_handler(TypeHandler(Update, self.log_inbound), group=-1)
-        a.add_handler(MessageHandler(private & filters.PHOTO & filters.CaptionRegex(r"^/flag"), self.on_photo_flag))
         a.add_handler(MessageHandler(private & filters.PHOTO, self.on_photo))
         a.add_handler(MessageHandler(private & filters.COMMAND, self.on_command))
         a.add_handler(MessageHandler(private & filters.TEXT & ~filters.COMMAND, self.on_text))
@@ -184,21 +183,11 @@ class BotRuntime:
         result = await asyncio.to_thread(self.logic.handle, self._sender(update), command, msg.text.split()[1:])
         await self._deliver(update, result, command)
 
-    async def on_photo_flag(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-        msg = update.effective_message
-        photo = await (await msg.photo[-1].get_file()).download_as_bytearray()
-        result = await asyncio.to_thread(self.logic.handle, self._sender(update), "flag",
-                                         msg.caption.split()[1:], bytes(photo), msg.photo[-1].file_unique_id)
-        await self._deliver(update, result, "flag")
-
     async def on_photo(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-        """Any other photo: evidence for the flag being worked on (photos are only kept on flags)."""
-        msg = update.effective_message
+        """Photos are not used: the photo is not downloaded or stored; the reply explains the buttons."""
         if update.effective_user is None:
             return
-        photo = await (await msg.photo[-1].get_file()).download_as_bytearray()
-        result = await asyncio.to_thread(self.logic.take_photo, self._sender(update), bytes(photo), msg.caption,
-                                         msg.photo[-1].file_unique_id)
+        result = await asyncio.to_thread(self.logic.take_photo, self._sender(update))
         await self._deliver(update, result, "photo")
 
     async def on_text(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
