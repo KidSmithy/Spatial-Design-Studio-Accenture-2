@@ -4,8 +4,6 @@ import { VideoOff } from 'lucide-react';
 export default function CameraOfflinePlaceholder({
   cameraLabel = 'Camera',
   date,
-  detail,
-  error,
 }) {
   return (
     <div className="relative w-full h-full bg-ink flex flex-col items-center justify-center p-6 text-center select-none overflow-hidden border border-line/30">
@@ -38,11 +36,6 @@ export default function CameraOfflinePlaceholder({
         <p className="text-xs font-semibold text-white/90">
           {cameraLabel}
         </p>
-        {(detail || error) && (
-          <p className="text-xs text-stone-400 leading-relaxed max-w-xs mt-1">
-            {detail || error}
-          </p>
-        )}
       </div>
     </div>
   );

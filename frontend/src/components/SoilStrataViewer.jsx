@@ -122,9 +122,25 @@ export default function SoilStrataViewer({
     return resolveBackendUrl(`/media/frames/huntington/milestone_${padWeek}_composite.jpg`);
   }, [activeWeek]);
 
-  const currentVolumetric = useMemo(() => {
+  const { currentVolumetric, monthlyCutSum, monthlyFillSum, monthlyCutTag } = useMemo(() => {
     const rows = volumetricState.data?.milestones || [];
-    return rows.find((m) => Number(m.milestone_index) === Number(activeWeek)) || null;
+    const cur = rows.find((m) => Number(m.milestone_index) === Number(activeWeek)) || null;
+    if (!cur) return { currentVolumetric: null, monthlyCutSum: 0, monthlyFillSum: 0, monthlyCutTag: '' };
+    const w = Math.max(1, Number(activeWeek) || 1);
+    const mIdx = Math.floor((w - 1) / 4);
+    const startW = mIdx * 4 + 1;
+    const inMonth = rows.filter((m) => {
+      const idx = Number(m.milestone_index);
+      return idx >= startW && idx <= w;
+    });
+    const cutSum = inMonth.reduce((acc, m) => acc + (Number(m.weekly_cut_m3) || 0), 0);
+    const fillSum = inMonth.reduce((acc, m) => acc + (Number(m.weekly_fill_m3) || 0), 0);
+    return {
+      currentVolumetric: cur,
+      monthlyCutSum: cutSum,
+      monthlyFillSum: fillSum,
+      monthlyCutTag: `M${mIdx + 1} · W${startW}–W${w}`,
+    };
   }, [volumetricState.data, activeWeek]);
 
   const demDiffUrl = useMemo(() => {
@@ -475,7 +491,7 @@ export default function SoilStrataViewer({
                 </span>
                 <span className="flex items-center gap-1.5">
                   <span className="w-3 h-3 rounded-sm bg-[#2ECC71] border border-white/20"></span>
-                  Weekly Fill / Stockpile (Green)
+                  Monthly Fill / Stockpile (Green)
                 </span>
                 <span className="flex items-center gap-1.5">
                   <span className="w-3 h-3 rounded-sm bg-[#3498DB] border border-white/20"></span>
@@ -634,22 +650,22 @@ export default function SoilStrataViewer({
                   <span className="w-2 h-2 rounded-full bg-[#E74C3C]"></span>
                   Monthly Cut
                 </span>
-                <span>M{String(activeWeek).padStart(2, '0')}</span>
+                <span>{monthlyCutTag || `M${String(activeWeek).padStart(2, '0')}`}</span>
               </div>
               <div className="text-lg font-bold text-ink">
-                {Number(currentVolumetric.weekly_cut_m3).toLocaleString(undefined, { maximumFractionDigits: 1 })} m³
+                {Number(monthlyCutSum).toLocaleString(undefined, { maximumFractionDigits: 1 })} m³
               </div>
             </div>
             <div className="p-3 rounded-xl bg-canvas border border-line space-y-1">
               <div className="flex items-center justify-between text-xs text-muted">
                 <span className="flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-[#2ECC71]"></span>
-                  Weekly Fill
+                  Monthly Fill
                 </span>
-                <span>Stockpile / Deck</span>
+                <span>{monthlyCutTag || 'Stockpile / Deck'}</span>
               </div>
               <div className="text-lg font-bold text-ink">
-                {Number(currentVolumetric.weekly_fill_m3).toLocaleString(undefined, { maximumFractionDigits: 1 })} m³
+                {Number(monthlyFillSum).toLocaleString(undefined, { maximumFractionDigits: 1 })} m³
               </div>
             </div>
             <div className="p-3 rounded-xl bg-canvas border border-line space-y-1">

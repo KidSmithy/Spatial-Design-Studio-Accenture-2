@@ -315,7 +315,6 @@ function EventCard({ event, onOpenCameras, compareLabel, milestone }) {
               <CameraOfflinePlaceholder
                 cameraLabel={c.camera_label}
                 date={event.date}
-                detail={c.exclusion_detail}
               />
               <span className="absolute top-2 left-2 bg-ink/80 text-white text-xs px-2 py-0.5 rounded-full pointer-events-none">
                 {c.camera_label}
@@ -328,9 +327,6 @@ function EventCard({ event, onOpenCameras, compareLabel, milestone }) {
                 </span>
                 <span className="text-muted">, excluded from clearance</span>
               </p>
-              {c.exclusion_detail && (
-                <p className="text-xs text-muted">{c.exclusion_detail}</p>
-              )}
             </figcaption>
           </figure>
         ))}

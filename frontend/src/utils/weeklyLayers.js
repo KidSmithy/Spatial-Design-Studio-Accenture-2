@@ -801,3 +801,674 @@ export function buildWeeklyLayerStack(pack, targetWeek, { cutawayTexture = null,
     dispose,
   };
 }
+
+/**
+ * Returns the 4-week month window containing `targetWeek` (1-based).
+ *   Weeks 1–4  -> Month 1 (baseline W1 -> targetWeek)
+ *   Weeks 5–8  -> Month 2 (baseline W4 -> targetWeek)
+ *   Weeks 9–12 -> Month 3 (baseline W8 -> targetWeek)
+ */
+export function computeMonthlyCutRange(targetWeek, weeksPerMonth = 4) {
+  const w = Math.max(1, Number(targetWeek) || 1);
+  const monthIndex = Math.floor((w - 1) / weeksPerMonth);
+  const monthNumber = monthIndex + 1;
+  const startWeek = monthIndex * weeksPerMonth + 1;
+  const endWeek = w;
+  const baselineIdx = monthIndex === 0 ? 0 : monthIndex * weeksPerMonth - 1;
+  const endIdx = w - 1;
+  const startPad = String(startWeek).padStart(2, '0');
+  const endPad = String(endWeek).padStart(2, '0');
+  return {
+    monthIndex,
+    monthNumber,
+    startWeek,
+    endWeek,
+    baselineIdx,
+    endIdx,
+    shortLabel: `M${monthNumber} · W${startWeek}–W${endWeek}`,
+    label: `Month ${monthNumber} (W${startPad}–W${endPad})`,
+  };
+}
+
+/**
+ * Finds the stratified cutaway side texture from a loaded GLB scene so isolated
+ * monthly cut stacks keep the exact same maquette side-wall texture.
+ */
+export function extractCutawayTexture(scene) {
+  let found = null;
+  if (!scene) return null;
+  scene.traverse((o) => {
+    if (found || !o.isMesh) return;
+    const mats = Array.isArray(o.material) ? o.material : [o.material];
+    for (const m of mats) {
+      if (!m?.map) continue;
+      const name = m.name || '';
+      if (
+        name.includes('Cut_Side') ||
+        name.includes('Cutaway') ||
+        name.includes('Terrain_Side') ||
+        name.includes('Skirt')
+      ) {
+        found = m.map;
+        return;
+      }
+    }
+  });
+  return found;
+}
+
+/**
+ * Computes zero-overlap stacked weekly cut slabs strictly within `targetWeek`'s
+ * 4-week month (e.g., Weeks 5–8 for Month 2, or Weeks 1–4 for Month 1).
+ * Stacked flush at explode=0, their union equals the exact net monthly cut.
+ */
+export function computeMonthlyCutWeekLayers(
+  pack,
+  targetWeek,
+  { minCellHeight = 0.03, minVolM3 = 5.0, weeksPerMonth = 4 } = {}
+) {
+  const N = Math.min(Math.max(1, Number(targetWeek) || 1), pack.heights.length);
+  const monthInfo = computeMonthlyCutRange(N, weeksPerMonth);
+  const { baselineIdx, endIdx } = monthInfo;
+  if (endIdx <= baselineIdx) return { monthInfo, layers: [] };
+
+  const { nx, ny, nr, nc, dx, dy, heights, weekCodes, weekDates } = pack;
+  const pitCells = pack.weeklyPitCells?.[endIdx] || pack.pitCells;
+  const nVerts = nx * ny;
+  const cellArea = dx * dy;
+  const zTarget = heights[endIdx];
+
+  // Progressive monotonic envelope from month baseline (baselineIdx) to endIdx
+  const C = [];
+  const runningMin = new Float32Array(nVerts);
+  runningMin.set(heights[baselineIdx]);
+
+  for (let idx = baselineIdx; idx <= endIdx; idx += 1) {
+    const zk = heights[idx];
+    const ck = new Float32Array(nVerts);
+    for (let i = 0; i < nVerts; i += 1) {
+      if (zk[i] < runningMin[i]) runningMin[i] = zk[i];
+      ck[i] = runningMin[i] > zTarget[i] ? runningMin[i] : zTarget[i];
+    }
+    C.push(ck);
+  }
+
+  const layers = [];
+  for (let s = 1; s < C.length; s += 1) {
+    const k = baselineIdx + s; // 0-based week index
+    const zUpper = C[s - 1];
+    const zLower = C[s];
+    const active = new Uint8Array(nr * nc);
+    let rawCount = 0;
+
+    for (let r = 0; r < nr; r += 1) {
+      for (let c = 0; c < nc; c += 1) {
+        const ci = r * nc + c;
+        if (!pitCells[ci]) continue;
+        const v00 = r * nx + c;
+        const v01 = v00 + 1;
+        const v10 = v00 + nx;
+        const v11 = v10 + 1;
+        const hAvg =
+          0.25 *
+          ((zUpper[v00] - zLower[v00]) +
+            (zUpper[v01] - zLower[v01]) +
+            (zUpper[v10] - zLower[v10]) +
+            (zUpper[v11] - zLower[v11]));
+        if (hAvg >= minCellHeight) {
+          active[ci] = 1;
+          rawCount += 1;
+        }
+      }
+    }
+
+    if (rawCount === 0) continue;
+
+    // Fill tiny enclosed pinholes <= 20 cells strictly inside pitCells
+    for (const comp of connectedComponents4(active, nr, nc, false)) {
+      if (comp.length <= 20) {
+        let allInPit = true;
+        for (let i = 0; i < comp.length; i += 1) {
+          if (!pitCells[comp[i]]) {
+            allInPit = false;
+            break;
+          }
+        }
+        if (allInPit) {
+          for (let i = 0; i < comp.length; i += 1) active[comp[i]] = 1;
+        }
+      }
+    }
+
+    // Prune tiny detached fragments
+    const islands = connectedComponents4(active, nr, nc, true);
+    const maxIsland = islands.reduce((m, c) => Math.max(m, c.length), 0);
+    const keepThresh = Math.min(10, Math.max(3, Math.floor(maxIsland / 4)));
+    for (const comp of islands) {
+      if (comp.length < keepThresh) {
+        for (let i = 0; i < comp.length; i += 1) active[comp[i]] = 0;
+      }
+    }
+
+    removeDiagonalPinches(active, pitCells, nr, nc);
+
+    let volM3 = 0;
+    let activeCells = 0;
+    let sumThick = 0;
+    for (let r = 0; r < nr; r += 1) {
+      for (let c = 0; c < nc; c += 1) {
+        if (!active[r * nc + c]) continue;
+        const v00 = r * nx + c;
+        const v01 = v00 + 1;
+        const v10 = v00 + nx;
+        const v11 = v10 + 1;
+        const hAvg =
+          0.25 *
+          (Math.max(0, zUpper[v00] - zLower[v00]) +
+            Math.max(0, zUpper[v01] - zLower[v01]) +
+            Math.max(0, zUpper[v10] - zLower[v10]) +
+            Math.max(0, zUpper[v11] - zLower[v11]));
+        volM3 += hAvg * cellArea;
+        sumThick += hAvg;
+        activeCells += 1;
+      }
+    }
+
+    if (volM3 < minVolM3 || activeCells === 0) continue;
+
+    const code = weekCodes[k] || `W${String(k + 1).padStart(2, '0')}`;
+    layers.push({
+      key: k + 1,
+      week: k + 1,
+      topPhotoWeek: k,
+      code,
+      shortCode: code,
+      date: weekDates[k] || '',
+      active,
+      zUpper,
+      zLower,
+      volumeM3: Math.round(volM3),
+      avgThickM: sumThick / activeCells,
+      activeCells,
+    });
+  }
+
+  return { monthInfo, layers };
+}
+
+/**
+ * Builds the isolated Monthly Cut 3D stack (all weeks of `targetWeek`'s month
+ * stacked flush together, with optional explode & per-week toggles).
+ */
+export function buildMonthlyCutStack(pack, targetWeek, { cutawayTexture = null, weeksPerMonth = 4 } = {}) {
+  const { monthInfo, layers: specs } = computeMonthlyCutWeekLayers(pack, targetWeek, { weeksPerMonth });
+  const rootGroup = new THREE.Group();
+  rootGroup.name = 'ThreeJS_MonthlyCutStack';
+  rootGroup.visible = false;
+
+  if (!specs.length) {
+    return {
+      group: rootGroup,
+      layers: [],
+      summary: [],
+      monthInfo,
+      totalVolumeM3: 0,
+      setExplodeAndVisibility: () => ({ visibleMeshes: [], visibleVolumeM3: 0 }),
+      dispose: () => {},
+    };
+  }
+
+  const ownedGeometries = [];
+  const ownedMaterials = [];
+  const ownedTextures = [];
+  const layerItems = [];
+
+  const builtSlabs = specs.map((spec) => {
+    const built = buildSlabGeometry(pack, spec);
+    ownedGeometries.push(built.geometry);
+    return { spec, ...built };
+  });
+
+  const pitBounds = new THREE.Box3();
+  for (const s of builtSlabs) {
+    if (s.geometry.boundingBox) pitBounds.union(s.geometry.boundingBox);
+  }
+  const pitSize = pitBounds.getSize(new THREE.Vector3());
+  const pitSpan = Math.max(pitSize.x, pitSize.z, 18);
+  const maxTotalLift = Math.min(7.5, Math.max(3.5, pitSpan * 0.18));
+  const labelAnchorX = pitBounds.max.x + 2.2;
+
+  for (const { spec, geometry } of builtSlabs) {
+    const topTex = loadWeekTopTexture(pack.zone, spec.topPhotoWeek);
+    const matTop = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: topTex,
+      roughness: 0.88,
+      metalness: 0.0,
+    });
+    const matSide = new THREE.MeshStandardMaterial({
+      color: cutawayTexture ? 0xffffff : 0xb8864b,
+      map: cutawayTexture || null,
+      roughness: 0.84,
+      metalness: 0.0,
+    });
+    ownedMaterials.push(matTop, matSide);
+
+    const layerRoot = new THREE.Group();
+    layerRoot.name = `MonthlyCut_Week_${spec.code}`;
+
+    const mesh = new THREE.Mesh(geometry, [matTop, matSide]);
+    mesh.name = `MonthlyCut_Mesh_${spec.code}`;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    layerRoot.add(mesh);
+
+    const box = geometry.boundingBox.clone();
+    const midY = (box.min.y + box.max.y) * 0.5;
+    const midZ = (box.min.z + box.max.z) * 0.5;
+    const labelGroup = new THREE.Group();
+    labelGroup.visible = false;
+
+    const leaderGeom = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(box.max.x + 0.25, midY, midZ),
+      new THREE.Vector3(labelAnchorX - 0.15, midY, midZ),
+    ]);
+    const leaderMat = new THREE.LineBasicMaterial({
+      color: 0xe5be46,
+      transparent: true,
+      opacity: 0.78,
+    });
+    ownedGeometries.push(leaderGeom);
+    ownedMaterials.push(leaderMat);
+    labelGroup.add(new THREE.Line(leaderGeom, leaderMat));
+
+    const { sprite, tex, mat } = makeWeekCalloutSprite(`${spec.code} · ${spec.volumeM3.toLocaleString()} m³`);
+    sprite.position.set(labelAnchorX, midY, midZ);
+    ownedTextures.push(tex);
+    ownedMaterials.push(mat);
+    labelGroup.add(sprite);
+
+    layerRoot.add(labelGroup);
+    rootGroup.add(layerRoot);
+
+    layerItems.push({
+      key: spec.key,
+      week: spec.week,
+      code: spec.code,
+      shortCode: spec.shortCode,
+      date: spec.date,
+      volumeM3: spec.volumeM3,
+      avgThickM: spec.avgThickM,
+      root: layerRoot,
+      mesh,
+      materials: [matTop, matSide],
+      labelGroup,
+      bounds: box,
+      liftY: 0,
+      visible: true,
+    });
+  }
+
+  const totalVolumeM3 = layerItems.reduce((sum, l) => sum + l.volumeM3, 0);
+
+  const setExplodeAndVisibility = ({ enabled = false, explode = 0, hiddenWeeks = {} } = {}) => {
+    rootGroup.visible = Boolean(enabled);
+    const e = THREE.MathUtils.clamp(Number(explode) || 0, 0, 1);
+    const visibleLayers = [];
+
+    for (const item of layerItems) {
+      const isHidden = hiddenWeeks[item.key] || hiddenWeeks[item.week] || hiddenWeeks[item.code];
+      const vis = Boolean(enabled) && !isHidden;
+      item.visible = vis;
+      item.root.visible = vis;
+      if (vis) visibleLayers.push(item);
+    }
+
+    const count = visibleLayers.length;
+    const step = count > 1 ? (e * maxTotalLift) / (count - 1) : 0;
+
+    for (let i = 0; i < count; i += 1) {
+      const item = visibleLayers[i];
+      const rankFromBottom = count - 1 - i; // oldest week at top, newest at bottom (0 lift)
+      const liftY = rankFromBottom * step;
+      item.liftY = liftY;
+      item.root.position.y = liftY;
+      item.labelGroup.visible = e > 0.05;
+    }
+
+    rootGroup.updateMatrixWorld(true);
+    return {
+      visibleMeshes: visibleLayers.map((l) => l.mesh),
+      visibleVolumeM3: visibleLayers.reduce((sum, l) => sum + l.volumeM3, 0),
+    };
+  };
+
+  const dispose = () => {
+    for (const g of ownedGeometries) g.dispose();
+    for (const m of ownedMaterials) m.dispose();
+    for (const t of ownedTextures) t.dispose();
+  };
+
+  return {
+    group: rootGroup,
+    layers: layerItems,
+    summary: layerItems.map((l) => ({
+      key: l.key,
+      week: l.week,
+      code: l.code,
+      shortCode: l.shortCode,
+      date: l.date,
+      volumeM3: l.volumeM3,
+    })),
+    monthInfo,
+    totalVolumeM3,
+    setExplodeAndVisibility,
+    dispose,
+  };
+}
+
+/**
+ * Computes zero-overlap stacked weekly fill/backfill slabs strictly within `targetWeek`'s
+ * 4-week month (upward monotonic envelope from baselineIdx up to endIdx).
+ */
+export function computeMonthlyFillWeekLayers(
+  pack,
+  targetWeek,
+  { minCellHeight = 0.03, minVolM3 = 2.0, weeksPerMonth = 4 } = {}
+) {
+  const N = Math.min(Math.max(1, Number(targetWeek) || 1), pack.heights.length);
+  const monthInfo = computeMonthlyCutRange(N, weeksPerMonth);
+  const { baselineIdx, endIdx } = monthInfo;
+  if (endIdx <= baselineIdx) return { monthInfo, layers: [] };
+
+  const { nx, ny, nr, nc, dx, dy, heights, weekCodes, weekDates } = pack;
+  const pitCells = pack.weeklyPitCells?.[endIdx] || pack.pitCells;
+  const nVerts = nx * ny;
+  const cellArea = dx * dy;
+  const zTarget = heights[endIdx];
+
+  // Progressive upward monotonic envelope from month baseline (baselineIdx) to endIdx
+  const F = [];
+  const runningMax = new Float32Array(nVerts);
+  runningMax.set(heights[baselineIdx]);
+
+  for (let idx = baselineIdx; idx <= endIdx; idx += 1) {
+    const zk = heights[idx];
+    const fk = new Float32Array(nVerts);
+    for (let i = 0; i < nVerts; i += 1) {
+      if (zk[i] > runningMax[i]) runningMax[i] = zk[i];
+      fk[i] = runningMax[i] < zTarget[i] ? runningMax[i] : zTarget[i];
+    }
+    F.push(fk);
+  }
+
+  const layers = [];
+  for (let s = 1; s < F.length; s += 1) {
+    const k = baselineIdx + s; // 0-based week index
+    const zLower = F[s - 1];
+    const zUpper = F[s];
+    const active = new Uint8Array(nr * nc);
+    let rawCount = 0;
+
+    for (let r = 0; r < nr; r += 1) {
+      for (let c = 0; c < nc; c += 1) {
+        const ci = r * nc + c;
+        if (!pitCells[ci]) continue;
+        const v00 = r * nx + c;
+        const v01 = v00 + 1;
+        const v10 = v00 + nx;
+        const v11 = v10 + 1;
+        const hAvg =
+          0.25 *
+          ((zUpper[v00] - zLower[v00]) +
+            (zUpper[v01] - zLower[v01]) +
+            (zUpper[v10] - zLower[v10]) +
+            (zUpper[v11] - zLower[v11]));
+        if (hAvg >= minCellHeight) {
+          active[ci] = 1;
+          rawCount += 1;
+        }
+      }
+    }
+
+    if (rawCount === 0) continue;
+
+    for (const comp of connectedComponents4(active, nr, nc, false)) {
+      if (comp.length <= 20) {
+        let allInPit = true;
+        for (let i = 0; i < comp.length; i += 1) {
+          if (!pitCells[comp[i]]) {
+            allInPit = false;
+            break;
+          }
+        }
+        if (allInPit) {
+          for (let i = 0; i < comp.length; i += 1) active[comp[i]] = 1;
+        }
+      }
+    }
+
+    const islands = connectedComponents4(active, nr, nc, true);
+    const maxIsland = islands.reduce((m, c) => Math.max(m, c.length), 0);
+    const keepThresh = Math.min(8, Math.max(2, Math.floor(maxIsland / 4)));
+    for (const comp of islands) {
+      if (comp.length < keepThresh) {
+        for (let i = 0; i < comp.length; i += 1) active[comp[i]] = 0;
+      }
+    }
+
+    removeDiagonalPinches(active, pitCells, nr, nc);
+
+    let volM3 = 0;
+    let activeCells = 0;
+    let sumThick = 0;
+    for (let r = 0; r < nr; r += 1) {
+      for (let c = 0; c < nc; c += 1) {
+        if (!active[r * nc + c]) continue;
+        const v00 = r * nx + c;
+        const v01 = v00 + 1;
+        const v10 = v00 + nx;
+        const v11 = v10 + 1;
+        const hAvg =
+          0.25 *
+          (Math.max(0, zUpper[v00] - zLower[v00]) +
+            Math.max(0, zUpper[v01] - zLower[v01]) +
+            Math.max(0, zUpper[v10] - zLower[v10]) +
+            Math.max(0, zUpper[v11] - zLower[v11]));
+        volM3 += hAvg * cellArea;
+        sumThick += hAvg;
+        activeCells += 1;
+      }
+    }
+
+    if (volM3 < minVolM3 || activeCells === 0) continue;
+
+    const code = weekCodes[k] || `W${String(k + 1).padStart(2, '0')}`;
+    layers.push({
+      key: k + 1,
+      week: k + 1,
+      topPhotoWeek: k + 1, // CCTV photo of the week that placed the fill
+      code,
+      shortCode: code,
+      date: weekDates[k] || '',
+      active,
+      zUpper,
+      zLower,
+      volumeM3: Math.round(volM3),
+      avgThickM: sumThick / activeCells,
+      activeCells,
+    });
+  }
+
+  return { monthInfo, layers };
+}
+
+/**
+ * Builds the isolated Monthly Fill 3D stack (all fill weeks of `targetWeek`'s month
+ * stacked flush together, with optional explode & per-week toggles).
+ */
+export function buildMonthlyFillStack(pack, targetWeek, { cutawayTexture = null, weeksPerMonth = 4 } = {}) {
+  const { monthInfo, layers: specs } = computeMonthlyFillWeekLayers(pack, targetWeek, { weeksPerMonth });
+  const rootGroup = new THREE.Group();
+  rootGroup.name = 'ThreeJS_MonthlyFillStack';
+  rootGroup.visible = false;
+
+  if (!specs.length) {
+    return {
+      group: rootGroup,
+      layers: [],
+      summary: [],
+      monthInfo,
+      totalVolumeM3: 0,
+      setExplodeAndVisibility: () => ({ visibleMeshes: [], visibleVolumeM3: 0 }),
+      dispose: () => {},
+    };
+  }
+
+  const ownedGeometries = [];
+  const ownedMaterials = [];
+  const ownedTextures = [];
+  const layerItems = [];
+
+  const builtSlabs = specs.map((spec) => {
+    const built = buildSlabGeometry(pack, spec);
+    ownedGeometries.push(built.geometry);
+    return { spec, ...built };
+  });
+
+  const pitBounds = new THREE.Box3();
+  for (const s of builtSlabs) {
+    if (s.geometry.boundingBox) pitBounds.union(s.geometry.boundingBox);
+  }
+  const pitSize = pitBounds.getSize(new THREE.Vector3());
+  const pitSpan = Math.max(pitSize.x, pitSize.z, 18);
+  const maxTotalLift = Math.min(7.5, Math.max(3.5, pitSpan * 0.18));
+  const labelAnchorX = pitBounds.max.x + 2.2;
+
+  for (const { spec, geometry } of builtSlabs) {
+    const topTex = loadWeekTopTexture(pack.zone, spec.topPhotoWeek);
+    const matTop = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: topTex,
+      roughness: 0.88,
+      metalness: 0.0,
+    });
+    const matSide = new THREE.MeshStandardMaterial({
+      color: cutawayTexture ? 0xffffff : 0x5c8a66,
+      map: cutawayTexture || null,
+      roughness: 0.84,
+      metalness: 0.0,
+    });
+    ownedMaterials.push(matTop, matSide);
+
+    const layerRoot = new THREE.Group();
+    layerRoot.name = `MonthlyFill_Week_${spec.code}`;
+
+    const mesh = new THREE.Mesh(geometry, [matTop, matSide]);
+    mesh.name = `MonthlyFill_Mesh_${spec.code}`;
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    layerRoot.add(mesh);
+
+    const box = geometry.boundingBox.clone();
+    const midY = (box.min.y + box.max.y) * 0.5;
+    const midZ = (box.min.z + box.max.z) * 0.5;
+    const labelGroup = new THREE.Group();
+    labelGroup.visible = false;
+
+    const leaderGeom = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(box.max.x + 0.25, midY, midZ),
+      new THREE.Vector3(labelAnchorX - 0.15, midY, midZ),
+    ]);
+    const leaderMat = new THREE.LineBasicMaterial({
+      color: 0x22c55e,
+      transparent: true,
+      opacity: 0.78,
+    });
+    ownedGeometries.push(leaderGeom);
+    ownedMaterials.push(leaderMat);
+    labelGroup.add(new THREE.Line(leaderGeom, leaderMat));
+
+    const { sprite, tex, mat } = makeWeekCalloutSprite(`${spec.code} · +${spec.volumeM3.toLocaleString()} m³`);
+    sprite.position.set(labelAnchorX, midY, midZ);
+    ownedTextures.push(tex);
+    ownedMaterials.push(mat);
+    labelGroup.add(sprite);
+
+    layerRoot.add(labelGroup);
+    rootGroup.add(layerRoot);
+
+    layerItems.push({
+      key: spec.key,
+      week: spec.week,
+      code: spec.code,
+      shortCode: spec.shortCode,
+      date: spec.date,
+      volumeM3: spec.volumeM3,
+      avgThickM: spec.avgThickM,
+      root: layerRoot,
+      mesh,
+      materials: [matTop, matSide],
+      labelGroup,
+      bounds: box,
+      liftY: 0,
+      visible: true,
+    });
+  }
+
+  const totalVolumeM3 = layerItems.reduce((sum, l) => sum + l.volumeM3, 0);
+
+  const setExplodeAndVisibility = ({ enabled = false, explode = 0, hiddenWeeks = {} } = {}) => {
+    rootGroup.visible = Boolean(enabled);
+    const e = THREE.MathUtils.clamp(Number(explode) || 0, 0, 1);
+    const visibleLayers = [];
+
+    for (const item of layerItems) {
+      const isHidden = hiddenWeeks[item.key] || hiddenWeeks[item.week] || hiddenWeeks[item.code];
+      const vis = Boolean(enabled) && !isHidden;
+      item.visible = vis;
+      item.root.visible = vis;
+      if (vis) visibleLayers.push(item);
+    }
+
+    const count = visibleLayers.length;
+    const step = count > 1 ? (e * maxTotalLift) / (count - 1) : 0;
+
+    for (let i = 0; i < count; i += 1) {
+      const item = visibleLayers[i];
+      const liftY = i * step; // Fill builds upward: oldest at bottom (0 lift), newest at top
+      item.liftY = liftY;
+      item.root.position.y = liftY;
+      item.labelGroup.visible = e > 0.05;
+    }
+
+    rootGroup.updateMatrixWorld(true);
+    return {
+      visibleMeshes: visibleLayers.map((l) => l.mesh),
+      visibleVolumeM3: visibleLayers.reduce((sum, l) => sum + l.volumeM3, 0),
+    };
+  };
+
+  const dispose = () => {
+    for (const g of ownedGeometries) g.dispose();
+    for (const m of ownedMaterials) m.dispose();
+    for (const t of ownedTextures) t.dispose();
+  };
+
+  return {
+    group: rootGroup,
+    layers: layerItems,
+    summary: layerItems.map((l) => ({
+      key: l.key,
+      week: l.week,
+      code: l.code,
+      shortCode: l.shortCode,
+      date: l.date,
+      volumeM3: l.volumeM3,
+    })),
+    monthInfo,
+    totalVolumeM3,
+    setExplodeAndVisibility,
+    dispose,
+  };
+}

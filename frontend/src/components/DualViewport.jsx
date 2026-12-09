@@ -44,7 +44,6 @@ function fromMilestone(m) {
       status: c.status,
       included: c.included,
       exclusionCode: c.exclusion_code,
-      exclusionDetail: c.exclusion_detail,
       timestamp: c.timestamp,
       frameUrl: c.frame_url,
       clearance: c.clearance_pct,
@@ -154,7 +153,6 @@ function CameraPanel({ cam, date, onOpenLightbox, dayOneShown }) {
           <CameraOfflinePlaceholder
             cameraLabel={cam.label}
             date={date}
-            detail={cam.exclusionDetail}
           />
         )}
         {active && (
@@ -175,7 +173,6 @@ function CameraPanel({ cam, date, onOpenLightbox, dayOneShown }) {
               <span className="font-bold">{cam.originalClearance}%</span>
             </div>
           )}
-          {!cam.included && cam.exclusionDetail && <p className="text-xs text-warn-ink">{cam.exclusionDetail}</p>}
           <p className="text-xs font-bold text-accent-ink pt-1">What the camera saw</p>
           <p className="text-sm leading-relaxed">{cam.evidence}</p>
           {cam.dropped && (

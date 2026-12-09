@@ -8,26 +8,22 @@ import { api } from '../api';
 export default function ClipPlayer({ date, cameraId, poster, label }) {
   const [status, setStatus] = useState('idle'); // idle | loading | ready | error
   const [clip, setClip] = useState(null);
-  const [error, setError] = useState(null);
   const [posterFailed, setPosterFailed] = useState(false);
 
   // A different date or camera is a different clip
   useEffect(() => {
     setStatus('idle');
     setClip(null);
-    setError(null);
     setPosterFailed(false);
   }, [date, cameraId]);
 
   const load = async () => {
     setStatus('loading');
-    setError(null);
     try {
       const result = await api(`/api/clip?date=${encodeURIComponent(date)}&camera_id=${encodeURIComponent(cameraId)}`);
       setClip(result);
       setStatus('ready');
-    } catch (e) {
-      setError(e);
+    } catch {
       setStatus('error');
     }
   };
@@ -62,7 +58,6 @@ export default function ClipPlayer({ date, cameraId, poster, label }) {
         <CameraOfflinePlaceholder
           cameraLabel={label || cameraId}
           date={date}
-          detail="Frame could not be loaded from storage"
         />
       )}
 
@@ -92,8 +87,6 @@ export default function ClipPlayer({ date, cameraId, poster, label }) {
           <CameraOfflinePlaceholder
             cameraLabel={label || cameraId}
             date={date}
-            detail={error?.message || 'Video clip feed unavailable'}
-            error={error?.message}
           />
         </div>
       )}

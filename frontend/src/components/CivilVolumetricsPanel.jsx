@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Layers, Maximize2, ShieldCheck, AlertCircle } from 'lucide-react';
+import { Layers, Maximize2, AlertCircle } from 'lucide-react';
 import ImageLightboxModal from './ImageLightboxModal';
 import { api, resolveBackendUrl } from '../api';
 
@@ -29,9 +29,29 @@ export default function CivilVolumetricsPanel({ week }) {
     };
   }, []);
 
-  const current = useMemo(() => {
+  const { current, monthly } = useMemo(() => {
     const rows = state.data?.milestones || [];
-    return rows.find((m) => Number(m.milestone_index) === Number(week)) || null;
+    const cur = rows.find((m) => Number(m.milestone_index) === Number(week)) || null;
+    if (!cur) return { current: null, monthly: null };
+    const w = Math.max(1, Number(week) || 1);
+    const mIdx = Math.floor((w - 1) / 4);
+    const startW = mIdx * 4 + 1;
+    const inMonth = rows.filter((m) => {
+      const idx = Number(m.milestone_index);
+      return idx >= startW && idx <= w;
+    });
+    const cut = inMonth.reduce((sum, m) => sum + (Number(m.weekly_cut_m3) || 0), 0);
+    const fill = inMonth.reduce((sum, m) => sum + (Number(m.weekly_fill_m3) || 0), 0);
+    const net = inMonth.reduce((sum, m) => sum + (Number(m.weekly_net_excavated_m3) || 0), 0);
+    return {
+      current: cur,
+      monthly: {
+        label: `M${mIdx + 1} · W${startW}–W${w}`,
+        cut,
+        fill,
+        net,
+      },
+    };
   }, [state.data, week]);
 
   if (state.loading) {
@@ -68,10 +88,6 @@ export default function CivilVolumetricsPanel({ week }) {
             Dual-Cam Optical DEM Volumetrics ({current.code}, {current.date})
           </h3>
         </div>
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-xs text-amber-700 dark:text-amber-300">
-          <ShieldCheck className="w-3 h-3" />
-          No LiDAR, Stereo ±2.2% IQR
-        </span>
       </div>
 
       {/* 4-Card Optical DEM KPI Strip */}
@@ -87,15 +103,15 @@ export default function CivilVolumetricsPanel({ week }) {
         </div>
 
         <div className="rounded border border-line/70 bg-paper/70 px-3 py-2">
-          <div className="text-xs text-muted">Monthly Cut / Fill</div>
+          <div className="text-xs text-muted">Monthly Cut / Fill ({monthly?.label})</div>
           <div className="text-sm font-bold text-ink mt-0.5">
-            <span className="text-red-500">+{Number(current.weekly_cut_m3).toLocaleString(undefined, { maximumFractionDigits: 1 })}</span>
+            <span className="text-red-500">+{Number(monthly?.cut ?? current.weekly_cut_m3).toLocaleString(undefined, { maximumFractionDigits: 1 })}</span>
             {' / '}
-            <span className="text-emerald-600">-{Number(current.weekly_fill_m3).toLocaleString(undefined, { maximumFractionDigits: 1 })}</span> m³
+            <span className="text-emerald-600">-{Number(monthly?.fill ?? current.weekly_fill_m3).toLocaleString(undefined, { maximumFractionDigits: 1 })}</span> m³
           </div>
           <div className="text-xs text-muted">
-            Net {Number(current.weekly_net_excavated_m3) >= 0 ? '+' : ''}
-            {Number(current.weekly_net_excavated_m3).toLocaleString(undefined, { maximumFractionDigits: 1 })} m³
+            Net {Number(monthly?.net ?? current.weekly_net_excavated_m3) >= 0 ? '+' : ''}
+            {Number(monthly?.net ?? current.weekly_net_excavated_m3).toLocaleString(undefined, { maximumFractionDigits: 1 })} m³
           </div>
         </div>
 

@@ -374,7 +374,6 @@ export default function UnifiedMilestoneVerification({
                 <CameraOfflinePlaceholder
                   cameraLabel={c.camera_label}
                   date={milestone.date}
-                  detail={c.exclusion_detail}
                 />
                 <span className="absolute top-2 left-2 bg-ink/80 text-white text-xs px-2 py-0.5 rounded-full pointer-events-none">
                   {c.camera_label}

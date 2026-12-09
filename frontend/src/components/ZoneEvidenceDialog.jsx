@@ -65,7 +65,6 @@ function CameraFrame({ m, id, data, wide }) {
           <div className="absolute inset-0 flex flex-col items-center justify-center text-white text-center p-4">
             <Camera className="w-8 h-8 mb-2" aria-hidden="true" />
             <p className="text-sm font-semibold">No frame this week</p>
-            {c && c.exclusion_detail && <p className="text-xs mt-1 max-w-sm">{c.exclusion_detail}</p>}
           </div>
         )}
         {hasFrame && (
@@ -302,7 +301,6 @@ export default function ZoneEvidenceDialog({ v, data, initial, onClose }) {
                       {issue && (
                         <span className="block mt-1 text-ink">
                           {UNSURE_LABEL[issue]}
-                          {c && c.exclusion_detail ? `: ${c.exclusion_detail}` : ''}
                         </span>
                       )}
                     </td>

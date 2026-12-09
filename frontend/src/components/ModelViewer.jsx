@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { Box, Scissors, ArrowLeftRight, RotateCcw, Layers } from 'lucide-react';
+import { Box, Scissors, ArrowLeftRight, RotateCcw } from 'lucide-react';
 import { computeSlabThicknessStats, buildDepthArrowBar, disposeDepthArrowBar } from '../utils/depthArrowBar';
 import {
   createClippingController,
@@ -12,7 +12,13 @@ import {
   attachWeeklyLayers,
   detachWeeklyLayers,
 } from '../utils/clippingSection';
-import { loadZoneStrataPack, buildWeeklyLayerStack } from '../utils/weeklyLayers';
+import {
+  loadZoneStrataPack,
+  buildWeeklyLayerStack,
+  buildMonthlyCutStack,
+  buildMonthlyFillStack,
+  extractCutawayTexture,
+} from '../utils/weeklyLayers';
 import { resolveBackendUrl } from '../api';
 import {
   SPIDLE_STAGES,
@@ -35,7 +41,7 @@ const SITE_MODELS = {
   // One Blender earthworks model per dashboard week (M01..M11), v3 minimalist maquette GLBs.
   // Optical estimate with no LiDAR, so the volumes carry the ±11.5% lab error stated in the Blender README.
   huntington: ({ week, date }) => ({
-    url: resolveBackendUrl(`/media/models/huntington/v7/week${week}.glb`),
+    url: resolveBackendUrl(`/media/models/huntington/v8/week${week}.glb`),
     caption: `Blender model M${String(week).padStart(2, '0')}${date ? `, ${date}` : ''}`,
     chip: 'Optical estimate, no LiDAR',
   }),
@@ -44,7 +50,6 @@ const SITE_MODELS = {
   civil: ({ week, date }) => ({
     url: resolveBackendUrl(`/media/models/civil/v3/week${week}.glb`),
     caption: `Blender model W${String(week).padStart(2, '0')}${date ? `, ${date}` : ''}`,
-    chip: 'Dual-cam optical estimate, no LiDAR',
   }),
   spidle: ({ week, date, clearedPercent }) => {
     const stage = SPIDLE_STAGES.find((s) => s.stage === nearestSpidleStage(date)) || SPIDLE_STAGES[0];
@@ -86,14 +91,14 @@ const HUNTINGTON_PARTS = [
   { key: 'rim', label: 'Active AI Rim', swatch: '#e5be46', test: (n) => n.startsWith('Datum_Curb_PitRim') },
   { key: 'walls', label: 'Shoring', swatch: '#6e737b', test: (n) => n.startsWith('Wall_') },
   { key: 'cut', label: 'Monthly cut', swatch: 'rgba(235,30,20,0.55)', test: (n) => n.startsWith('Weekly_Cut') },
-  { key: 'fill', label: 'Weekly fill', swatch: 'rgba(25,210,85,0.55)', test: (n) => n.startsWith('Weekly_Fill') },
+  { key: 'fill', label: 'Monthly fill', swatch: 'rgba(25,210,85,0.55)', test: (n) => n.startsWith('Weekly_Fill') },
 ];
 
 const CIVIL_PARTS = [
   { key: 'terrain', label: 'Terrain', swatch: '#b8864b', test: (n) => n.startsWith('MoGe2_Terrain') },
   { key: 'rim', label: 'Active AI Rim', swatch: '#e5be46', test: (n) => n.startsWith('Datum_Curb_PitRim') },
   { key: 'cut', label: 'Monthly cut', swatch: 'rgba(235,30,20,0.55)', test: (n) => n.startsWith('Weekly_Cut') },
-  { key: 'fill', label: 'Weekly fill', swatch: 'rgba(25,210,85,0.55)', test: (n) => n.startsWith('Weekly_Fill') },
+  { key: 'fill', label: 'Monthly fill', swatch: 'rgba(25,210,85,0.55)', test: (n) => n.startsWith('Weekly_Fill') },
 ];
 
 const PARTS_BY_SITE = { huntington: HUNTINGTON_PARTS, civil: CIVIL_PARTS };
@@ -232,6 +237,11 @@ export default function ModelViewer({ zone, week, date, clearedPercent, stackOnl
   const [hiddenWeeks, setHiddenWeeks] = useState({});
   const [layerSummary, setLayerSummary] = useState([]);
   const [layersVersion, setLayersVersion] = useState(0);
+  const [monthlyCutExplode, setMonthlyCutExplode] = useState(0);
+  const [monthlyCutHidden, setMonthlyCutHidden] = useState({});
+  const [monthlyCutSummary, setMonthlyCutSummary] = useState([]);
+  const [monthlyCutInfo, setMonthlyCutInfo] = useState(null);
+  const [monthlyCutVersion, setMonthlyCutVersion] = useState(0);
   const isEarthworks = zone === 'huntington' || zone === 'civil';
   const parts = PARTS_BY_SITE[zone] || DEMOLITION_PARTS;
   const isShown = (key) => shown[key] !== false;
@@ -246,10 +256,16 @@ export default function ModelViewer({ zone, week, date, clearedPercent, stackOnl
     setExplodeFactor(stackOnly ? 0 : 0.45);
     setHiddenWeeks({});
     setLayerSummary([]);
+    setMonthlyCutExplode(0);
+    setMonthlyCutHidden({});
+    setMonthlyCutSummary([]);
+    setMonthlyCutInfo(null);
   }, [zone, stackOnly]);
 
   useEffect(() => {
     setHiddenWeeks({});
+    setMonthlyCutExplode(0);
+    setMonthlyCutHidden({});
   }, [week]);
 
   // Scene, camera and renderer are created once and reused across weeks, so the view angle is kept.
@@ -316,6 +332,7 @@ export default function ModelViewer({ zone, week, date, clearedPercent, stackOnl
       depthBar: null,
       clipController: null,
       layerStack: null,
+      monthlyCutStack: null,
       framedZone: null,
     };
     return () => {
@@ -332,6 +349,10 @@ export default function ModelViewer({ zone, week, date, clearedPercent, stackOnl
       if (three.current?.layerStack) {
         scene.remove(three.current.layerStack.group);
         three.current.layerStack.dispose();
+      }
+      if (three.current?.monthlyCutStack) {
+        scene.remove(three.current.monthlyCutStack.group);
+        three.current.monthlyCutStack.dispose();
       }
       controls.dispose();
       renderer.dispose();
@@ -370,6 +391,11 @@ export default function ModelViewer({ zone, week, date, clearedPercent, stackOnl
           t.scene.remove(t.layerStack.group);
           t.layerStack.dispose();
           t.layerStack = null;
+        }
+        if (t.monthlyCutStack) {
+          t.scene.remove(t.monthlyCutStack.group);
+          t.monthlyCutStack.dispose();
+          t.monthlyCutStack = null;
         }
         t.model = gltf.scene;
         t.scene.add(gltf.scene);
@@ -412,7 +438,7 @@ export default function ModelViewer({ zone, week, date, clearedPercent, stackOnl
           }
         });
         setPresent(found);
-        if (isEarthworks) {
+        if (isEarthworks && stackOnly) {
           const clipCtrl = createClippingController(gltf.scene);
           if (clipCtrl) {
             t.scene.add(clipCtrl.sectionGroup);
@@ -465,6 +491,58 @@ export default function ModelViewer({ zone, week, date, clearedPercent, stackOnl
     };
   }, [zone, week, modelUrl, removedOpacity, allRemoved, isEarthworks, stackOnly]);
 
+  // Lazily load and build the true stacked Monthly Cut or Monthly Fill (Weeks 1–4, 5–8, etc.) in Insights focus mode.
+  useEffect(() => {
+    const t = three.current;
+    const isMonthlyFocus = focusMode === 'cut' || focusMode === 'fill';
+    const shouldBuild = isEarthworks && !stackOnly && status === 'ready' && week >= 2 && isMonthlyFocus;
+    if (!t || !shouldBuild) {
+      if (t?.monthlyCutStack) {
+        t.scene.remove(t.monthlyCutStack.group);
+        t.monthlyCutStack.dispose();
+        t.monthlyCutStack = null;
+        setMonthlyCutSummary([]);
+        setMonthlyCutInfo(null);
+        setMonthlyCutVersion((v) => v + 1);
+      }
+      return undefined;
+    }
+
+    let cancelled = false;
+    setMonthlyCutExplode(0);
+    setMonthlyCutHidden({});
+    loadZoneStrataPack(zone)
+      .then((pack) => {
+        if (cancelled || !three.current || three.current !== t) return;
+        if (t.monthlyCutStack) {
+          t.scene.remove(t.monthlyCutStack.group);
+          t.monthlyCutStack.dispose();
+          t.monthlyCutStack = null;
+        }
+        const cutawayTexture = extractCutawayTexture(t.model);
+        const stack =
+          focusMode === 'fill'
+            ? buildMonthlyFillStack(pack, week, { cutawayTexture })
+            : buildMonthlyCutStack(pack, week, { cutawayTexture });
+        stack.mode = focusMode;
+        t.scene.add(stack.group);
+        t.monthlyCutStack = stack;
+        setMonthlyCutSummary(stack.summary);
+        setMonthlyCutInfo(stack.monthInfo);
+        setMonthlyCutVersion((v) => v + 1);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setMonthlyCutSummary([]);
+          setMonthlyCutInfo(null);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [zone, week, isEarthworks, stackOnly, status, focusMode]);
+
   // Show or hide each part, and mount/dispose the Three.js 3D double-arrow depth bar in Earthworks Cut/Fill focus.
   useEffect(() => {
     const t = three.current;
@@ -485,7 +563,9 @@ export default function ModelViewer({ zone, week, date, clearedPercent, stackOnl
       return;
     }
 
-    const cutMeshes = [];
+    const useMonthlyFillStack =
+      focusMode === 'fill' && t.monthlyCutStack?.mode === 'fill' && t.monthlyCutStack.layers.length > 0;
+
     const fillMeshes = [];
     t.model.traverse((o) => {
       const n = o.name || '';
@@ -504,14 +584,12 @@ export default function ModelViewer({ zone, week, date, clearedPercent, stackOnl
           }
         }
       } else if (focusMode === 'cut') {
-        if (isCutObj) {
-          o.visible = true;
-          if (o.isMesh) cutMeshes.push(o);
-        } else if (o.isMesh) {
-          o.visible = false;
-        }
+        // Hide the GLB's single-week cut mesh and terrain; the true stacked Monthly Cut stack is rendered instead.
+        if (o.isMesh) o.visible = false;
       } else if (focusMode === 'fill') {
-        if (isFillObj) {
+        if (useMonthlyFillStack) {
+          if (o.isMesh) o.visible = false;
+        } else if (isFillObj) {
           o.visible = true;
           if (o.isMesh) fillMeshes.push(o);
         } else if (o.isMesh) {
@@ -520,29 +598,79 @@ export default function ModelViewer({ zone, week, date, clearedPercent, stackOnl
       }
     });
 
-    const activeMeshes = focusMode === 'cut' ? cutMeshes : focusMode === 'fill' ? fillMeshes : [];
-    if (activeMeshes.length) {
-      const stats = computeSlabThicknessStats(activeMeshes);
-      const volM3 = Math.round(activeMeshes.reduce((acc, m) => acc + meshSignedVolume(m), 0));
-      const bar = buildDepthArrowBar(stats, { mode: focusMode });
+    if ((focusMode === 'cut' || useMonthlyFillStack) && t.monthlyCutStack?.mode === focusMode) {
+      // Compute true physical thickness while stacked flush (explode=0), then apply user's explode offset.
+      const stacked = t.monthlyCutStack.setExplodeAndVisibility({
+        enabled: true,
+        explode: 0,
+        hiddenWeeks: monthlyCutHidden,
+      });
+      const stats = stacked.visibleMeshes.length ? computeSlabThicknessStats(stacked.visibleMeshes) : null;
+      if (monthlyCutExplode > 0.001) {
+        t.monthlyCutStack.setExplodeAndVisibility({
+          enabled: true,
+          explode: monthlyCutExplode,
+          hiddenWeeks: monthlyCutHidden,
+        });
+      }
+      if (stats) {
+        const info = t.monthlyCutStack.monthInfo;
+        const isCut = focusMode === 'cut';
+        const bar = buildDepthArrowBar(stats, {
+          mode: focusMode,
+          titleText: info
+            ? `${isCut ? 'MONTHLY CUT DEPTH' : 'MONTHLY FILL HEIGHT'} (${info.shortLabel})`
+            : isCut
+              ? 'MONTHLY CUT DEPTH'
+              : 'MONTHLY FILL HEIGHT',
+        });
+        if (bar) {
+          t.scene.add(bar);
+          t.depthBar = bar;
+        }
+        setFocusStats({
+          mode: focusMode,
+          label: info
+            ? `${isCut ? 'Monthly Cut' : 'Monthly Fill'} (${info.label})`
+            : isCut
+              ? 'Monthly Cut'
+              : 'Monthly Fill',
+          volumeM3: stacked.visibleVolumeM3,
+          minM: stats.minM,
+          avgM: stats.avgM,
+          maxM: stats.maxM,
+        });
+      } else {
+        setFocusStats(null);
+      }
+    } else if (focusMode === 'fill' && fillMeshes.length) {
+      if (t.monthlyCutStack) {
+        t.monthlyCutStack.setExplodeAndVisibility({ enabled: false });
+      }
+      const stats = computeSlabThicknessStats(fillMeshes);
+      const volM3 = Math.round(fillMeshes.reduce((acc, m) => acc + meshSignedVolume(m), 0));
+      const bar = buildDepthArrowBar(stats, { mode: 'fill', titleText: 'MONTHLY FILL HEIGHT' });
       if (bar) {
         t.scene.add(bar);
         t.depthBar = bar;
       }
       setFocusStats(
         stats
-          ? { mode: focusMode, volumeM3: volM3, minM: stats.minM, avgM: stats.avgM, maxM: stats.maxM }
+          ? { mode: 'fill', label: 'Monthly Fill', volumeM3: volM3, minM: stats.minM, avgM: stats.avgM, maxM: stats.maxM }
           : null
       );
     } else {
+      if (t.monthlyCutStack) {
+        t.monthlyCutStack.setExplodeAndVisibility({ enabled: false });
+      }
       setFocusStats(null);
     }
-  }, [shown, focusMode, present, status, parts, isEarthworks]);
+  }, [shown, focusMode, present, status, parts, isEarthworks, monthlyCutVersion, monthlyCutExplode, monthlyCutHidden]);
 
   // Lazily load and build zero-overlap cumulative monthly/weekly excavation layers when enabled.
   useEffect(() => {
     const t = three.current;
-    const shouldBuild = isEarthworks && status === 'ready' && week >= 2 && layersEnabled;
+    const shouldBuild = stackOnly && isEarthworks && status === 'ready' && week >= 2 && layersEnabled;
     if (!t || !shouldBuild) {
       if (t?.layerStack) {
         detachWeeklyLayers(t.clipController);
@@ -585,14 +713,14 @@ export default function ModelViewer({ zone, week, date, clearedPercent, stackOnl
     return () => {
       cancelled = true;
     };
-  }, [zone, week, isEarthworks, status, layersEnabled, layerGrouping]);
+  }, [zone, week, isEarthworks, status, layersEnabled, layerGrouping, stackOnly]);
 
   // Sync stacked/exploded weekly/monthly layers AND interactive Three.js clipping plane.
   useEffect(() => {
     const t = three.current;
     if (!t) return;
 
-    const layersActive = isEarthworks && focusMode === 'site' && layersEnabled && status === 'ready' && week >= 2;
+    const layersActive = stackOnly && isEarthworks && focusMode === 'site' && layersEnabled && status === 'ready' && week >= 2;
     if (t.layerStack) {
       t.layerStack.setExplodeAndVisibility({
         enabled: layersActive,
@@ -605,7 +733,7 @@ export default function ModelViewer({ zone, week, date, clearedPercent, stackOnl
       setClipStats(null);
       return;
     }
-    const clipActive = isEarthworks && focusMode === 'site' && clipEnabled && status === 'ready';
+    const clipActive = stackOnly && isEarthworks && focusMode === 'site' && clipEnabled && status === 'ready';
     const stats = updateClippingPlane(t.clipController, {
       enabled: clipActive,
       axis: clipAxis,
@@ -657,7 +785,7 @@ export default function ModelViewer({ zone, week, date, clearedPercent, stackOnl
                     <span className="w-2.5 h-2.5 rounded-sm" style={{ background: '#b8864b' }} />
                     Site
                   </button>
-                  {present.cut && (
+                  {(present.cut || (isEarthworks && week >= 2)) && (
                     <button
                       type="button"
                       aria-pressed={focusMode === 'cut'}
@@ -680,7 +808,7 @@ export default function ModelViewer({ zone, week, date, clearedPercent, stackOnl
                       }`}
                     >
                       <span className="w-2.5 h-2.5 rounded-sm" style={{ background: '#15803d' }} />
-                      Weekly fill
+                      Monthly fill
                     </button>
                   )}
                 </>
@@ -703,30 +831,7 @@ export default function ModelViewer({ zone, week, date, clearedPercent, stackOnl
                       {p.label}
                     </button>
                   ))}
-              {focusMode === 'site' && week >= 2 && (
-                <button
-                  type="button"
-                  aria-pressed={layersEnabled}
-                  onClick={() => {
-                    setLayersEnabled((prev) => {
-                      const next = !prev;
-                      if (next) {
-                        setExplodeFactor(clipEnabled ? 0.0 : 0.45);
-                      }
-                      return next;
-                    });
-                  }}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-semibold transition ${
-                    layersEnabled
-                      ? 'border-accent text-accent bg-accent/10 font-semibold'
-                      : 'border-line/60 text-muted hover:text-ink hover:border-line'
-                  }`}
-                >
-                  <Layers className="w-3 h-3" />
-                  Monthly layers
-                </button>
-              )}
-              {focusMode === 'site' && (
+              {stackOnly && focusMode === 'site' && (
                 <button
                   type="button"
                   aria-pressed={clipEnabled}
@@ -799,7 +904,7 @@ export default function ModelViewer({ zone, week, date, clearedPercent, stackOnl
         )}
         {status === 'ready' && isEarthworks && focusStats && (
           <span className="absolute bottom-2 left-2 bg-ink/85 text-white text-xs px-2.5 py-1 rounded-full pointer-events-none">
-            {focusStats.mode === 'cut' ? 'Monthly Cut' : 'Weekly Fill'}: <b>{focusStats.volumeM3.toLocaleString()} m³</b>, Min {focusStats.minM.toFixed(2)} m, Avg {focusStats.avgM.toFixed(2)} m, Max {focusStats.maxM.toFixed(2)} m
+            {focusStats.label || (focusStats.mode === 'cut' ? 'Monthly Cut' : 'Monthly Fill')}: <b>{focusStats.volumeM3.toLocaleString()} m³</b>, Min {focusStats.minM.toFixed(2)} m, Avg {focusStats.avgM.toFixed(2)} m, Max {focusStats.maxM.toFixed(2)} m
           </span>
         )}
         {status === 'ready' && meshVolumes && (
@@ -819,44 +924,99 @@ export default function ModelViewer({ zone, week, date, clearedPercent, stackOnl
           </div>
         )}
       </div>
-      {isEarthworks && focusMode === 'site' && layersEnabled && week >= 2 && (
+      {!stackOnly && isEarthworks && (focusMode === 'cut' || focusMode === 'fill') && monthlyCutSummary.length > 0 && (
+        <div
+          aria-label={focusMode === 'cut' ? 'Monthly cut stack controls' : 'Monthly fill stack controls'}
+          className="space-y-2 rounded-xl border border-line bg-canvas/80 px-3 py-2 text-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <span className="text-muted font-semibold">
+              {monthlyCutInfo
+                ? `${monthlyCutInfo.label} stacked ${focusMode === 'cut' ? 'cut' : 'fill'} slabs`
+                : `Monthly ${focusMode === 'cut' ? 'cut' : 'fill'} stacked slabs`}
+            </span>
+            <div className="flex flex-1 min-w-[200px] items-center gap-2">
+              <span className="text-muted font-semibold">Explode</span>
+              <input
+                type="range"
+                aria-label="Explode monthly cut weekly slabs"
+                min={0}
+                max={1}
+                step={0.01}
+                value={monthlyCutExplode}
+                onChange={(e) => setMonthlyCutExplode(parseFloat(e.target.value))}
+                className="flex-1 min-w-[100px] accent-accent cursor-pointer"
+              />
+              <span className="w-16 text-right text-ink tabular-nums">
+                {monthlyCutExplode <= 0.01 ? 'Stacked' : `${Math.round(monthlyCutExplode * 100)}%`}
+              </span>
+              <div className="inline-flex rounded-full border border-line bg-panel p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setMonthlyCutExplode(0)}
+                  className={`px-2.5 py-1 rounded-full text-xs transition ${
+                    monthlyCutExplode <= 0.01 ? 'bg-accent text-white font-semibold' : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  Stack
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMonthlyCutExplode(0.55)}
+                  className={`px-2.5 py-1 rounded-full text-xs transition ${
+                    monthlyCutExplode > 0.01 ? 'bg-accent text-white font-semibold' : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  Explode
+                </button>
+              </div>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-line/60">
+            <span className="text-xs text-muted mr-1">Weeks in month:</span>
+            {monthlyCutSummary.map((l) => {
+              const itemKey = l.key || l.week;
+              const visible = !monthlyCutHidden[itemKey];
+              return (
+                <button
+                  key={itemKey}
+                  type="button"
+                  aria-pressed={visible}
+                  title={`${l.code}${l.date ? ` (${l.date})` : ''} — ${l.volumeM3.toLocaleString()} m³ removed`}
+                  onClick={() =>
+                    setMonthlyCutHidden((prev) => ({
+                      ...prev,
+                      [itemKey]: !prev[itemKey],
+                    }))
+                  }
+                  className={`px-2.5 py-0.5 rounded-full border text-xs transition ${
+                    visible
+                      ? 'border-line text-ink bg-panel font-semibold hover:border-accent/60'
+                      : 'border-line/40 text-muted bg-canvas opacity-50 line-through'
+                  }`}
+                >
+                  {l.code} ({l.volumeM3.toLocaleString()} m³)
+                </button>
+              );
+            })}
+            {Object.values(monthlyCutHidden).some(Boolean) && (
+              <button
+                type="button"
+                onClick={() => setMonthlyCutHidden({})}
+                className="px-2.5 py-0.5 rounded-full border border-line/60 text-xs text-accent hover:bg-accent/10 transition"
+              >
+                Show all
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+      {stackOnly && isEarthworks && focusMode === 'site' && layersEnabled && week >= 2 && (
         <div
           aria-label="Excavation layers controls"
           className="space-y-2 rounded-xl border border-line bg-canvas/80 px-3 py-2 text-xs"
         >
           <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex items-center gap-2">
-              <span className="text-muted font-semibold">
-                Stack Mode
-              </span>
-              <div className="inline-flex rounded-full border border-line bg-panel p-0.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLayerGrouping('monthly');
-                    setHiddenWeeks({});
-                  }}
-                  className={`px-2.5 py-1 rounded-full text-xs transition ${
-                    layerGrouping === 'monthly' ? 'bg-accent text-white font-semibold' : 'text-muted hover:text-ink'
-                  }`}
-                >
-                  Monthly cut (Weeks 1–4)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setLayerGrouping('weekly');
-                    setHiddenWeeks({});
-                  }}
-                  className={`px-2.5 py-1 rounded-full text-xs transition ${
-                    layerGrouping === 'weekly' ? 'bg-accent text-white font-semibold' : 'text-muted hover:text-ink'
-                  }`}
-                >
-                  Weekly cut
-                </button>
-              </div>
-            </div>
-
             <div className="flex flex-1 min-w-[200px] items-center gap-2">
               <span className="text-muted font-semibold">
                 Explode
@@ -900,7 +1060,7 @@ export default function ModelViewer({ zone, week, date, clearedPercent, stackOnl
           {layerSummary.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-line/60">
               <span className="text-xs text-muted mr-1">
-                {layerGrouping === 'monthly' ? 'Monthly cut slabs:' : 'Weekly cut slabs:'}
+                Monthly cut slabs:
               </span>
               {layerSummary.map((l) => {
                 const itemKey = l.key || l.week;
@@ -940,7 +1100,7 @@ export default function ModelViewer({ zone, week, date, clearedPercent, stackOnl
           )}
         </div>
       )}
-      {isEarthworks && focusMode === 'site' && clipEnabled && (
+      {stackOnly && isEarthworks && focusMode === 'site' && clipEnabled && (
         <div
           aria-label="Section clipping plane controls"
           className="flex flex-wrap items-center gap-2.5 rounded-xl border border-line bg-canvas/80 px-3 py-2 text-xs"

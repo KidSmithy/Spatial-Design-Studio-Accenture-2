@@ -122,7 +122,7 @@ export function computeSlabThicknessStats(meshes) {
  * maxM >= 2.0m; uses a clean minimum readable height with true metric callouts when
  * a week's cut/fill is very thin so arrowheads and Max/Avg/Min labels never crowd).
  */
-export function buildDepthArrowBar(stats, { mode = 'cut' } = {}) {
+export function buildDepthArrowBar(stats, { mode = 'cut', titleText = null } = {}) {
   if (!stats) return null;
   const { minM, avgM, maxM, box } = stats;
   const isCut = mode === 'cut';
@@ -229,7 +229,7 @@ export function buildDepthArrowBar(stats, { mode = 'cut' } = {}) {
   const lblX = barX + 1.5;
 
   // Compact title above top arrow
-  const title = makeLabelSprite(isCut ? 'WEEKLY CUT DEPTH' : 'WEEKLY FILL HEIGHT', {
+  const title = makeLabelSprite(titleText || (isCut ? 'MONTHLY CUT DEPTH' : 'MONTHLY FILL HEIGHT'), {
     bg: 'rgba(15, 23, 42, 0.92)',
     fg: '#e2e8f0',
     border: accentBorder,

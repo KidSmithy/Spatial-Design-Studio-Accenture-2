@@ -67,9 +67,49 @@ function cleanPhysicalCondition(text = '') {
 // Strips a "[Camera name]: " prefix from a camera comparison
 const cleanCameraComparison = (text = '') => text.replace(/^\[.*?\]:\s*/, '').trim();
 
-// Extract actual visual scene observations from a milestone's active cameras (never arbiter verdict boilerplate)
-function cameraObservations(milestone) {
-  return (milestone?.cameras || []).filter((c) => c.status === 'ACTIVE' && !isBaseline(c) && c.evidence);
+// Display name used inside the camera pills, without any "(Current)" suffix
+const cameraName = (c) => (c?.camera_label || c?.camera_id || '').replace(/\s*\([^)]*\)/g, '').trim();
+
+// One raw note per non-baseline camera, including cameras that had no usable footage
+function rawCameraNotes(milestone) {
+  return (milestone?.cameras || [])
+    .filter((c) => !isBaseline(c))
+    .map((c) => {
+      const detail = (c.exclusion_detail || '').trim();
+      if (c.status !== 'ACTIVE') {
+        return {
+          camera_id: c.camera_id,
+          label: cameraName(c),
+          available: false,
+          note: `No usable footage for this check${detail ? ` (${detail})` : '.'}`,
+        };
+      }
+      const note = cleanCameraComparison(c.evidence || '');
+      return {
+        camera_id: c.camera_id,
+        label: cameraName(c),
+        available: Boolean(note),
+        note: note || 'No camera note recorded for this check.',
+      };
+    });
+}
+
+// Current-period notes: prefer the stored comparison, keep every camera even when one has no comparison
+function mergedCameraNotes(milestone, comparisons = []) {
+  const notes = rawCameraNotes(milestone).map((c) => ({ ...c }));
+  const index = new Map(notes.map((c, i) => [c.camera_id, i]));
+  comparisons.forEach((f) => {
+    const note = cleanCameraComparison(f.comparison || '');
+    if (!note) return;
+    const at = index.get(f.camera_id);
+    if (at == null) {
+      index.set(f.camera_id, notes.length);
+      notes.push({ camera_id: f.camera_id, label: cameraName(f), available: true, note });
+    } else {
+      notes[at] = { ...notes[at], available: true, note };
+    }
+  });
+  return notes;
 }
 
 function domainLabels(zone) {
@@ -123,7 +163,7 @@ function CardHead({ title, sub, info, children }) {
 
 // ---------- sections ----------
 
-function PeriodBar({ mode, onMode, milestones, weekDate, weekIndex, onSelectDate, month, months, monthEndDate, refLabel, data, progress }) {
+function PeriodBar({ mode, onMode, milestones, weekDate, weekIndex, onSelectDate, month, months, monthEndDate, refLabel, progress }) {
   const dates = milestones.map((m) => m.date);
   return (
     <section aria-label="Choose a period" className="bg-panel rounded-[20px] px-5 py-3.5 flex flex-wrap items-center gap-4">
@@ -198,14 +238,8 @@ function PeriodBar({ mode, onMode, milestones, weekDate, weekIndex, onSelectDate
         </p>
       )}
 
-      {/* Right: month summary, and a jump back to the latest week (the latest check itself is in the top bar) */}
+      {/* Right: a jump back to the latest week (the latest check itself is in the top bar) */}
       <div className="ml-auto flex flex-wrap items-center gap-2">
-        {/* Month view only: how many weekly checks the month's figures are based on (in week view it would repeat the dropdown) */}
-        {data && mode === 'month' && (
-          <span className="rounded-full bg-canvas px-3 py-1.5 text-xs font-semibold text-muted">
-            {data.label}, {data.stats.milestones} weekly check{data.stats.milestones === 1 ? '' : 's'}
-          </span>
-        )}
         {progress.latest && weekDate !== progress.latest.date && (
           <button
             type="button"
@@ -220,7 +254,7 @@ function PeriodBar({ mode, onMode, milestones, weekDate, weekIndex, onSelectDate
   );
 }
 
-function SummaryCard({ title, mode, narrative, onRegenerate, stats, compareText, verdict, strata, zone, geometry }) {
+function SummaryCard({ title, mode, narrative, stats, compareText, verdict, strata, zone, geometry }) {
   const v = verdictOf(verdict);
   const labels = domainLabels(zone);
   const execChanges = narrative.data?.executive?.key_changes || [];
@@ -297,15 +331,6 @@ function SummaryCard({ title, mode, narrative, onRegenerate, stats, compareText,
           })}
         </ul>
       )}
-      {narrative.data && (
-        <p className="mt-2.5 text-xs text-white/75">
-          Structured from {labels.sourceLabel} &amp; camera notes,{' '}
-          <button type="button" onClick={onRegenerate} className={`underline text-lavender hover:text-white ${FOCUS}`}>
-            Regenerate summary
-          </button>
-        </p>
-      )}
-
       <div className="mt-auto pt-5 grid grid-cols-3 gap-4 border-t border-white/15">
         <div>
           <p className="text-xs text-white/75">{labels.kpiTitle}</p>
@@ -329,23 +354,56 @@ function SummaryCard({ title, mode, narrative, onRegenerate, stats, compareText,
   );
 }
 
-function WhatChangedCard({ mode, zone, milestone, refMilestone, priorClearance, currentClearance, changeVsRef, scrapingPct, comparisons, multiCamera, geometry }) {
-  const [showSecondCam, setShowSecondCam] = useState(false);
+function WhatChangedCard({ mode, zone, milestone, refMilestone, priorClearance, currentClearance, changeVsRef, scrapingPct, comparisons, geometry, cameraBriefing }) {
+  const [showCam2, setShowCam2] = useState(false);
   const isWeek = mode === 'week';
   const sameMonth = !isWeek && refMilestone?.date?.slice(0, 7) === milestone?.date?.slice(0, 7);
   const labels = domainLabels(zone);
-  const priorObs = cameraObservations(refMilestone);
-  const curObs = cameraObservations(milestone);
-  const hasExtraPrior = priorObs.length > 1;
-  const hasExtraCur = comparisons.length > 1 || (comparisons.length === 0 && curObs.length > 1);
-  const visiblePrior = showSecondCam ? priorObs : priorObs.slice(0, 1);
-  const visibleComparisons = showSecondCam ? comparisons : comparisons.slice(0, 1);
-  const visibleCurObs = showSecondCam ? curObs : curObs.slice(0, 1);
+  const priorNotes = rawCameraNotes(refMilestone);
+  const currentNotes = mergedCameraNotes(milestone, comparisons);
+  const hasSecondCamera = priorNotes.length > 1 || currentNotes.length > 1;
+  const rawView = showCam2 || !hasSecondCamera;
+  const briefingData = cameraBriefing?.data;
+  const briefingMatches =
+    briefingData?.current?.date === milestone?.date &&
+    (briefingData?.prior?.date ?? null) === (refMilestone?.date ?? null);
+  const combined = briefingMatches ? briefingData : null;
+  const briefingLoading = Boolean(cameraBriefing?.loading) || Boolean(briefingData && !briefingMatches);
+  const pill = 'mr-1.5 inline-block rounded-full bg-accent/15 px-2 py-0.5 text-xs font-bold text-accent-ink';
 
   const badge =
     changeVsRef == null
       ? 'First week'
       : `${changeVsRef === 0 ? 'No change' : signedPct(changeVsRef)}, ${priorClearance != null ? pct1(priorClearance) : '0.0%'} → ${pct1(currentClearance)}`;
+
+  const renderNotes = (notes, combinedText, fallback) => {
+    if (!rawView) {
+      if (combinedText) {
+        return (
+          <p>
+            <span className={pill}>Both cameras</span>
+            {cleanCameraComparison(combinedText)}
+          </p>
+        );
+      }
+      if (briefingLoading) {
+        return (
+          <div role="status" className="space-y-2 animate-pulse">
+            <div className="h-4 rounded bg-line w-11/12" />
+            <div className="h-4 rounded bg-line w-2/3" />
+            <p className="text-xs text-muted">Combining both camera views…</p>
+          </div>
+        );
+      }
+    }
+    if (notes.length === 0) return <p>{fallback}</p>;
+    return notes.map((c) => (
+      <p key={c.camera_id}>
+        {notes.length > 1 && <span className={pill}>{c.label}</span>}
+        <span className={c.available ? undefined : 'text-muted italic'}>{c.note}</span>
+      </p>
+    ));
+  };
 
   let secondarySub = '';
   if (zone === 'cambridge') {
@@ -378,15 +436,15 @@ function WhatChangedCard({ mode, zone, milestone, refMilestone, priorClearance, 
     <section id="progress-comparison" aria-label="What changed" className={`${CARD} h-full flex flex-col scroll-mt-24`}>
       <CardHead
         title={isWeek ? 'What changed since last week' : sameMonth ? 'What changed this month' : 'What changed since last month'}
-        info={`3D ${labels.sourceLabel} change between ${refMilestone ? `Week ${refMilestone.week}` : 'the previous check'} and Week ${milestone.week}. Scene notes come directly from the site cameras.`}
+        info={`3D ${labels.sourceLabel} change between ${refMilestone ? `Week ${refMilestone.week}` : 'the previous check'} and Week ${milestone.week}. Scene notes are combined across both cameras, or shown per camera on demand.`}
       >
-        {(hasExtraPrior || hasExtraCur) && (
+        {hasSecondCamera && (
           <button
             type="button"
-            onClick={() => setShowSecondCam((v) => !v)}
+            onClick={() => setShowCam2((v) => !v)}
             className={`rounded-full border border-line px-2.5 py-1 text-xs font-semibold text-muted hover:text-ink hover:bg-canvas transition ${FOCUS}`}
           >
-            {showSecondCam ? 'Hide Cam 2 note' : 'Show Cam 2 note'}
+            {showCam2 ? 'Show combined note' : 'Show Cam 2 note'}
           </button>
         )}
         <span className={`rounded-full px-3 py-1 text-xs font-bold ${changeVsRef < 0 ? 'bg-warn/15 text-warn-ink' : 'bg-canvas'}`}>{badge}</span>
@@ -395,41 +453,28 @@ function WhatChangedCard({ mode, zone, milestone, refMilestone, priorClearance, 
         {/* First week: keep the same left/right layout, with an empty left side */}
         {!refMilestone ? (
           <div className="rounded-2xl bg-canvas p-4">
-            <p className="text-xs font-bold text-accent-ink">{isWeek ? 'Last week' : 'Last month'}</p>
+            <p className="text-sm font-bold text-accent-ink">{isWeek ? 'Last week' : 'Last month'}</p>
             <p className="text-[26px] font-extrabold tabular-nums text-muted">—</p>
-            <p className="mt-2 text-xs font-semibold text-muted">Site condition</p>
+            <p className="mt-2 text-sm font-bold uppercase tracking-wide text-muted">Site condition</p>
             <p className="mt-1 text-sm leading-relaxed text-muted">First week, nothing to compare yet.</p>
           </div>
         ) : (
           <div className="rounded-2xl bg-canvas p-4">
-            <p className="text-xs font-bold text-accent-ink">
+            <p className="text-sm font-bold text-accent-ink">
               {isWeek ? 'Last week' : sameMonth ? 'Start of month' : 'Last month'}
               {refMilestone ? `, Week ${refMilestone.week}, ${dayMonth(refMilestone.date)}` : ''}
             </p>
             <p className="text-[26px] font-extrabold tabular-nums">
               {priorClearance != null ? pct1(priorClearance) : '—'} <span className="text-sm font-semibold text-muted">{labels.verb}</span>
             </p>
-            <p className="mt-2 text-xs font-semibold text-muted">Site condition</p>
+            <p className="mt-2 text-sm font-bold uppercase tracking-wide text-muted">Site condition</p>
             <div className="mt-1 space-y-1.5 text-sm leading-relaxed">
-              {visiblePrior.length > 0 ? (
-                visiblePrior.map((c) => (
-                  <p key={c.camera_id}>
-                    {showSecondCam && priorObs.length > 1 && (
-                      <span className="mr-1.5 rounded-full bg-line/70 px-2 py-0.5 text-xs font-bold text-ink">
-                        {c.camera_label?.replace(/\s*\([^)]*\)/g, '') || c.camera_id}
-                      </span>
-                    )}
-                    {cleanCameraComparison(c.evidence)}
-                  </p>
-                ))
-              ) : (
-                <p>{cleanPhysicalCondition(refMilestone?.notes) || 'No earlier check to compare with.'}</p>
-              )}
+              {renderNotes(priorNotes, combined?.prior?.combined, cleanPhysicalCondition(refMilestone?.notes) || 'No earlier check to compare with.')}
             </div>
           </div>
         )}
         <div className="rounded-2xl bg-accent/10 p-4">
-          <p className="text-xs font-bold text-accent-ink">
+          <p className="text-sm font-bold text-accent-ink">
             {isWeek ? 'This week' : sameMonth ? 'End of month' : 'This month'}, Week {milestone.week}, {dayMonth(milestone.date)}
           </p>
           <p className="text-[26px] font-extrabold tabular-nums">
@@ -438,24 +483,9 @@ function WhatChangedCard({ mode, zone, milestone, refMilestone, priorClearance, 
               {labels.verb}{secondarySub}
             </span>
           </p>
-          <p className="mt-2 text-xs font-semibold text-accent-ink">New work observed</p>
+          <p className="mt-2 text-sm font-bold uppercase tracking-wide text-accent-ink">New work observed</p>
           <div className="mt-1 space-y-2 text-sm leading-relaxed">
-            {visibleComparisons.length > 0 ? (
-              visibleComparisons.map((c) => (
-                <p key={c.camera_id}>
-                  {showSecondCam && multiCamera && (
-                    <span className="mr-1.5 rounded-full bg-accent/15 px-2 py-0.5 text-xs font-bold text-accent-ink">
-                      {c.camera_label?.replace(/\s*\([^)]*\)/g, '') || c.camera_id}
-                    </span>
-                  )}
-                  {cleanCameraComparison(c.comparison)}
-                </p>
-              ))
-            ) : visibleCurObs.length > 0 ? (
-              visibleCurObs.map((c) => <p key={c.camera_id}>{cleanCameraComparison(c.evidence)}</p>)
-            ) : (
-              <p>{cleanPhysicalCondition(milestone.notes) || 'Measured and verified from 3D site geometry.'}</p>
-            )}
+            {renderNotes(currentNotes, combined?.current?.combined, cleanPhysicalCondition(milestone.notes) || 'Measured and verified from 3D site geometry.')}
           </div>
         </div>
       </div>
@@ -549,12 +579,11 @@ function FootageCard({ milestone, cameras, offlineCameras, isDemolition, onOpenC
         {offlineCameras.map((c) => (
           <figure key={c.camera_id}>
             <div className="relative aspect-video rounded-2xl overflow-hidden bg-ink">
-              <CameraOfflinePlaceholder cameraLabel={c.camera_label} date={milestone.date} detail={c.exclusion_detail} />
+              <CameraOfflinePlaceholder cameraLabel={c.camera_label} date={milestone.date} />
               <span className={tag}>{c.camera_label}</span>
             </div>
             <figcaption className="mt-2 text-xs text-muted">
               <b className="text-warn-ink">Camera offline</b>, left out of this reading
-              {c.exclusion_detail ? `, ${c.exclusion_detail}` : ''}
             </figcaption>
           </figure>
         ))}
@@ -673,7 +702,6 @@ function ReliabilityCard({ stats, zone, geometry }) {
 
 export default function InsightsView({ timeline, selectedDate, onSelectDate, onOpenCameras, zone = 'spidle' }) {
   const [mode, setMode] = useState('week');
-  const [refresh, setRefresh] = useState({ query: '', n: 0 });
 
   const milestones = timeline.data ? timeline.data.milestones : [];
   const dates = milestones.map((m) => m.date);
@@ -696,9 +724,7 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
   const query = start ? `start=${start}&end=${end}&compare=${mode}&zone=${encodeURIComponent(zone)}` : '';
   const insights = useRequest(query ? `/api/insights?${query}` : null);
   const baselines = useRequest(zone ? `/api/baselines?zone=${encodeURIComponent(zone)}` : '/api/baselines');
-  // Regenerate applies only to the period it was clicked for; `n` makes each click a new request
-  const forceRefresh = refresh.query === query ? `&refresh=true&n=${refresh.n}` : '';
-  const narrative = useRequest(query ? `/api/insights/narrative?${query}${forceRefresh}` : null);
+  const narrative = useRequest(query ? `/api/insights/narrative?${query}` : null);
 
   const milestone = milestones[weekIndex];
 
@@ -724,6 +750,15 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
   const milestoneCameras = milestone?.cameras || [];
   const liveCameras = milestoneCameras.filter((c) => c.status === 'ACTIVE' && !isBaseline(c));
   const offlineCameras = milestoneCameras.filter((c) => c.status !== 'ACTIVE');
+
+  // One AI-merged note per side, only for sites with more than one configured camera (Zone 1)
+  const hasMultipleCameras = milestoneCameras.filter((c) => !isBaseline(c)).length > 1;
+  const cameraBriefingQuery =
+    hasMultipleCameras && milestone
+      ? `zone=${encodeURIComponent(zone)}&current=${milestone.date}&compare=${mode}${refMilestone ? `&reference=${refMilestone.date}` : ''}`
+      : '';
+  const cameraBriefing = useRequest(cameraBriefingQuery ? `/api/insights/camera-briefing?${cameraBriefingQuery}` : null);
+
   const footageCameras = useMemo(() => {
     let active = milestoneCameras.filter((c) => c.status === 'ACTIVE');
     const baselineCams = baselines.data?.cameras || [];
@@ -770,7 +805,11 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
   if (timeline.loading) return <div className={`${CARD} text-sm text-muted`}>Loading timeline…</div>;
   if (timeline.error) return <ErrorBox title="Timeline unavailable" error={timeline.error} />;
 
-  const refLabel = refMilestone ? `Week ${refMilestone.week}, ${dayMonth(refMilestone.date)}` : null;
+  const refLabel = refMilestone
+    ? mode === 'month'
+      ? `a month earlier (Week ${refMilestone.week}, ${dayMonth(refMilestone.date)})`
+      : `Week ${refMilestone.week}, ${dayMonth(refMilestone.date)}`
+    : null;
   // Huntington: slab and footprint figures for this week (same source as InsightsPage)
   const strataRow = zone === 'huntington' ? HUNTINGTON_STRATA_METRICS[milestone?.week || 1] : null;
   const strata = strataRow ? { slab: strataRow.slab ?? 0, footprint: strataRow.footprint ?? 0 } : null;
@@ -789,7 +828,6 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
         months={months}
         monthEndDate={monthEndDate}
         refLabel={refLabel}
-        data={data}
         progress={zoneProgress(timeline.data)}
       />
 
@@ -809,7 +847,6 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
                 title={mode === 'month' ? `${monthLabel(month)} at a glance` : `Week ${milestone.week} at a glance`}
                 mode={mode}
                 narrative={narrative}
-                onRegenerate={() => setRefresh({ query, n: refresh.n + 1 })}
                 stats={data.stats}
                 compareText={compareText}
                 verdict={milestone.verdict}
@@ -829,8 +866,8 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
                 changeVsRef={changeVsRef}
                 scrapingPct={milestone.surface_scraped_pct ?? 0}
                 comparisons={comparisons}
-                multiCamera={liveCameras.length > 1}
                 geometry={milestone.geometry || insightMilestone?.geometry}
+                cameraBriefing={cameraBriefing}
               />
             </div>
           </div>
