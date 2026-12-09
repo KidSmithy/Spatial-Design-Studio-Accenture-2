@@ -386,8 +386,6 @@ function WhatChangedCard({ mode, zone, milestone, refMilestone, priorClearance, 
         )}
         <span className={`rounded-full px-3 py-1 text-xs font-bold ${changeVsRef < 0 ? 'bg-warn/15 text-warn-ink' : 'bg-canvas'}`}>{badge}</span>
       </CardHead>
-      {/* The Lead RTO's flags for this period (live from Supabase / Telegram); nothing when there are none */}
-      {flags}
       <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4 flex-1">
         <div className="rounded-2xl bg-canvas p-4">
           <p className="text-xs font-semibold text-muted">
@@ -451,6 +449,8 @@ function WhatChangedCard({ mode, zone, milestone, refMilestone, priorClearance, 
           </div>
         </div>
       </div>
+      {/* Lead RTO on site: on-site report and AI camera flags (live from Telegram); nothing when there are none */}
+      {flags}
     </section>
   );
 }
@@ -823,16 +823,6 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
 
       {data && milestone && (
         <>
-          {/* 0. Lead RTO on site: the on-site report and the AI camera flags (live from Telegram) */}
-          <OnSitePanel
-            zone={zone}
-            title={mode === 'month' ? monthLabel(month) : `Week ${milestone.week} · ${dayMonth(milestone.date)}`}
-            checked={milestones.filter((m) => m.site_check && periodDates.includes(m.date))}
-            rtoNeeded={rtoNeeded && periodDates.includes(rtoNeeded.date) ? rtoNeeded : null}
-            flags={siteFlags.data}
-            dates={periodDates}
-          />
-
           {/* 1. The answer first: summary and what changed */}
           <div className="grid grid-cols-12 gap-4">
             <div className="col-span-12 xl:col-span-5">
@@ -862,6 +852,16 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
                 comparisons={comparisons}
                 multiCamera={liveCameras.length > 1}
                 geometry={milestone.geometry || insightMilestone?.geometry}
+                flags={
+                  <OnSitePanel
+                    zone={zone}
+                    title={mode === 'month' ? monthLabel(month) : `Week ${milestone.week} · ${dayMonth(milestone.date)}`}
+                    checked={milestones.filter((m) => m.site_check && periodDates.includes(m.date))}
+                    rtoNeeded={rtoNeeded && periodDates.includes(rtoNeeded.date) ? rtoNeeded : null}
+                    flags={siteFlags.data}
+                    dates={periodDates}
+                  />
+                }
               />
             </div>
           </div>

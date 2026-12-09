@@ -104,9 +104,9 @@ function useClaimImpact(zone, month, key) {
 
 function SectionLabel({ children, count }) {
   return (
-    <p className="text-[13px] font-semibold text-muted">
+    <p className="text-xs font-semibold text-accent-ink">
       {children}
-      {count != null && <span className="ml-1.5 rounded-full bg-canvas px-2 py-0.5 text-xs text-muted-ink">{count}</span>}
+      {count != null && <span className="ml-1.5 rounded-full bg-accent/15 px-2 py-0.5 text-[11px] font-bold text-accent-ink">{count}</span>}
     </p>
   );
 }
@@ -116,7 +116,7 @@ function SiteCheckReport({ zone, week, date, check }) {
   const claim = useClaimImpact(zone, check.decision === 'disputed' ? date.slice(0, 7) : null, check.created_at);
   if (check.decision === 'verified') {
     return (
-      <div className="rounded-2xl border border-positive/30 bg-positive/5 p-4">
+      <div className="rounded-xl bg-accent/10 p-4">
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="rounded-full bg-positive/10 px-2 py-0.5 text-xs font-bold text-positive-ink">Verified on site</span>
           <span className="text-xs text-muted-ink">Week {week} · by Lead RTO · {dateTime(check.created_at)}</span>
@@ -129,7 +129,7 @@ function SiteCheckReport({ zone, week, date, check }) {
   }
   const drop = claim && claim.ai_total_sgd != null ? claim.total_sgd - claim.ai_total_sgd : null;
   return (
-    <div className="rounded-2xl border border-warn/40 bg-warn/5 p-4">
+    <div className="rounded-xl bg-accent/10 p-4">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="rounded-full bg-warn/15 px-2 py-0.5 text-xs font-bold text-warn-ink">Disputed on site</span>
         <span className="text-xs text-muted-ink">Week {week} · by Lead RTO · {dateTime(check.created_at)}</span>
@@ -148,7 +148,7 @@ function SiteCheckReport({ zone, week, date, check }) {
           <div className="flex gap-6">
             <div>
               <p className="text-xs text-muted">On site</p>
-              <p className="text-[28px] font-extrabold leading-tight tabular-nums text-warn-ink">{check.rto_value}%</p>
+              <p className="text-[28px] font-extrabold leading-tight tabular-nums text-accent-ink">{check.rto_value}%</p>
             </div>
             <div>
               <p className="text-xs text-muted">AI camera read</p>
@@ -212,28 +212,31 @@ export function OnSitePanel({ zone, title, checked, rtoNeeded, flags, dates }) {
     .sort((a, b) => b.week_date.localeCompare(a.week_date) || a.id - b.id);
   if (!checked.length && !rtoNeeded && !shown.length) return null;
   return (
-    <section aria-label="Lead RTO on site" className="rounded-[20px] bg-panel p-[22px]">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-[13px] font-semibold text-muted">Lead RTO on site</p>
-          <h2 className="mt-1 text-xl font-extrabold tracking-tight">{title}</h2>
-        </div>
+    <section aria-label="Lead RTO on site" className="mt-4 rounded-2xl border border-accent/15 bg-accent/5 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="flex items-center gap-1.5 text-xs font-semibold text-accent-ink">
+          <HardHat className="h-3.5 w-3.5" aria-hidden="true" />
+          Lead RTO on site · {title}
+        </p>
         <span className="flex items-center gap-1.5 text-xs text-muted" title="Updates every 15 seconds from the Lead RTO's Telegram bot">
-          <span className="h-1.5 w-1.5 rounded-full bg-positive" aria-hidden="true" />
+          <span className="h-1.5 w-1.5 rounded-full bg-accent" aria-hidden="true" />
           Live from Telegram
         </span>
       </div>
-      <div className="mt-4 grid grid-cols-1 gap-5 lg:grid-cols-12">
-        <div className="space-y-3 lg:col-span-7">
+      <div className="mt-3 grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="space-y-2 lg:col-span-7">
           <SectionLabel>On-site report</SectionLabel>
           {checked.map((m) => (
             <SiteCheckReport key={m.date} zone={zone} week={m.week} date={m.date} check={m.site_check} />
           ))}
           {!checked.length && rtoNeeded && (
-            <div className="flex gap-3 rounded-2xl border border-warn/40 bg-warn/5 p-4">
-              <HardHat className="mt-0.5 h-5 w-5 shrink-0 text-warn-ink" aria-hidden="true" />
+            <div className="flex gap-3 rounded-xl bg-accent/10 p-4">
+              <HardHat className="mt-0.5 h-5 w-5 shrink-0 text-accent-ink" aria-hidden="true" />
               <div className="text-sm">
-                <p className="font-bold text-warn-ink">Needs a Lead RTO on site · Week {rtoNeeded.week}</p>
+                <p className="font-bold text-accent-ink">
+                  Needs a Lead RTO on site · Week {rtoNeeded.week}
+                  <span className="ml-2 rounded-full bg-warn/15 px-2 py-0.5 text-xs font-bold text-warn-ink">Waiting</span>
+                </p>
                 <p className="mt-1 text-muted-ink">{rtoNeeded.reason}</p>
                 <p className="mt-2 text-xs text-muted">
                   Waiting for the Lead RTO's check in Telegram: confirm the AI's {rtoNeeded.value}% matches the site, or dispute it with a
