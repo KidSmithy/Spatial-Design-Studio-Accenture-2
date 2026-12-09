@@ -43,7 +43,6 @@ const SITE_MODELS = {
   huntington: ({ week, date }) => ({
     url: resolveBackendUrl(`/media/models/huntington/v8/week${week}.glb`),
     caption: `Blender model M${String(week).padStart(2, '0')}${date ? `, ${date}` : ''}`,
-    chip: 'Optical estimate, no LiDAR',
   }),
   // Zone 1 (civil) dual-camera stereo earthworks models (W01..W09), v3 minimalist maquette GLBs
   // on the #5 SAM 2.1 + Hybrid evolving AI boundary.

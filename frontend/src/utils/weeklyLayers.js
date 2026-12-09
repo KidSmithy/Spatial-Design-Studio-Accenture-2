@@ -1035,7 +1035,9 @@ export function buildMonthlyCutStack(pack, targetWeek, { cutawayTexture = null, 
   }
   const pitSize = pitBounds.getSize(new THREE.Vector3());
   const pitSpan = Math.max(pitSize.x, pitSize.z, 18);
-  const maxTotalLift = Math.min(7.5, Math.max(3.5, pitSpan * 0.18));
+  // Explode ceiling: at 100% the stack spreads by maxTotalLift in total.
+  // Raised from (7.5, 3.5, 0.18) so the monthly slab stacks pull apart further.
+  const maxTotalLift = Math.min(14.0, Math.max(6.5, pitSpan * 0.34));
   const labelAnchorX = pitBounds.max.x + 2.2;
 
   for (const { spec, geometry } of builtSlabs) {
@@ -1342,7 +1344,9 @@ export function buildMonthlyFillStack(pack, targetWeek, { cutawayTexture = null,
   }
   const pitSize = pitBounds.getSize(new THREE.Vector3());
   const pitSpan = Math.max(pitSize.x, pitSize.z, 18);
-  const maxTotalLift = Math.min(7.5, Math.max(3.5, pitSpan * 0.18));
+  // Explode ceiling: at 100% the stack spreads by maxTotalLift in total.
+  // Raised from (7.5, 3.5, 0.18) so the monthly slab stacks pull apart further.
+  const maxTotalLift = Math.min(14.0, Math.max(6.5, pitSpan * 0.34));
   const labelAnchorX = pitBounds.max.x + 2.2;
 
   for (const { spec, geometry } of builtSlabs) {
