@@ -190,6 +190,7 @@ def _claim_json(c) -> dict:
         "site_id": c.site_id, "month": c.month, "months": c.months,
         "period_start": c.start.date, "period_end": c.end.date, "start_week": c.start.week, "end_week": c.end.week,
         "in_progress": c.in_progress, "total_sgd": f.earned_this_month_sgd, "is_simulated": f.is_simulated,
+        "ai_total_sgd": c.ai_total,
         "tasks": [{k: getattr(t, k) for k in ("id", "label", "contract_price_sgd", "start_pct", "end_pct",
                                               "progress_pts", "earned_sgd", "dipped")} for t in f.tasks],
         "review": _review_json(c.review) if c.review else None,

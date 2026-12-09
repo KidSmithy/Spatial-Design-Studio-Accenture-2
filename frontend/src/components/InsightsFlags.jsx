@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { Camera, HardHat } from 'lucide-react';
 import { api } from '../api';
+import { formatSgd } from '../paymentModel';
 
+// "Lead RTO on site" on Insights (OnSitePanel): the Lead RTO's on-site report (site check with photo and
+// comment) beside the AI camera flags. Site checks come from /api/timeline (site_checks), flags from
+// /api/sites/{zone}/flags; both are written by the Telegram bot.
 // The Lead RTO's flags on the Insights trend card (real rows from Supabase: GET /api/sites/{zone}/flags).
 // A flag is placed on the weekly check with the same date (flag.week_date), so only flags on weeks the
 // timeline has are shown. Statuses set in the Telegram bot appear here within POLL_MS.
@@ -69,95 +74,189 @@ function reason(f) {
   return { resolved: f.resolution_note, deferred: f.defer_reason, disputed: f.dispute_reason }[f.status] || null;
 }
 
-/**
- * The Lead RTO's site check of this week (milestone.site_check from /api/timeline). Verified: one green line.
- * Disputed: the RTO's site assessment against the AI's reading, the reason and the photo. Nothing when unchecked.
- */
-export function SiteCheckStrip({ check, week }) {
-  if (!check) return null;
-  const when = shortDate(check.created_at);
+function dateTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime())
+    ? iso
+    : `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+const monthWord = (key) => new Date(`${key}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long' });
+
+/** The month's claim: total_sgd uses the site figure, ai_total_sgd the AI's reading (set when disputed). */
+function useClaimImpact(zone, month, key) {
+  const [claim, setClaim] = useState(null);
+  useEffect(() => {
+    let live = true;
+    setClaim(null);
+    if (!zone || !month || !key) return undefined;
+    api(`/api/sites/${encodeURIComponent(zone)}/claim?month=${month}`).then(
+      (c) => live && setClaim(c),
+      () => {},
+    );
+    return () => {
+      live = false;
+    };
+  }, [zone, month, key]);
+  return claim;
+}
+
+function SectionLabel({ children, count }) {
+  return (
+    <p className="text-[13px] font-semibold text-muted">
+      {children}
+      {count != null && <span className="ml-1.5 rounded-full bg-canvas px-2 py-0.5 text-xs text-muted-ink">{count}</span>}
+    </p>
+  );
+}
+
+/** One site check: verified (a green line) or disputed (photo, both figures, comment, payment change). */
+function SiteCheckReport({ zone, week, date, check }) {
+  const claim = useClaimImpact(zone, check.decision === 'disputed' ? date.slice(0, 7) : null, check.created_at);
   if (check.decision === 'verified') {
     return (
-      <div className="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl border border-positive/30 bg-positive/5 px-4 py-2.5 text-sm">
-        <span className="h-2 w-2 shrink-0 rounded-full bg-positive" aria-hidden="true" />
-        <span className="font-semibold text-ink">Site check</span>
-        <span className="rounded-full bg-positive/10 px-2 py-0.5 text-xs font-bold text-positive-ink">Verified on site</span>
-        <span className="text-xs text-muted-ink">
-          by Lead RTO · {when} · {check.metric_label} {check.ai_value}% matches the site
-        </span>
+      <div className="rounded-2xl border border-positive/30 bg-positive/5 p-4">
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          <span className="rounded-full bg-positive/10 px-2 py-0.5 text-xs font-bold text-positive-ink">Verified on site</span>
+          <span className="text-xs text-muted-ink">Week {week} · by Lead RTO · {dateTime(check.created_at)}</span>
+        </div>
+        <p className="mt-2 text-sm">
+          {check.metric_label} <span className="font-bold">{check.ai_value}%</span> matches what the Lead RTO saw on site.
+        </p>
       </div>
     );
   }
+  const drop = claim && claim.ai_total_sgd != null ? claim.total_sgd - claim.ai_total_sgd : null;
   return (
-    <div className="mt-4 flex gap-3 rounded-2xl border border-warn/40 bg-warn/5 px-4 py-3">
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-          <span className="h-2 w-2 shrink-0 rounded-full bg-warn" aria-hidden="true" />
-          <span className="font-semibold text-ink">Site check · Week {week}</span>
-          <span className="rounded-full bg-warn/15 px-2 py-0.5 text-xs font-bold text-warn-ink">Disputed on site</span>
-          <span className="text-xs text-muted-ink">by Lead RTO · {when}</span>
-        </div>
-        <p className="mt-1.5 pl-4 text-sm">
-          {check.metric_label}: <span className="font-bold">{check.rto_value}%</span>{' '}
-          <span className="text-muted">Lead RTO site assessment · AI read {check.ai_value}%</span>
-        </p>
-        {check.reason && <p className="mt-0.5 pl-4 text-xs italic text-muted-ink">“{check.reason}”</p>}
-        <p className="mt-1 pl-4 text-xs text-muted">This week's figures and the monthly claim use the site assessment.</p>
+    <div className="rounded-2xl border border-warn/40 bg-warn/5 p-4">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="rounded-full bg-warn/15 px-2 py-0.5 text-xs font-bold text-warn-ink">Disputed on site</span>
+        <span className="text-xs text-muted-ink">Week {week} · by Lead RTO · {dateTime(check.created_at)}</span>
       </div>
-      {check.photo_url && (
-        <a href={check.photo_url} target="_blank" rel="noreferrer" className="shrink-0" title="Open the site photo">
-          <img src={check.photo_url} alt="Site photo from the Lead RTO" className="h-20 w-28 rounded-xl object-cover" />
-        </a>
-      )}
+      <div className="mt-3 flex flex-col gap-4 sm:flex-row">
+        {check.photo_url ? (
+          <a href={check.photo_url} target="_blank" rel="noreferrer" className="shrink-0" title="Open the full photo">
+            <img src={check.photo_url} alt={`Lead RTO's site photo, Week ${week}`} className="h-40 w-full rounded-xl object-cover sm:w-56" />
+          </a>
+        ) : (
+          <div className="flex h-40 w-full shrink-0 items-center justify-center rounded-xl bg-canvas text-xs text-muted sm:w-56">
+            <Camera className="mr-1.5 h-4 w-4" aria-hidden="true" /> Photo unavailable
+          </div>
+        )}
+        <div className="min-w-0 flex-1 space-y-3">
+          <div className="flex gap-6">
+            <div>
+              <p className="text-xs text-muted">On site</p>
+              <p className="text-[28px] font-extrabold leading-tight tabular-nums text-warn-ink">{check.rto_value}%</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted">AI camera read</p>
+              <p className="text-[28px] font-extrabold leading-tight tabular-nums text-muted line-through decoration-2">{check.ai_value}%</p>
+            </div>
+          </div>
+          <p className="text-xs text-muted">{check.metric_label}</p>
+          {check.reason && <p className="rounded-xl bg-panel px-3 py-2 text-sm italic">“{check.reason}”</p>}
+          {drop != null && (
+            <p className="text-sm">
+              {monthWord(claim.month)} claim <span className="text-muted line-through">{formatSgd(claim.ai_total_sgd)}</span> →{' '}
+              <span className="font-bold">{formatSgd(claim.total_sgd)}</span>{' '}
+              <span className={`font-semibold ${drop < 0 ? 'text-critical' : 'text-positive-ink'}`}>
+                ({drop < 0 ? '−' : '+'}
+                {formatSgd(Math.abs(drop))})
+              </span>
+            </p>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
 
+/** One AI camera flag with its status and the Lead RTO's comment. */
+function AiFlag({ f, showWeek }) {
+  const s = STATUS[f.status] || STATUS.acknowledged;
+  const who = changedBy(f);
+  const note = reason(f);
+  return (
+    <li className="py-2.5">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+        <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: flagColor(f) }} aria-hidden="true" />
+        <span className="font-semibold text-ink">{TYPE_LABEL[f.type] || f.type}</span>
+        {showWeek && <span className="text-xs text-muted">{shortDate(f.week_date)}</span>}
+        <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${s.pill}`}>
+          {s.word}
+          {f.status === 'deferred' && f.deferred_until ? ` until ${shortDate(f.deferred_until)}` : ''}
+        </span>
+      </div>
+      <p className="mt-0.5 pl-4 text-xs text-muted">{f.message}</p>
+      {(note || who) && (
+        <p className="mt-1 pl-4 text-xs text-muted-ink">
+          {note && <span className="italic">“{note}” </span>}
+          {who && <span>{who}</span>}
+        </p>
+      )}
+    </li>
+  );
+}
+
 /**
- * Compact "Flagged issues" strip inside "What changed": one line per flag in this period. Renders
- * nothing when the period has no flags, so it takes no space. The full message is the row's tooltip.
+ * "Lead RTO on site", above the summary on Insights. Left: the on-site report for the period (a site check
+ * with photo and comment), or a call for the Lead RTO when the latest week needs one (rtoNeeded, from the
+ * Overview's rule in clearanceModel.js). Right: the AI camera flags in the period with the Lead RTO's status
+ * and comment. Renders nothing when the period has none of these.
  */
-export function FlagStrip({ flags, dates }) {
+export function OnSitePanel({ zone, title, checked, rtoNeeded, flags, dates }) {
   const shown = flags
     .filter((f) => dates.includes(f.week_date))
     .sort((a, b) => b.week_date.localeCompare(a.week_date) || a.id - b.id);
-  if (shown.length === 0) return null;
+  if (!checked.length && !rtoNeeded && !shown.length) return null;
   return (
-    <div className="mt-4 rounded-2xl border border-line px-4 py-2" aria-label="Flagged issues">
-      <div className="flex items-center justify-between gap-3 text-xs">
-        <span className="font-semibold text-muted">Flagged issues</span>
-        <span className="flex items-center gap-1.5 text-muted" title="Updates every 15 seconds from the Lead RTO's Telegram bot">
+    <section aria-label="Lead RTO on site" className="rounded-[20px] bg-panel p-[22px]">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-[13px] font-semibold text-muted">Lead RTO on site</p>
+          <h2 className="mt-1 text-xl font-extrabold tracking-tight">{title}</h2>
+        </div>
+        <span className="flex items-center gap-1.5 text-xs text-muted" title="Updates every 15 seconds from the Lead RTO's Telegram bot">
           <span className="h-1.5 w-1.5 rounded-full bg-positive" aria-hidden="true" />
           Live from Telegram
         </span>
       </div>
-      <ul className="divide-y divide-line">
-        {shown.map((f) => {
-          const s = STATUS[f.status] || STATUS.acknowledged;
-          const who = changedBy(f);
-          const note = reason(f);
-          return (
-            <li key={f.id} className="py-2">
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: flagColor(f) }} aria-hidden="true" />
-                <span className="font-semibold text-ink">{TYPE_LABEL[f.type] || f.type}</span>
-                <span className="text-xs text-muted">#{f.id}</span>
-                <span className={`rounded-full px-2 py-0.5 text-xs font-bold ${s.pill}`}>
-                  {s.word}
-                  {f.status === 'deferred' && f.deferred_until ? ` until ${shortDate(f.deferred_until)}` : ''}
-                </span>
-                {who && <span className="text-xs text-muted-ink">{who}</span>}
-                {note && <span className="min-w-0 truncate text-xs italic text-muted-ink">“{note}”</span>}
+      <div className="mt-4 grid grid-cols-1 gap-5 lg:grid-cols-12">
+        <div className="space-y-3 lg:col-span-7">
+          <SectionLabel>On-site report</SectionLabel>
+          {checked.map((m) => (
+            <SiteCheckReport key={m.date} zone={zone} week={m.week} date={m.date} check={m.site_check} />
+          ))}
+          {!checked.length && rtoNeeded && (
+            <div className="flex gap-3 rounded-2xl border border-warn/40 bg-warn/5 p-4">
+              <HardHat className="mt-0.5 h-5 w-5 shrink-0 text-warn-ink" aria-hidden="true" />
+              <div className="text-sm">
+                <p className="font-bold text-warn-ink">Needs a Lead RTO on site · Week {rtoNeeded.week}</p>
+                <p className="mt-1 text-muted-ink">{rtoNeeded.reason}</p>
+                <p className="mt-2 text-xs text-muted">
+                  Waiting for the Lead RTO's check in Telegram: confirm the AI's {rtoNeeded.value}% matches the site, or dispute it with a
+                  photo and a comment.
+                </p>
               </div>
-              {/* What the system measured (e.g. the confidence and its main reason); one line, full text on hover */}
-              <p className="mt-0.5 truncate pl-4 text-xs text-muted" title={f.message}>
-                {f.message}
-              </p>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
+            </div>
+          )}
+          {!checked.length && !rtoNeeded && <p className="text-sm text-muted">No on-site report for this period.</p>}
+        </div>
+        <div className="lg:col-span-5">
+          <SectionLabel count={shown.length}>AI camera flags</SectionLabel>
+          {shown.length ? (
+            <ul className="mt-1 divide-y divide-line">
+              {shown.map((f) => (
+                <AiFlag key={f.id} f={f} showWeek={dates.length > 1} />
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-sm text-muted">No AI flags for this period.</p>
+          )}
+        </div>
+      </div>
+    </section>
   );
 }
-

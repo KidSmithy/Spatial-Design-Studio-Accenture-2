@@ -242,6 +242,8 @@ class ClaimOut(BaseModel):
     in_progress: bool
     total_sgd: int
     is_simulated: bool
+    ai_total_sgd: Optional[int] = Field(None, description="The total on the AI's readings, when a Lead RTO "
+                                                           "site check disputed a scan in this claim")
     tasks: List[ClaimTaskOut]
     review: Optional[ClaimReviewOut] = Field(None, description="The current decision (latest review)")
     changed_since_review: bool = Field(description="New scans changed the total since the latest review")

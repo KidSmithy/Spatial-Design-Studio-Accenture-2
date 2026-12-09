@@ -102,6 +102,12 @@ class Claim:
     in_progress: bool               # latest month whose last scan is before the month's last day
     financials: MonthlyFinancials
     reviews: List[dict] = field(default_factory=list)   # newest first
+    # The same claim on the AI's own readings, set only when a Lead RTO site check disputed the start or end scan
+    ai_financials: Optional[MonthlyFinancials] = None
+
+    @property
+    def ai_total(self) -> Optional[int]:
+        return self.ai_financials.earned_this_month_sgd if self.ai_financials else None
 
     @property
     def total(self) -> int:
@@ -116,6 +122,21 @@ class Claim:
     def changed_since_review(self) -> bool:
         r = self.review
         return r is not None and abs(float(r["amount_sgd"]) - self.total) >= 1
+
+
+class _AiReading:
+    """A scan as the AI read it: a disputed site check replaced clearance_percent and kept the AI's value."""
+    def __init__(self, m):
+        self._m = m
+
+    def __getattr__(self, name):
+        if name == "clearance_percent":
+            return self._m.ai_clearance_percent
+        return getattr(self._m, name)
+
+
+def _site_assessed(m) -> bool:
+    return getattr(m, "ai_clearance_percent", None) is not None
 
 
 def _last_day(month: str) -> str:
@@ -153,6 +174,10 @@ class ClaimService:
             in_progress=month == months[-1] and end.date < _last_day(month),
             financials=compute_monthly_financials(site_id, start, end, month),
             reviews=self.store.list_claim_reviews(site_id, month),
+            ai_financials=(compute_monthly_financials(
+                site_id, _AiReading(start) if _site_assessed(start) else start,
+                _AiReading(end) if _site_assessed(end) else end, month)
+                if _site_assessed(start) or _site_assessed(end) else None),
         )
 
     def review(self, site_id: str, month: str, decision: str, actor_name: str, source: str,

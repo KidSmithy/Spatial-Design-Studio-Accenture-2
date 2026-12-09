@@ -484,3 +484,16 @@ def test_dispute_replaces_only_that_weeks_figure_on_the_timeline():
     assert w11.site_check["photo_url"].startswith("https://signed")
     assert (w10.clearance_percent, w10.ai_clearance_percent, w10.site_check) == (93.0, None, None)   # earlier weeks untouched
     assert tl.milestones[1].clearance_percent == 96.0                              # the source is never changed
+
+
+def test_claim_keeps_the_ai_total_when_a_site_check_disputed_a_scan():
+    """A disputed site check replaces the end scan's progress; the claim also gives the total on the AI's reading."""
+    store = demo_store()
+    end = SimpleNamespace(week=3, date="2026-12-08", clearance_percent=40, ai_clearance_percent=50,
+                          surface_scraped_pct=25)
+    scans = [scan(2, "2026-11-30", 30, 20), end]
+    c = ClaimService(store, scans=lambda site_id: scans).claim("demo")
+    assert c.ai_total is not None and c.ai_total > c.total
+    plain = ClaimService(store, scans=lambda site_id: [scan(2, "2026-11-30", 30, 20), scan(3, "2026-12-08", 50, 25)])
+    assert plain.claim("demo").ai_total is None
+    assert plain.claim("demo").total == c.ai_total
