@@ -1,4 +1,4 @@
-"""Unit tests for Pass/Fail Format Guardrails, Monthly Financials, Deterministic Headlines & Repair Loop."""
+"""Unit tests for Pass/Fail Format Guardrails, Deterministic Headlines & Repair Loop."""
 import asyncio
 from unittest.mock import AsyncMock, patch
 
@@ -22,7 +22,6 @@ from backend.services.format_guardrail import (
     check_scene_observation,
     normalize_text,
 )
-from backend.services.insights_service import compute_monthly_financials
 from backend.services.narrative_service import narrative_service
 
 
@@ -71,18 +70,34 @@ def test_executive_briefing_guardrail_week_and_month():
         ],
     )
     assert check_executive_briefing(good_week, domain="groundworks", compare="week").passed is True
+    # Month uses the same 3 operational slots, so the same briefing is valid in month mode
+    assert check_executive_briefing(good_week, domain="groundworks", compare="month").passed is True
 
+    # A FINANCIAL slot is no longer part of the contract
     bad_month = ExecutiveBriefing(
         headline="Month headline.",
         key_changes=[
             CategorizedChange(category="EXCAVATION", text="Monthly cut advanced cleanly."),
             CategorizedChange(category="SITE STATUS", text="Pit area reached 56.2%."),
-            CategorizedChange(category="FINANCIAL", text="Monthly claim increased significantly without citing currency."),
+            CategorizedChange(category="FINANCIAL", text="Monthly claim totals S$974,400."),
         ],
     )
     res = check_executive_briefing(bad_month, domain="groundworks", compare="month")
     assert res.passed is False
-    assert any("S$" in v for v in res.violations)
+    assert any("categories must be" in v for v in res.violations)
+
+    # Money is rejected even when the slots are correct
+    money_month = ExecutiveBriefing(
+        headline="Month headline.",
+        key_changes=[
+            CategorizedChange(category="EXCAVATION", text="Monthly cut advanced cleanly."),
+            CategorizedChange(category="SITE STATUS", text="Pit area reached 56.2%."),
+            CategorizedChange(category="MONITORING", text="Claim totals S$974,400 this month."),
+        ],
+    )
+    res_money = check_executive_briefing(money_month, domain="groundworks", compare="month")
+    assert res_money.passed is False
+    assert any("must not mention money" in v for v in res_money.violations)
 
 
 def _milestone(week: int, date: str, pct: float, sec: float) -> MilestoneItem:
@@ -99,24 +114,6 @@ def _milestone(week: int, date: str, pct: float, sec: float) -> MilestoneItem:
         notes="",
         cameras=[],
     )
-
-
-def test_monthly_financials_matches_overview_model():
-    start = _milestone(5, "2026-01-29", 28.8, 0.0)
-    end = _milestone(9, "2026-02-26", 100.0, 96.2)
-    fin = compute_monthly_financials("cambridge", start, end, "2026-02")
-    assert fin.contract_total_sgd == 1_200_000
-    assert fin.is_simulated is False
-    # (100 - 28.8)% * 720,000 + (96.2 - 0)% * 480,000 = 512,640 + 461,760 = 974,400
-    assert fin.earned_this_month_sgd == 974_400
-    assert fin.cumulative_earned_sgd == 1_181_760
-    assert fin.remaining_contract_sgd == 18_240
-
-    # Civil is simulated
-    c_fin = compute_monthly_financials("civil", _milestone(1, "2025-10-08", 0.0, 0.0), _milestone(4, "2025-10-29", 64.4, 56.6), "2025-10")
-    assert c_fin.is_simulated is True
-    assert c_fin.contract_total_sgd == 1_200_000
-    assert c_fin.earned_this_month_sgd == round(0.644 * 850_000) + round(0.566 * 350_000)
 
 
 def test_deterministic_headlines_week_and_month():
@@ -150,23 +147,22 @@ def test_deterministic_headlines_week_and_month():
     assert h_wk == "Demolition reached 67.6% (+45.0%) on 22 Oct 2025 — 1,247 m³ removed, 597 m³ standing."
     assert h_wk.count("67.6%") == 1
 
-    fin = compute_monthly_financials("spidle", _milestone(1, "2025-10-01", 0.0, 0.0), _milestone(5, "2025-10-29", 91.9, 91.9), "2025-10")
     spidle_month = spidle_week.model_copy(update={
         "compare": "month",
-        "monthly_financials": fin,
+        "label": "October 2025",
         "stats": spidle_week.stats.model_copy(update={"end_clearance_percent": 91.9, "clearance_change": 91.9}),
     })
     h_mo = build_deterministic_headline(spidle_month)
-    assert "October 2025" in h_mo
-    assert f"S${fin.earned_this_month_sgd:,} earned this month" in h_mo
+    assert "in October 2025" in h_mo
+    assert "91.9%" in h_mo
+    assert "1,247 m³ removed" in h_mo
+    assert "S$" not in h_mo  # money is not part of the narrative headline
 
 
 def test_narrative_guardrail_triggers_one_shot_repair():
-    fin = compute_monthly_financials("civil", _milestone(1, "2025-10-08", 0.0, 0.0), _milestone(4, "2025-10-29", 64.4, 56.6), "2025-10")
     resp = InsightsResponse(
         start="2025-10-01", end="2025-10-31", label="October 2025",
         site_work_type=SITE_WORK_GROUND_WORKS, zone="civil", compare="month",
-        monthly_financials=fin,
         stats=InsightStats(
             milestones=4, start_clearance_percent=0.0, end_clearance_percent=64.4, clearance_change=64.4,
             end_surface_scraped_pct=56.6, trees_boxed=1, disputes=0, occluded_readings=0,
@@ -187,10 +183,10 @@ def test_narrative_guardrail_triggers_one_shot_repair():
             )
         exec_calls.append(label)
         if len(exec_calls) == 1:
-            # First attempt fails guardrail (wrong categories + missing S$)
+            # First attempt fails guardrail (wrong categories)
             return ExecutiveBriefing(
                 headline="Bad",
-                key_changes=[CategorizedChange(category="WRONG", text="Missing financial slot.")],
+                key_changes=[CategorizedChange(category="WRONG", text="Missing the operational slots.")],
             )
         # Second attempt (repair pass) passes guardrail
         return ExecutiveBriefing(
@@ -198,7 +194,7 @@ def test_narrative_guardrail_triggers_one_shot_repair():
             key_changes=[
                 CategorizedChange(category="EXCAVATION", text="Bulk excavation reached 64.4% in October 2025."),
                 CategorizedChange(category="SITE STATUS", text="Active pit footprint expanded to 56.6% of site area."),
-                CategorizedChange(category="FINANCIAL", text=f"Monthly claim totals S${fin.earned_this_month_sgd:,} of S$1,200,000 contract."),
+                CategorizedChange(category="MONITORING", text="Two excavators worked the pit all month with a clear Camera 1 view."),
             ],
         )
 
@@ -212,5 +208,6 @@ def test_narrative_guardrail_triggers_one_shot_repair():
 
     assert len(exec_calls) == 2
     assert exec_calls[1].endswith("_repair")
-    assert [c.category for c in out.executive.key_changes] == ["EXCAVATION", "SITE STATUS", "FINANCIAL"]
-    assert f"S${fin.earned_this_month_sgd:,}" in out.headline
+    assert [c.category for c in out.executive.key_changes] == ["EXCAVATION", "SITE STATUS", "MONITORING"]
+    assert "in October 2025" in out.headline
+    assert "S$" not in out.headline

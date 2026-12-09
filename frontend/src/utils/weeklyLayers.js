@@ -212,7 +212,11 @@ function removeDiagonalPinches(mask, pitCells, nr, nc) {
  * Pure, unit-testable computation of zero-overlap cumulative excavation layers for `targetWeek` (1-based).
  * Guarantees C_1 >= C_2 >= ... >= C_N === Z_N at every grid vertex.
  */
-export function computeCumulativeEnvelopeLayers(pack, targetWeek, { minCellHeight = 0.03, minVolM3 = 5.0 } = {}) {
+export function computeCumulativeEnvelopeLayers(
+  pack,
+  targetWeek,
+  { minCellHeight = 0.03, minVolM3 = 5.0, grouping = 'monthly', weeksPerMonth = 4 } = {}
+) {
   const N = Math.min(Math.max(1, Number(targetWeek) || 1), pack.heights.length);
   if (N <= 1) return [];
 
@@ -237,10 +241,53 @@ export function computeCumulativeEnvelopeLayers(pack, targetWeek, { minCellHeigh
     C.push(ck);
   }
 
+  // Define slab slices based on grouping: monthly (e.g. Weeks 1-4, 5-8) vs weekly (W02..WN)
+  const slices = [];
+  if (grouping === 'monthly') {
+    const totalMonths = Math.ceil((N - 1) / weeksPerMonth);
+    for (let m = 0; m < totalMonths; m += 1) {
+      const startW = m * weeksPerMonth + 1; // 1-based (1, 5, 9...)
+      const endW = Math.min((m + 1) * weeksPerMonth, N); // 1-based (4, 8, 11...)
+      if (endW <= startW && startW > 1) continue;
+
+      const upperIdx = m === 0 ? 0 : m * weeksPerMonth - 1;
+      const lowerIdx = endW - 1;
+      if (lowerIdx <= upperIdx) continue;
+
+      slices.push({
+        id: `M${String(m + 1).padStart(2, '0')}`,
+        key: `M${String(m + 1).padStart(2, '0')}`,
+        month: m + 1,
+        startWeek: startW,
+        endWeek: endW,
+        topPhotoWeek: upperIdx,
+        code: `Month ${m + 1} (W${String(startW).padStart(2, '0')}–W${String(endW).padStart(2, '0')})`,
+        shortCode: `Month ${m + 1} (W${startW}–W${endW})`,
+        date: weekDates[lowerIdx] || '',
+        zUpper: C[upperIdx],
+        zLower: C[lowerIdx],
+        week: endW,
+      });
+    }
+  } else {
+    for (let k = 1; k < N; k += 1) {
+      slices.push({
+        id: `W${String(k + 1).padStart(2, '0')}`,
+        key: k + 1,
+        week: k + 1,
+        topPhotoWeek: k,
+        code: weekCodes[k] || `W${String(k + 1).padStart(2, '0')}`,
+        shortCode: weekCodes[k] || `W${String(k + 1).padStart(2, '0')}`,
+        date: weekDates[k] || '',
+        zUpper: C[k - 1],
+        zLower: C[k],
+      });
+    }
+  }
+
   const layers = [];
-  for (let k = 1; k < N; k += 1) {
-    const zUpper = C[k - 1];
-    const zLower = C[k];
+  for (const s of slices) {
+    const { zUpper, zLower } = s;
     const active = new Uint8Array(nr * nc);
     let rawCount = 0;
 
@@ -321,13 +368,8 @@ export function computeCumulativeEnvelopeLayers(pack, targetWeek, { minCellHeigh
     if (volM3 < minVolM3 || activeCells === 0) continue;
 
     layers.push({
-      week: k + 1, // 1-based week number (2..N)
-      topPhotoWeek: k, // Historical CCTV photo from week k-1 (right before week k dug it!)
-      code: weekCodes[k] || `W${String(k + 1).padStart(2, '0')}`,
-      date: weekDates[k] || '',
+      ...s,
       active,
-      zUpper,
-      zLower,
       volumeM3: Math.round(volM3),
       avgThickM: sumThick / activeCells,
       activeCells,
@@ -594,8 +636,8 @@ function makeWeekCalloutSprite(text) {
 /**
  * Builds the interactive Three.js stacked/exploded weekly layer group for `targetWeek`.
  */
-export function buildWeeklyLayerStack(pack, targetWeek, { cutawayTexture = null, terrainBounds = null } = {}) {
-  const specs = computeCumulativeEnvelopeLayers(pack, targetWeek);
+export function buildWeeklyLayerStack(pack, targetWeek, { cutawayTexture = null, terrainBounds = null, grouping = 'monthly' } = {}) {
+  const specs = computeCumulativeEnvelopeLayers(pack, targetWeek, { grouping });
   const rootGroup = new THREE.Group();
   rootGroup.name = 'ThreeJS_WeeklyLayersStack';
   rootGroup.visible = false;
@@ -676,7 +718,7 @@ export function buildWeeklyLayerStack(pack, targetWeek, { cutawayTexture = null,
     ownedMaterials.push(leaderMat);
     labelGroup.add(new THREE.Line(leaderGeom, leaderMat));
 
-    const { sprite, tex, mat } = makeWeekCalloutSprite(`${spec.code} · ${spec.volumeM3.toLocaleString()} m³`);
+    const { sprite, tex, mat } = makeWeekCalloutSprite(`${spec.shortCode || spec.code} · ${spec.volumeM3.toLocaleString()} m³`);
     sprite.position.set(labelAnchorX, midY, midZ);
     ownedTextures.push(tex);
     ownedMaterials.push(mat);
@@ -686,8 +728,10 @@ export function buildWeeklyLayerStack(pack, targetWeek, { cutawayTexture = null,
     rootGroup.add(layerRoot);
 
     layerItems.push({
+      key: spec.key || spec.week,
       week: spec.week,
       code: spec.code,
+      shortCode: spec.shortCode || spec.code,
       date: spec.date,
       volumeM3: spec.volumeM3,
       avgThickM: spec.avgThickM,
@@ -708,7 +752,8 @@ export function buildWeeklyLayerStack(pack, targetWeek, { cutawayTexture = null,
     const visibleLayers = [];
 
     for (const item of layerItems) {
-      const vis = Boolean(enabled) && !hiddenWeeks[item.week];
+      const isHidden = hiddenWeeks[item.key] || hiddenWeeks[item.week] || hiddenWeeks[item.code];
+      const vis = Boolean(enabled) && !isHidden;
       item.visible = vis;
       item.root.visible = vis;
       if (vis) visibleLayers.push(item);
@@ -743,8 +788,10 @@ export function buildWeeklyLayerStack(pack, targetWeek, { cutawayTexture = null,
     group: rootGroup,
     layers: layerItems,
     summary: layerItems.map((l) => ({
+      key: l.key,
       week: l.week,
       code: l.code,
+      shortCode: l.shortCode,
       date: l.date,
       volumeM3: l.volumeM3,
     })),

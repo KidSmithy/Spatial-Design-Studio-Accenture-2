@@ -3,9 +3,9 @@ import * as THREE from 'three';
 /**
  * Pure Three.js 3D CAD Vertical Double-Arrow (↕) Thickness Bar
  * ------------------------------------------------------------
- * Displayed exclusively in Weekly Cut or Weekly Fill focus mode beside the
+ * Displayed in Monthly Cut or Weekly Fill focus mode beside the
  * isolated solid earth chunk, showing exact Max, Average, and Min thickness
- * (meters removed or added this week) at 1:1 3D physical scale.
+ * (meters removed or added) at 1:1 3D physical scale.
  */
 
 function makeLabelSprite(

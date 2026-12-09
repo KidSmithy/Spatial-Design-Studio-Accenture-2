@@ -135,16 +135,13 @@ def test_domain_split_narrative_routing():
                 caveats=[],
             )
         is_dem = "demolition" in system_instruction.lower()
-        is_month = "FINANCIAL" in system_instruction
         c1 = "DEMOLITION" if is_dem else "EXCAVATION"
-        c3 = "FINANCIAL" if is_month else "MONITORING"
-        t3 = "Monthly claim totals S$500,000 with S$700,000 remaining." if is_month else "Single camera unobstructed."
         return ExecutiveBriefing(
             headline="Exec headline.",
             key_changes=[
                 CategorizedChange(category=c1, text="Primary physical work advanced cleanly."),
                 CategorizedChange(category="SITE STATUS", text="Site footprint matches 3D geometry."),
-                CategorizedChange(category=c3, text=t3),
+                CategorizedChange(category="MONITORING", text="Single camera unobstructed."),
             ],
             action_items=[],
             disclaimers=[],

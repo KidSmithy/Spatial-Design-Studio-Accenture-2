@@ -8,7 +8,7 @@ import { api, resolveBackendUrl } from '../api';
 const WEEKS = 11;
 const MAX_GAUGE_DEPTH_M = 8;
 const GAUGE_TICKS = [0, 2, 4, 6, 8];
-const modelUrl = (week) => resolveBackendUrl(`/media/models/huntington/v6/week${week}.glb`);
+const modelUrl = (week) => resolveBackendUrl(`/media/models/huntington/v7/week${week}.glb`);
 // The same fixed camera for every model, so both panes are framed identically and can be compared by eye.
 // All 11 models share one site footprint (42.4 x 43.4 m), centred here.
 const CAMERA_ORBIT = '35deg 65deg 95m';
@@ -248,7 +248,7 @@ export default function HuntingtonStageViewer({ milestoneDate, milestoneWeek, mi
           <h3 className="text-xs font-mono font-semibold text-ink uppercase tracking-wider">Earthworks Stage Model</h3>
         </div>
         <span className="text-[11px] font-mono text-muted">
-          Drag to rotate, scroll to zoom. Interior pole marks 2m depth ticks; use the 3D Model viewer below to inspect Weekly Cut / Fill.
+          Drag to rotate, scroll to zoom. Interior pole marks 2m depth ticks; use the 3D Model viewer below to inspect Monthly Cut / Fill.
         </span>
       </div>
 

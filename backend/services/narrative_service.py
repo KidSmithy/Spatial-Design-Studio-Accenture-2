@@ -3,9 +3,12 @@ Domain- & Period-Split Direct Google GenAI Narrative & Volumetric Q&A Service (Z
 
 Implements a clean 2 domains × 2 periods matrix of 4 separate functions & prompt pairs:
   1. `narrate_demolition_weekly`   (Zones 2 & 3, Week)  — Operational: DEMOLITION | SITE STATUS | MONITORING
-  2. `narrate_demolition_monthly`  (Zones 2 & 3, Month) — Financial:   DEMOLITION | SITE STATUS | FINANCIAL
+  2. `narrate_demolition_monthly`  (Zones 2 & 3, Month) — Operational: DEMOLITION | SITE STATUS | MONITORING
   3. `narrate_groundworks_weekly`  (Zones 1 & 4, Week)  — Operational: EXCAVATION | SITE STATUS | MONITORING
-  4. `narrate_groundworks_monthly` (Zones 1 & 4, Month) — Financial:   EXCAVATION | SITE STATUS | FINANCIAL
+  4. `narrate_groundworks_monthly` (Zones 1 & 4, Month) — Operational: EXCAVATION | SITE STATUS | MONITORING
+
+Money is deliberately absent: the monthly contract claim lives in the Overview payment panel, so the
+narrative only ever describes measured physical work. Week and month share the same 3 slots.
 
 Every ExecutiveBriefing passes through `format_guardrail.check_executive_briefing` with 1 automatic
 targeted repair pass on failure, and uses `build_deterministic_headline(data)` for zero-drift headlines.
@@ -37,7 +40,6 @@ from backend.services.format_guardrail import (
     check_executive_briefing,
     expected_slots,
     format_date_human,
-    format_sgd,
     normalize_executive_briefing,
     normalize_text,
 )
@@ -47,7 +49,7 @@ from backend.services.volumetric_service import VolumetricsNotBuilt, get_volumet
 
 logger = logging.getLogger(__name__)
 
-CACHE_VERSION = "v3_aligned_"
+CACHE_VERSION = "v4_operational_month_"
 NARRATIVE_DIR = Path("insights")
 
 M = TypeVar("M", bound=BaseModel)
@@ -109,20 +111,21 @@ DEMOLITION_WEEKLY_EXECUTIVE_INSTRUCTION = (
 )
 
 DEMOLITION_MONTHLY_NARRATIVE_INSTRUCTION = (
-    "You write a monthly executive & financial demolition briefing for a project director (Spidle Hall or Cambridge Hall). "
-    "Combine the month's 3D STL structural teardown progress with the exact Monthly Contract Financials supplied in SGD (S$). "
-    "Note that figures are contractor claim recommendations subject to Quantity Surveyor (QS) certification. "
-    "Use demolition terminology, Unicode units (m³, m²), and human dates ('22 Oct 2025'). Quote all S$ and % figures strictly as supplied."
+    "You write a monthly operational demolition briefing for a project director (Spidle Hall or Cambridge Hall). "
+    "Summarise the month's 3D STL structural teardown progress, the month-end rubble state, and what the cameras observed. "
+    "Use demolition terminology (structural teardown, standing envelope m³, rubble piles, graded pad) and Unicode units (m³, m²). "
+    "Never mention contract, money or payment figures, or earthworks terms ('surface scraped', 'subgrade', 'concrete slab'). "
+    "Quote dates as '22 Oct 2025' and numbers strictly as supplied."
 )
 
 DEMOLITION_MONTHLY_EXECUTIVE_INSTRUCTION = (
-    "You write a monthly executive & financial demolition card from the supplied facts.\n"
+    "You write a monthly operational demolition card from the supplied facts.\n"
     "STRICT FORMAT RULES (checked by an automated Pass/Fail guardrail):\n"
     "- `key_changes`: EXACTLY 3 items in this EXACT category order:\n"
     "  1. `DEMOLITION` — 1 crisp sentence (<= 20 words) summarizing monthly structural teardown % and m³ removed.\n"
-    "  2. `SITE STATUS` — 1 crisp sentence (<= 20 words) on month-end rubble and site clearing status.\n"
-    "  3. `FINANCIAL` — 1 crisp sentence (<= 20 words) citing exact S$ earned this month, cumulative earned, and remaining contract balance.\n"
-    "- Use Unicode m³ / m², human dates ('22 Oct 2025'), and exact S$ formatting. Never use earthworks terms or invent figures."
+    "  2. `SITE STATUS` — 1 crisp sentence (<= 20 words) on month-end rubble volume and site clearing status.\n"
+    "  3. `MONITORING` — 1 crisp sentence (<= 20 words) on active plant or camera visibility in the month's last week.\n"
+    "- Use Unicode m³ / m² and human dates ('22 Oct 2025'). Never use earthworks terms, money figures, or invent numbers."
 )
 
 GROUNDWORKS_WEEKLY_NARRATIVE_INSTRUCTION = (
@@ -145,21 +148,22 @@ GROUNDWORKS_WEEKLY_EXECUTIVE_INSTRUCTION = (
 )
 
 GROUNDWORKS_MONTHLY_NARRATIVE_INSTRUCTION = (
-    "You write a monthly executive & financial groundworks / soilworks briefing for a project director "
+    "You write a monthly operational groundworks / soilworks briefing for a project director "
     "(Civil Clearance & Earthworks or Huntington Apartments). "
-    "Combine the month's Optical DEM excavation & substructure progress with the exact Monthly Contract Financials supplied in SGD (S$). "
-    "Explicitly note simulated contract pricing (where flagged), Optical DEM (No LiDAR), and QS certification caveats. "
-    "Use groundworks terminology, Unicode units (m³, m²), and human dates ('22 Oct 2025')."
+    "Summarise the month's Optical DEM excavation & substructure progress, the month-end site state, and what the cameras observed. "
+    "Note that figures come from Optical DEM (No site LiDAR) and are estimates. "
+    "Use groundworks terminology, Unicode units (m³, m²), and human dates ('22 Oct 2025'). "
+    "Never mention contract, money or payment figures, or building-demolition terms ('teardown', 'pre-demolition')."
 )
 
 GROUNDWORKS_MONTHLY_EXECUTIVE_INSTRUCTION = (
-    "You write a monthly executive & financial groundworks / soilworks card from the supplied facts.\n"
+    "You write a monthly operational groundworks / soilworks card from the supplied facts.\n"
     "STRICT FORMAT RULES (checked by an automated Pass/Fail guardrail):\n"
     "- `key_changes`: EXACTLY 3 items in this EXACT category order:\n"
     "  1. `EXCAVATION` — 1 crisp sentence (<= 20 words) summarizing monthly excavation/substructure progress and cut m³.\n"
     "  2. `SITE STATUS` — 1 crisp sentence (<= 20 words) on month-end active pit area, strata, or cured concrete slab %.\n"
-    "  3. `FINANCIAL` — 1 crisp sentence (<= 20 words) citing exact S$ earned this month, cumulative earned, and remaining contract balance.\n"
-    "- Use Unicode m³ / m², human dates ('22 Oct 2025'), and exact S$ formatting. Never use demolition terms or invent figures."
+    "  3. `MONITORING` — 1 crisp sentence (<= 20 words) on active plant, protected trees, or camera visibility in the month's last week.\n"
+    "- Use Unicode m³ / m² and human dates ('22 Oct 2025'). Never use demolition terms, money figures, or invent numbers."
 )
 
 VOLUMETRIC_QA_INSTRUCTION = (
@@ -174,7 +178,7 @@ VOLUMETRIC_QA_INSTRUCTION = (
 
 
 # ---------------------------------------------------------------------------
-# Domain-Specific Fact Formatters (Weekly vs. Monthly Financial Block)
+# Domain-Specific Fact Formatters (weekly and monthly use the same physical facts)
 # ---------------------------------------------------------------------------
 
 def _is_demolition(data: InsightsResponse) -> bool:
@@ -186,27 +190,6 @@ def _is_demolition(data: InsightsResponse) -> bool:
         any(k in (f.camera_id or "").lower() for k in ("cambridge", "spidle") for f in m.frames)
         for m in data.milestones
     )
-
-
-def _financial_facts_lines(data: InsightsResponse) -> list[str]:
-    fin = data.monthly_financials
-    if data.compare != "month" or fin is None:
-        return []
-    sim_note = " (simulated contract prices)" if fin.is_simulated else ""
-    lines = [
-        "",
-        f"Monthly Contract Financials ({fin.month_label}{sim_note}):",
-        f"- Earned this month: {format_sgd(fin.earned_this_month_sgd)}",
-        f"- Cumulative earned to date: {format_sgd(fin.cumulative_earned_sgd)} of {format_sgd(fin.contract_total_sgd)} ({fin.cumulative_earned_pct:.1f}%)",
-        f"- Remaining contract balance: {format_sgd(fin.remaining_contract_sgd)}",
-    ]
-    for t in fin.tasks:
-        lines.append(
-            f"  * {t.label} ({format_sgd(t.contract_price_sgd)}): {t.start_pct:.1f}% -> {t.end_pct:.1f}% "
-            f"({t.progress_pts:+.1f}%) = {format_sgd(t.earned_sgd)} this month"
-        )
-    lines.append("- Note: RTO recommends based on 3D measurements; Quantity Surveyor (QS) certifies payment.")
-    return lines
 
 
 def facts_for_demolition(data: InsightsResponse) -> str:
@@ -244,7 +227,6 @@ def facts_for_demolition(data: InsightsResponse) -> str:
             if f.comparison:
                 lines.append(f"    Observed change vs {m.reference_label}: {f.comparison}")
 
-    lines += _financial_facts_lines(data)
     lines += [
         "",
         "Data limits: Structural teardown % is integrated from watertight Blender STL meshes fitted to fixed-camera "
@@ -337,7 +319,6 @@ def facts_for_groundworks(data: InsightsResponse) -> str:
         except VolumetricsNotBuilt:
             pass
 
-    lines += _financial_facts_lines(data)
     lines += [
         "",
         "Data limits: Excavation volumes and depths are Optical DEM estimates (No site LiDAR) with stated confidence bands. "
@@ -351,12 +332,6 @@ def _fallback_executive(narrative: InsightsNarrative, data: InsightsResponse, do
     findings = [normalize_text(k) for k in narrative.key_findings if k.strip()]
     while len(findings) < 3:
         findings.append(normalize_text(narrative.summary.split(".")[0] if narrative.summary else "Progress verified from 3D measurements."))
-    if data.compare == "month" and data.monthly_financials is not None:
-        fin = data.monthly_financials
-        findings[2] = (
-            f"Monthly claim totals {format_sgd(fin.earned_this_month_sgd)}, bringing cumulative earned to "
-            f"{format_sgd(fin.cumulative_earned_sgd)} ({format_sgd(fin.remaining_contract_sgd)} remaining)."
-        )
     return ExecutiveBriefing(
         headline=build_deterministic_headline(data),
         key_changes=[CategorizedChange(category=slots[i], text=findings[i]) for i in range(3)],
@@ -483,7 +458,7 @@ class NarrativeService:
         )
 
     async def narrate_demolition_monthly(self, data: InsightsResponse, refresh: bool = False) -> InsightsNarrative:
-        """Zones 2 & 3 (Spidle, Cambridge) — Monthly executive & financial demolition briefing."""
+        """Zones 2 & 3 (Spidle, Cambridge) — Monthly operational demolition briefing."""
         return await self._run_guarded_briefing(
             data=data,
             refresh=refresh,
@@ -505,7 +480,7 @@ class NarrativeService:
         )
 
     async def narrate_groundworks_monthly(self, data: InsightsResponse, refresh: bool = False) -> InsightsNarrative:
-        """Zones 1 & 4 (Civil, Huntington) — Monthly executive & financial groundworks briefing."""
+        """Zones 1 & 4 (Civil, Huntington) — Monthly operational groundworks briefing."""
         return await self._run_guarded_briefing(
             data=data,
             refresh=refresh,

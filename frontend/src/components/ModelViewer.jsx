@@ -35,7 +35,7 @@ const SITE_MODELS = {
   // One Blender earthworks model per dashboard week (M01..M11), v3 minimalist maquette GLBs.
   // Optical estimate with no LiDAR, so the volumes carry the ±11.5% lab error stated in the Blender README.
   huntington: ({ week, date }) => ({
-    url: resolveBackendUrl(`/media/models/huntington/v6/week${week}.glb`),
+    url: resolveBackendUrl(`/media/models/huntington/v7/week${week}.glb`),
     caption: `Blender model M${String(week).padStart(2, '0')}${date ? ` · ${date}` : ''}`,
     chip: 'Optical estimate, no LiDAR',
   }),
@@ -85,14 +85,14 @@ const HUNTINGTON_PARTS = [
   { key: 'terrain', label: 'Terrain', swatch: '#b8864b', test: (n) => n.startsWith('MoGe2_Terrain') },
   { key: 'rim', label: 'Active AI Rim', swatch: '#e5be46', test: (n) => n.startsWith('Datum_Curb_PitRim') },
   { key: 'walls', label: 'Shoring', swatch: '#6e737b', test: (n) => n.startsWith('Wall_') },
-  { key: 'cut', label: 'Weekly cut', swatch: 'rgba(235,30,20,0.55)', test: (n) => n.startsWith('Weekly_Cut') },
+  { key: 'cut', label: 'Monthly cut', swatch: 'rgba(235,30,20,0.55)', test: (n) => n.startsWith('Weekly_Cut') },
   { key: 'fill', label: 'Weekly fill', swatch: 'rgba(25,210,85,0.55)', test: (n) => n.startsWith('Weekly_Fill') },
 ];
 
 const CIVIL_PARTS = [
   { key: 'terrain', label: 'Terrain', swatch: '#b8864b', test: (n) => n.startsWith('MoGe2_Terrain') },
   { key: 'rim', label: 'Active AI Rim', swatch: '#e5be46', test: (n) => n.startsWith('Datum_Curb_PitRim') },
-  { key: 'cut', label: 'Weekly cut', swatch: 'rgba(235,30,20,0.55)', test: (n) => n.startsWith('Weekly_Cut') },
+  { key: 'cut', label: 'Monthly cut', swatch: 'rgba(235,30,20,0.55)', test: (n) => n.startsWith('Weekly_Cut') },
   { key: 'fill', label: 'Weekly fill', swatch: 'rgba(25,210,85,0.55)', test: (n) => n.startsWith('Weekly_Fill') },
 ];
 
@@ -206,8 +206,13 @@ function markAllRemoved(object) {
 /**
  * Rotatable 3D model of the building for one week: the part still standing, the part removed
  * (transparent red) and, where modelled, the rubble.
+ *
+ * `stackOnly` is the Overview mode: the cumulative weekly excavation stack is shown on its own
+ * (one block holding every week's layers), with the section cut, and without the per-week
+ * Site / Weekly cut / Weekly fill views. The weekly layers and the section cut live only here;
+ * the Insights week model shows the terrain, rim and shoring.
  */
-export default function ModelViewer({ zone, week, date, clearedPercent }) {
+export default function ModelViewer({ zone, week, date, clearedPercent, stackOnly = false, heightClass = 'h-[380px]' }) {
   const mountRef = useRef(null);
   const three = useRef(null);
   const [status, setStatus] = useState('loading');
@@ -221,8 +226,9 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
   const [clipFraction, setClipFraction] = useState(0.5);
   const [clipFlipped, setClipFlipped] = useState(false);
   const [clipStats, setClipStats] = useState(null);
-  const [layersEnabled, setLayersEnabled] = useState(false);
-  const [explodeFactor, setExplodeFactor] = useState(0.45);
+  const [layersEnabled, setLayersEnabled] = useState(stackOnly);
+  const [layerGrouping, setLayerGrouping] = useState('monthly'); // 'monthly' (Weeks 1-4, 5-8) | 'weekly'
+  const [explodeFactor, setExplodeFactor] = useState(stackOnly ? 0 : 0.45);
   const [hiddenWeeks, setHiddenWeeks] = useState({});
   const [layerSummary, setLayerSummary] = useState([]);
   const [layersVersion, setLayersVersion] = useState(0);
@@ -236,10 +242,11 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
     setFocusStats(null);
     setClipEnabled(false);
     setClipStats(null);
-    setLayersEnabled(false);
+    setLayersEnabled(stackOnly);
+    setExplodeFactor(stackOnly ? 0 : 0.45);
     setHiddenWeeks({});
     setLayerSummary([]);
-  }, [zone]);
+  }, [zone, stackOnly]);
 
   useEffect(() => {
     setHiddenWeeks({});
@@ -456,7 +463,7 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
     return () => {
       cancelled = true;
     };
-  }, [zone, week, modelUrl, removedOpacity, allRemoved]);
+  }, [zone, week, modelUrl, removedOpacity, allRemoved, isEarthworks, stackOnly]);
 
   // Show or hide each part, and mount/dispose the Three.js 3D double-arrow depth bar in Earthworks Cut/Fill focus.
   useEffect(() => {
@@ -532,7 +539,7 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
     }
   }, [shown, focusMode, present, status, parts, isEarthworks]);
 
-  // Lazily load and build zero-overlap cumulative weekly excavation layers (W02..WN) when enabled in Site tab.
+  // Lazily load and build zero-overlap cumulative monthly/weekly excavation layers when enabled.
   useEffect(() => {
     const t = three.current;
     const shouldBuild = isEarthworks && status === 'ready' && week >= 2 && layersEnabled;
@@ -561,6 +568,7 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
         const stack = buildWeeklyLayerStack(pack, week, {
           cutawayTexture: t.clipController?.cutawayTexture || null,
           terrainBounds: t.clipController?.terrainBounds || null,
+          grouping: layerGrouping,
         });
         t.scene.add(stack.group);
         t.layerStack = stack;
@@ -577,9 +585,9 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
     return () => {
       cancelled = true;
     };
-  }, [zone, week, isEarthworks, status, layersEnabled]);
+  }, [zone, week, isEarthworks, status, layersEnabled, layerGrouping]);
 
-  // Sync stacked/exploded weekly layers AND interactive Three.js clipping plane (Site tab only for Zone 1 & Zone 4).
+  // Sync stacked/exploded weekly/monthly layers AND interactive Three.js clipping plane.
   useEffect(() => {
     const t = three.current;
     if (!t) return;
@@ -597,7 +605,7 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
       setClipStats(null);
       return;
     }
-    const clipActive = isEarthworks && focusMode === 'site' && clipEnabled && status === 'ready';
+    const clipActive = stackOnly && isEarthworks && focusMode === 'site' && clipEnabled && status === 'ready';
     const stats = updateClippingPlane(t.clipController, {
       enabled: clipActive,
       axis: clipAxis,
@@ -619,56 +627,63 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
     status,
     week,
     shown,
+    stackOnly,
   ]);
 
   return (
-    <section aria-label="3D model of this week" className="space-y-2.5">
+    <section aria-label={stackOnly ? 'Weekly excavation layers' : '3D model of this week'} className="space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Box className="w-4 h-4 text-accent" />
-          <h3 className="text-xs font-mono font-semibold text-ink uppercase tracking-wider">
-            3D Model (Week {week})
-          </h3>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
+        {!stackOnly && (
+          <div className="flex items-center gap-2">
+            <Box className="w-4 h-4 text-accent" />
+            <h3 className="text-xs font-mono font-semibold text-ink uppercase tracking-wider">
+              3D Model (Week {week})
+            </h3>
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-1.5 ml-auto">
           {isEarthworks ? (
             <>
-              <button
-                type="button"
-                aria-pressed={focusMode === 'site'}
-                onClick={() => setFocusMode('site')}
-                className={`flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-mono transition ${
-                  focusMode === 'site' ? 'border-accent text-ink bg-canvas font-semibold' : 'border-line/50 text-muted opacity-70 hover:opacity-100'
-                }`}
-              >
-                <span className="w-2.5 h-2.5 rounded-sm" style={{ background: '#b8864b' }} />
-                Site
-              </button>
-              {present.cut && (
-                <button
-                  type="button"
-                  aria-pressed={focusMode === 'cut'}
-                  onClick={() => setFocusMode((m) => (m === 'cut' ? 'site' : 'cut'))}
-                  className={`flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-mono transition ${
-                    focusMode === 'cut' ? 'border-[#c85a32] text-ink bg-canvas font-semibold' : 'border-line/50 text-muted opacity-70 hover:opacity-100'
-                  }`}
-                >
-                  <span className="w-2.5 h-2.5 rounded-sm" style={{ background: '#c85a32' }} />
-                  Weekly cut
-                </button>
-              )}
-              {present.fill && (
-                <button
-                  type="button"
-                  aria-pressed={focusMode === 'fill'}
-                  onClick={() => setFocusMode((m) => (m === 'fill' ? 'site' : 'fill'))}
-                  className={`flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-mono transition ${
-                    focusMode === 'fill' ? 'border-[#15803d] text-ink bg-canvas font-semibold' : 'border-line/50 text-muted opacity-70 hover:opacity-100'
-                  }`}
-                >
-                  <span className="w-2.5 h-2.5 rounded-sm" style={{ background: '#15803d' }} />
-                  Weekly fill
-                </button>
+              {!stackOnly && (
+                <>
+                  <button
+                    type="button"
+                    aria-pressed={focusMode === 'site'}
+                    onClick={() => setFocusMode('site')}
+                    className={`flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-mono transition ${
+                      focusMode === 'site' ? 'border-accent text-ink bg-canvas font-semibold' : 'border-line/50 text-muted opacity-70 hover:opacity-100'
+                    }`}
+                  >
+                    <span className="w-2.5 h-2.5 rounded-sm" style={{ background: '#b8864b' }} />
+                    Site
+                  </button>
+                  {present.cut && (
+                    <button
+                      type="button"
+                      aria-pressed={focusMode === 'cut'}
+                      onClick={() => setFocusMode((m) => (m === 'cut' ? 'site' : 'cut'))}
+                      className={`flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-mono transition ${
+                        focusMode === 'cut' ? 'border-[#c85a32] text-ink bg-canvas font-semibold' : 'border-line/50 text-muted opacity-70 hover:opacity-100'
+                      }`}
+                    >
+                      <span className="w-2.5 h-2.5 rounded-sm" style={{ background: '#c85a32' }} />
+                      Monthly cut
+                    </button>
+                  )}
+                  {present.fill && (
+                    <button
+                      type="button"
+                      aria-pressed={focusMode === 'fill'}
+                      onClick={() => setFocusMode((m) => (m === 'fill' ? 'site' : 'fill'))}
+                      className={`flex items-center gap-1.5 px-2 py-1 rounded border text-[11px] font-mono transition ${
+                        focusMode === 'fill' ? 'border-[#15803d] text-ink bg-canvas font-semibold' : 'border-line/50 text-muted opacity-70 hover:opacity-100'
+                      }`}
+                    >
+                      <span className="w-2.5 h-2.5 rounded-sm" style={{ background: '#15803d' }} />
+                      Weekly fill
+                    </button>
+                  )}
+                </>
               )}
               {focusMode === 'site' &&
                 parts
@@ -707,7 +722,7 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
                   }`}
                 >
                   <Layers className="w-3 h-3" />
-                  Weekly layers
+                  Monthly layers
                 </button>
               )}
               {focusMode === 'site' && (
@@ -744,7 +759,7 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
           )}
         </div>
       </div>
-      <div className="relative rounded-lg border border-line bg-canvas/60 overflow-hidden h-[380px]">
+      <div className={`relative rounded-lg border border-line bg-canvas/60 overflow-hidden ${heightClass}`}>
         <div ref={mountRef} className="absolute inset-0" />
         {model?.caption && (
           <span className="absolute top-2 left-2 bg-ink/80 text-white text-[10px] font-mono px-2 py-0.5 rounded pointer-events-none">
@@ -783,7 +798,7 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
         )}
         {status === 'ready' && isEarthworks && focusStats && (
           <span className="absolute bottom-2 left-2 bg-ink/85 text-white text-[10px] font-mono px-2.5 py-1 rounded pointer-events-none">
-            {focusStats.mode === 'cut' ? 'Weekly Cut' : 'Weekly Fill'}: <b>{focusStats.volumeM3.toLocaleString()} m³</b> · Min {focusStats.minM.toFixed(2)} m · Avg {focusStats.avgM.toFixed(2)} m · Max {focusStats.maxM.toFixed(2)} m
+            {focusStats.mode === 'cut' ? 'Monthly Cut' : 'Weekly Fill'}: <b>{focusStats.volumeM3.toLocaleString()} m³</b> · Min {focusStats.minM.toFixed(2)} m · Avg {focusStats.avgM.toFixed(2)} m · Max {focusStats.maxM.toFixed(2)} m
           </span>
         )}
         {status === 'ready' && meshVolumes && (
@@ -805,63 +820,100 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
       </div>
       {isEarthworks && focusMode === 'site' && layersEnabled && week >= 2 && (
         <div
-          aria-label="Weekly excavation layers controls"
+          aria-label="Excavation layers controls"
           className="space-y-2 rounded-lg border border-line bg-canvas/80 px-3 py-2 text-[11px] font-mono"
         >
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="text-muted font-semibold uppercase tracking-wider text-[10px]">
-              Explode
-            </span>
-            <input
-              type="range"
-              aria-label="Explode weekly excavation layers"
-              min={0}
-              max={1}
-              step={0.01}
-              value={explodeFactor}
-              onChange={(e) => setExplodeFactor(parseFloat(e.target.value))}
-              className="flex-1 min-w-[140px] accent-accent cursor-pointer"
-            />
-            <span className="w-16 text-right text-ink tabular-nums">
-              {explodeFactor <= 0.01 ? 'Stacked' : `${Math.round(explodeFactor * 100)}%`}
-            </span>
-            <div className="inline-flex rounded border border-line bg-panel p-0.5">
-              <button
-                type="button"
-                onClick={() => setExplodeFactor(0)}
-                className={`px-2 py-0.5 rounded text-[10px] transition ${
-                  explodeFactor <= 0.01 ? 'bg-accent text-white font-semibold' : 'text-muted hover:text-ink'
-                }`}
-              >
-                Stack
-              </button>
-              <button
-                type="button"
-                onClick={() => setExplodeFactor(0.55)}
-                className={`px-2 py-0.5 rounded text-[10px] transition ${
-                  explodeFactor > 0.01 ? 'bg-accent text-white font-semibold' : 'text-muted hover:text-ink'
-                }`}
-              >
+          <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2">
+              <span className="text-muted font-semibold uppercase tracking-wider text-[10px]">
+                Stack Mode
+              </span>
+              <div className="inline-flex rounded border border-line bg-panel p-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLayerGrouping('monthly');
+                    setHiddenWeeks({});
+                  }}
+                  className={`px-2 py-0.5 rounded text-[10px] transition ${
+                    layerGrouping === 'monthly' ? 'bg-accent text-white font-semibold' : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  Monthly cut (Weeks 1–4)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLayerGrouping('weekly');
+                    setHiddenWeeks({});
+                  }}
+                  className={`px-2 py-0.5 rounded text-[10px] transition ${
+                    layerGrouping === 'weekly' ? 'bg-accent text-white font-semibold' : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  Weekly cut
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-1 min-w-[200px] items-center gap-2">
+              <span className="text-muted font-semibold uppercase tracking-wider text-[10px]">
                 Explode
-              </button>
+              </span>
+              <input
+                type="range"
+                aria-label="Explode excavation layers"
+                min={0}
+                max={1}
+                step={0.01}
+                value={explodeFactor}
+                onChange={(e) => setExplodeFactor(parseFloat(e.target.value))}
+                className="flex-1 min-w-[100px] accent-accent cursor-pointer"
+              />
+              <span className="w-16 text-right text-ink tabular-nums">
+                {explodeFactor <= 0.01 ? 'Stacked' : `${Math.round(explodeFactor * 100)}%`}
+              </span>
+              <div className="inline-flex rounded border border-line bg-panel p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setExplodeFactor(0)}
+                  className={`px-2 py-0.5 rounded text-[10px] transition ${
+                    explodeFactor <= 0.01 ? 'bg-accent text-white font-semibold' : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  Stack
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setExplodeFactor(0.55)}
+                  className={`px-2 py-0.5 rounded text-[10px] transition ${
+                    explodeFactor > 0.01 ? 'bg-accent text-white font-semibold' : 'text-muted hover:text-ink'
+                  }`}
+                >
+                  Explode
+                </button>
+              </div>
             </div>
           </div>
 
           {layerSummary.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-line/60">
-              <span className="text-[10px] text-muted mr-1">Excavated slabs:</span>
+              <span className="text-[10px] text-muted mr-1">
+                {layerGrouping === 'monthly' ? 'Monthly cut slabs:' : 'Weekly cut slabs:'}
+              </span>
               {layerSummary.map((l) => {
-                const visible = !hiddenWeeks[l.week];
+                const itemKey = l.key || l.week;
+                const visible = !hiddenWeeks[itemKey];
                 return (
                   <button
-                    key={l.week}
+                    key={itemKey}
                     type="button"
                     aria-pressed={visible}
                     title={`${l.code}${l.date ? ` (${l.date})` : ''} — ${l.volumeM3.toLocaleString()} m³ removed`}
                     onClick={() =>
                       setHiddenWeeks((prev) => ({
                         ...prev,
-                        [l.week]: !prev[l.week],
+                        [itemKey]: !prev[itemKey],
                       }))
                     }
                     className={`px-2 py-0.5 rounded border text-[10px] transition ${
@@ -870,7 +922,7 @@ export default function ModelViewer({ zone, week, date, clearedPercent }) {
                         : 'border-line/40 text-muted bg-canvas opacity-50 line-through'
                     }`}
                   >
-                    {l.code}
+                    {l.shortCode || l.code}
                   </button>
                 );
               })}

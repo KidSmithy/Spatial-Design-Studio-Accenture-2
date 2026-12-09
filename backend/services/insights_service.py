@@ -12,7 +12,7 @@ from backend.config import settings
 from backend.models.schemas import (
     EXCLUDED_NO_FOOTAGE, EXCLUDED_NOT_IN_VIEW, EXCLUDED_OCCLUDED, VERDICT_DISPUTE, VERDICT_SINGLE_SOURCE,
     InsightEvent, InsightFrame, InsightMilestone, InsightSeriesPoint, InsightStats, InsightsResponse,
-    MilestoneItem, MonthlyFinancials, MonthlyTaskValuation,
+    MilestoneItem,
 )
 from backend.services.zone_service import zone_service
 
@@ -23,82 +23,6 @@ EVENT_TYPES = (
     "PROGRESS", "REGRESSION", "DISPUTE", "OCCLUSION", "TREES_BOXED", "CAMERA_ONLINE", "CAMERA_OFFLINE",
 )
 COMPARE_MODES = ("week", "month")
-
-# Mirrors frontend/src/components/monthlyPaymentConfig.js so Monthly Insights & AI briefings
-# report the exact same S$ contract claim numbers as Overview's MonthlyClaimPanel.
-_DEMOLITION_TASKS = (
-    ("structure", "Structure clearance", "clearance_percent", 720_000),
-    ("debris", "Debris / scraping", "surface_scraped_pct", 480_000),
-)
-MONTHLY_TASKS_BY_SITE = {
-    "spidle": _DEMOLITION_TASKS,
-    "cambridge": _DEMOLITION_TASKS,
-    "civil": (
-        ("clearance", "Site clearance & earthworks", "clearance_percent", 850_000),
-        ("scraping", "Active pit footprint", "surface_scraped_pct", 350_000),
-    ),
-    "huntington": (
-        ("substructure", "Substructure works", "clearance_percent", 1_400_000),
-        ("footprint", "Cured concrete slab", "surface_scraped_pct", 200_000),
-    ),
-}
-SIMULATED_PRICE_SITES = frozenset({"civil", "huntington"})
-
-
-def compute_monthly_financials(
-    zone: str,
-    start_milestone: MilestoneItem,
-    end_milestone: MilestoneItem,
-    month_key: str,
-) -> MonthlyFinancials:
-    """Exact Python mirror of frontend/src/paymentModel.js computeMonthlyPayment."""
-    zid = (zone or "spidle").strip().lower()
-    task_defs = MONTHLY_TASKS_BY_SITE.get(zid, _DEMOLITION_TASKS)
-    tasks: List[MonthlyTaskValuation] = []
-
-    def _cap(val: float) -> float:
-        return round(min(100.0, max(0.0, float(val))), 1)
-
-    for tid, label, field, price in task_defs:
-        s_pct = _cap(getattr(start_milestone, field, 0.0) or 0.0)
-        e_pct = _cap(getattr(end_milestone, field, 0.0) or 0.0)
-        prog = round(e_pct - s_pct, 1)
-        dipped = prog < 0
-        earned = 0 if dipped else int(round((prog / 100.0) * price))
-        cum = int(round((e_pct / 100.0) * price))
-        tasks.append(MonthlyTaskValuation(
-            id=tid,
-            label=label,
-            field=field,
-            contract_price_sgd=price,
-            start_pct=s_pct,
-            end_pct=e_pct,
-            progress_pts=prog,
-            earned_sgd=earned,
-            cumulative_sgd=cum,
-            dipped=dipped,
-        ))
-
-    earned_month = sum(t.earned_sgd for t in tasks)
-    cum_earned = sum(t.cumulative_sgd for t in tasks)
-    contract_total = sum(t.contract_price_sgd for t in tasks)
-    remaining = max(0, contract_total - cum_earned)
-    cum_pct = round(100.0 * cum_earned / contract_total, 1) if contract_total > 0 else 0.0
-    y, m_num = map(int, month_key.split("-"))
-    month_label = datetime.date(y, m_num, 1).strftime("%B %Y")
-
-    return MonthlyFinancials(
-        month=month_key,
-        month_label=month_label,
-        currency="SGD",
-        earned_this_month_sgd=earned_month,
-        cumulative_earned_sgd=cum_earned,
-        contract_total_sgd=contract_total,
-        remaining_contract_sgd=remaining,
-        cumulative_earned_pct=cum_pct,
-        is_simulated=zid in SIMULATED_PRICE_SITES,
-        tasks=tasks,
-    )
 
 
 class NoMilestonesInRange(ValueError):
@@ -334,17 +258,11 @@ class InsightsService:
                 geometry=m.geometry,
             ))
 
-        monthly_fin = None
-        if compare == "month":
-            fin_start = before if before is not None else in_period[0]
-            fin_end = in_period[-1]
-            monthly_fin = compute_monthly_financials(zone, fin_start, fin_end, fin_end.date[:7])
-
         return InsightsResponse(
             start=start.isoformat(), end=end.isoformat(), label=self._label(start, end, in_period),
             stats=stats, series=series, events=self.events(start=start, end=end, compare=compare, zone=zone),
             milestones=milestone_cards, site_work_type=timeline.site_work_type, zone=zone,
-            compare=compare, monthly_financials=monthly_fin,
+            compare=compare,
         )
 
 

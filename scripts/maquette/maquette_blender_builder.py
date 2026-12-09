@@ -436,14 +436,28 @@ def _compute_huntington_progressive_shaved_series(
     """
     1-Master-Block Progressive Shaving Sequence (M01..M11):
       - Starts at M01 with a flat Z = 0.0m solid earth block (40.0m x 42.19m).
+      - Uses the deterministic v7 un-blurred 1.35x sculpted MoGe-2 series when present
+        (`huntington_v7_sculpted_series.npz`, North-up), falling back to raw heightfields.
       - Each week k = 2..11 strictly shaves downward from Week k-1 inside its active mask
-        (Z_k = min(Z_{k-1}, Z_raw_k)), keeping the outer tabletop pinned flat at Z = 0.0m.
+        (Z_k <= Z_{k-1}), keeping the outer tabletop pinned flat at Z = 0.0m.
       - For M09..M11, North pit vertices outside the approved T2 South mask freeze at M08.
     """
     milestones = sorted(manifest["milestones"], key=lambda m: int(m["milestone_index"]))
     ny, nx = master_pit_v.shape
+    v7_npz = Path(milestones[0]["heightfield_npy"]).parent / "huntington_v7_sculpted_series.npz"
+    if v7_npz.exists():
+        with np.load(v7_npz) as znpz:
+            if all(m["code"] in znpz for m in milestones):
+                series: Dict[int, np.ndarray] = {}
+                for m in milestones:
+                    idx = int(m["milestone_index"])
+                    Z_cur = znpz[m["code"]].astype(np.float64).copy()
+                    Z_cur[~master_pit_v] = 0.0
+                    series[idx] = Z_cur
+                return series
+
     Z_prev = np.zeros((ny, nx), dtype=np.float64)
-    series: Dict[int, np.ndarray] = {}
+    series = {}
     for m in milestones:
         idx = int(m["milestone_index"])
         code = m["code"]

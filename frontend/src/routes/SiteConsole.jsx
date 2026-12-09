@@ -3,7 +3,7 @@ import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import Header from '../components/Header';
 import MonthlyClaimPanel from '../components/MonthlyClaimPanel';
 import ZoneOverviewCards from '../components/ZoneOverviewCards';
-import { PAYMENT_TASKS_BY_SITE } from '../components/monthlyPaymentConfig';
+import { PAYMENT_TASKS_BY_SITE, SIMULATED_PRICE_SITES } from '../components/monthlyPaymentConfig';
 import DualViewport from '../components/DualViewport';
 import InsightsView from '../components/InsightsView';
 import { zoneProgress } from '../components/ZoneStatus';
@@ -145,6 +145,7 @@ const CLAIM_ZONES = ['civil', 'spidle', 'cambridge', 'huntington'];
                 <MonthlyClaimPanel
                   scans={timeline.data?.milestones}
                   tasks={PAYMENT_TASKS_BY_SITE[siteId]}
+                  simulatedPrices={SIMULATED_PRICE_SITES.has(siteId)}
                   onViewEvidence={(scan) => {
                     handleSelectDate(scan.date);
                     navigate(`/site/${siteId}/insights?date=${encodeURIComponent(scan.date)}#progress-comparison`);

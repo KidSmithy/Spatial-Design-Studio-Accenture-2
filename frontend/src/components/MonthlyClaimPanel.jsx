@@ -35,7 +35,7 @@ function useStillBelow(ref) {
   return below;
 }
 
-export default function MonthlyClaimPanel({ scans = [], tasks = PAYMENT_TASKS, onViewEvidence }) {
+export default function MonthlyClaimPanel({ scans = [], tasks = PAYMENT_TASKS, simulatedPrices = false, onViewEvidence }) {
   const months = useMemo(() => listScanMonths(scans), [scans]);
   const [month, setMonth] = useState(null); // null = latest month
   const selectedMonth = month && months.includes(month) ? month : months[months.length - 1];
@@ -65,7 +65,14 @@ export default function MonthlyClaimPanel({ scans = [], tasks = PAYMENT_TASKS, o
       {/* Title row */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[13px] font-semibold text-muted">Monthly payment</p>
+          <div className="flex items-center gap-2">
+            <p className="text-[13px] font-semibold text-muted">Monthly payment</p>
+            {simulatedPrices && (
+              <span className="rounded-full bg-warn/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-warn-ink">
+                Simulated prices
+              </span>
+            )}
+          </div>
           <h2 className="mt-1 text-xl font-extrabold tracking-tight">{formatMonthYear(r.month)}</h2>
         </div>
         <div className="flex items-center gap-2">
@@ -88,10 +95,10 @@ export default function MonthlyClaimPanel({ scans = [], tasks = PAYMENT_TASKS, o
       {/* The numbers that matter */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
         <Stat
-          label={r.inProgress ? 'Pay to date' : 'Pay this month'}
+          label={r.inProgress ? 'This period so far' : 'Pay this month'}
           value={formatSgd(r.total)}
           tone="accent"
-          info={`Sum of each task's progress between the two scans below, times its price.`}
+          info="Sum of each task's progress between the two scans below, times its price. This is the value earned in the period, not a cumulative total."
         />
         <Stat label="Period" value={`${formatDayMonth(start.date)} to ${formatDayMonth(end.date)}`} info={`Week ${start.week} to week ${end.week}.`} />
         <Stat
@@ -154,8 +161,14 @@ export default function MonthlyClaimPanel({ scans = [], tasks = PAYMENT_TASKS, o
       </div>
 
       {/* Notes: skipped tasks, start-point assumption, month still in progress */}
-      {(r.skipped.length > 0 || !r.startIsPreviousMonth || r.inProgress) && (
+      {(simulatedPrices || r.skipped.length > 0 || !r.startIsPreviousMonth || r.inProgress) && (
         <ul className="space-y-1 text-xs text-muted">
+          {simulatedPrices && (
+            <li className="flex items-start gap-1.5 text-warn-ink">
+              <AlertTriangle className="w-3.5 h-3.5 mt-px shrink-0" aria-hidden="true" />
+              <span>Task prices are simulated placeholders until the contract figures are confirmed. Progress comes from real scans.</span>
+            </li>
+          )}
           {r.skipped.map((t) => (
             <li key={t.id} className="flex items-start gap-1.5 text-warn-ink">
               <AlertTriangle className="w-3.5 h-3.5 mt-px shrink-0" aria-hidden="true" />

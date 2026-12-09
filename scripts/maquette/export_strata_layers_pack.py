@@ -198,18 +198,29 @@ def export_huntington() -> dict:
     ny, nx = master_pit_v.shape
     Z_prev = np.zeros((ny, nx), dtype=np.float64)
 
+    v7_series = None
+    v7_npz = HUNT_HF_DIR / "huntington_v7_sculpted_series.npz"
+    if v7_npz.exists():
+        with np.load(v7_npz) as znpz:
+            if all(m["code"] in znpz for m in milestones):
+                v7_series = {m["code"]: znpz[m["code"]].astype(np.float64).copy() for m in milestones}
+
     for m in milestones:
         idx = int(m["milestone_index"])
         code = m["code"]
         # Exact 1:1 match with maquette_blender_builder.py progressive shaving series (Z_k <= Z_{k-1})
-        Z_raw = np.flipud(np.load(m["heightfield_npy"]).astype(np.float64))
-        if idx == 1:
-            Z_cur = np.zeros((ny, nx), dtype=np.float64)
-        else:
-            active_v = t2_v_by_code.get(code, master_pit_v) if idx >= 9 else master_pit_v
-            Z_cur = Z_prev.copy()
-            Z_cur[active_v] = np.minimum(Z_prev[active_v], Z_raw[active_v])
+        if v7_series is not None:
+            Z_cur = v7_series[code]
             Z_cur[~master_pit_v] = 0.0
+        else:
+            Z_raw = np.flipud(np.load(m["heightfield_npy"]).astype(np.float64))
+            if idx == 1:
+                Z_cur = np.zeros((ny, nx), dtype=np.float64)
+            else:
+                active_v = t2_v_by_code.get(code, master_pit_v) if idx >= 9 else master_pit_v
+                Z_cur = Z_prev.copy()
+                Z_cur[active_v] = np.minimum(Z_prev[active_v], Z_raw[active_v])
+                Z_cur[~master_pit_v] = 0.0
         Z_prev = Z_cur
 
         heights_b64.append(_encode_int16_mm(Z_cur))
