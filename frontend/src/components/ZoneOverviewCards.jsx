@@ -11,8 +11,8 @@ const ModelViewer = lazy(() => import('./ModelViewer'));
 // Zone Overview (Option 4 layout: top row from option A, progress card from option B). Reads the same /api/kpi and /api/timeline data as KpiRibbon + VelocityCurve.
 //   Row 1: latest camera frame | Overall (dark focus card) | Change this week + Surface scraped
 //   Row 2: Progress by week curve, with a footage strip underneath (one square per week)
-//   Row 3: Weekly layers block (Zones 1 and 4): every week's excavation stacked into one block, with the section cut
-//   Row 4: anything passed as children (the Monthly claim panel on Zones 2 and 3)
+//   Row 3: anything passed as children (the Monthly claim panel on Zones 2 and 3)
+//   Row 4: Monthly cut layers block (Zones 1 and 4): every week's excavation stacked into one block, with the section cut
 
 // ---------- small helpers ----------
 
@@ -426,17 +426,17 @@ export default function ZoneOverviewCards({ kpi, timeline, selectedDate, onOpenW
           footer={<FootageStrip k={k} milestones={milestones} />}
         />
       </div>
-      {hasWeeklyLayers && (
-        <div className="col-span-12">
-          <WeeklyLayersCard zone={zone} latest={latest} />
-        </div>
-      )}
       {/* Extra sections for some zones (monthly claim, soil layers); nothing is drawn when there are none */}
       {React.Children.toArray(children).map((child) => (
         <div key={child.key} className="col-span-12">
           {child}
         </div>
       ))}
+      {hasWeeklyLayers && (
+        <div className="col-span-12">
+          <WeeklyLayersCard zone={zone} latest={latest} />
+        </div>
+      )}
     </div>
   );
 }

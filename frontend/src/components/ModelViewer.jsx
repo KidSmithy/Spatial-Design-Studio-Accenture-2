@@ -605,7 +605,7 @@ export default function ModelViewer({ zone, week, date, clearedPercent, stackOnl
       setClipStats(null);
       return;
     }
-    const clipActive = stackOnly && isEarthworks && focusMode === 'site' && clipEnabled && status === 'ready';
+    const clipActive = isEarthworks && focusMode === 'site' && clipEnabled && status === 'ready';
     const stats = updateClippingPlane(t.clipController, {
       enabled: clipActive,
       axis: clipAxis,

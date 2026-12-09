@@ -260,7 +260,9 @@ export function computeCumulativeEnvelopeLayers(
         month: m + 1,
         startWeek: startW,
         endWeek: endW,
-        topPhotoWeek: upperIdx,
+        // Photo files are named by the 1-based week they were taken in (week1.jpg = after week 1),
+        // so the state on top of this month's slab is one ahead of the 0-based envelope index.
+        topPhotoWeek: Math.min(upperIdx + 1, N),
         code: `Month ${m + 1} (W${String(startW).padStart(2, '0')}–W${String(endW).padStart(2, '0')})`,
         shortCode: `Month ${m + 1} (W${startW}–W${endW})`,
         date: weekDates[lowerIdx] || '',
