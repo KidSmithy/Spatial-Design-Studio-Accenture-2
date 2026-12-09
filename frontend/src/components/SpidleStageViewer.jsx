@@ -40,7 +40,7 @@ function StagePane({ stage, label }) {
   }, [el, info.stage]);
 
   return (
-    <div className="relative aspect-video rounded-lg overflow-hidden bg-canvas border border-line">
+    <div className="relative aspect-video rounded-xl overflow-hidden bg-canvas border border-line">
       <model-viewer
         ref={setEl}
         src={info.url}
@@ -53,16 +53,16 @@ function StagePane({ stage, label }) {
       >
         <div slot="progress-bar" />
       </model-viewer>
-      <span className="absolute top-2 left-2 bg-ink/80 text-white text-[10px] font-mono px-2 py-0.5 rounded pointer-events-none">
-        {label} · {info.date} · Model stage {info.stage} of {STAGE_COUNT}
+      <span className="absolute top-2 left-2 bg-ink/80 text-white text-xs px-2 py-0.5 rounded-full pointer-events-none">
+        {label}, {info.date}, Model stage {info.stage} of {STAGE_COUNT}
       </span>
       {status === 'loading' && (
-        <div role="status" className="absolute inset-0 flex items-center justify-center text-xs font-mono text-muted pointer-events-none">
+        <div role="status" className="absolute inset-0 flex items-center justify-center text-xs text-muted pointer-events-none">
           Loading model…
         </div>
       )}
       {status === 'error' && (
-        <div role="alert" className="absolute inset-0 flex items-center justify-center text-xs font-mono text-muted bg-canvas">
+        <div role="alert" className="absolute inset-0 flex items-center justify-center text-xs text-muted bg-canvas">
           Model unavailable
         </div>
       )}
@@ -93,9 +93,9 @@ export default function SpidleStageViewer({ milestoneDate, mode = 'week', previo
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Box className="w-4 h-4 text-accent" />
-          <h3 className="text-xs font-mono font-semibold text-ink uppercase tracking-wider">Demolition Stage Model</h3>
+          <h3 className="text-sm font-bold text-ink">Demolition Stage Model</h3>
         </div>
-        <span className="text-[11px] font-mono text-muted">
+        <span className="text-xs text-muted">
           Drag to rotate, scroll to zoom. Red parts are already demolished.
         </span>
       </div>
@@ -107,7 +107,7 @@ export default function SpidleStageViewer({ milestoneDate, mode = 'week', previo
         <StagePane stage={stage} label={`Stage ${stage}`} />
       </div>
 
-      <p className="text-[11px] font-mono text-muted">
+      <p className="text-xs text-muted">
         Illustrative model fitted to site video. Hidden sides and rubble volumes are estimates.
       </p>
     </section>

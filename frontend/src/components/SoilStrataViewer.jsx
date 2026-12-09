@@ -172,11 +172,11 @@ export default function SoilStrataViewer({
       <div className="bg-panel border border-line rounded-xl p-6 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1.5">
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1 font-mono">
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
               <ShieldCheck className="w-3.5 h-3.5" />
-              Multi-Color Pixel Classification Engine • Zero Fallbacks
+              Multi-Color Pixel Classification Engine, Zero Fallbacks
             </span>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-mono bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/30">
+            <span className="px-2.5 py-0.5 rounded-full text-xs bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/30">
               LAB/HSV Colorimetry
             </span>
           </div>
@@ -190,8 +190,8 @@ export default function SoilStrataViewer({
 
         <div className="flex items-center gap-3">
           <div className="text-right">
-            <span className="text-xs text-muted font-mono block">Substructure Progress</span>
-            <span className="text-2xl font-bold font-mono text-accent">
+            <span className="text-xs text-muted block">Substructure Progress</span>
+            <span className="text-2xl font-bold text-accent">
               {metrics.progress.toFixed(1)}%
             </span>
           </div>
@@ -208,9 +208,9 @@ export default function SoilStrataViewer({
             <div className="p-1 rounded-md bg-accent/10 text-accent">
               <Sparkles className="w-4 h-4" />
             </div>
-            <h3 className="text-xs font-bold font-mono uppercase tracking-wider text-ink flex items-center gap-2">
+            <h3 className="text-xs font-bold text-ink flex items-center gap-2">
               <span>AI AGENTIC EXECUTIVE BRIEFING</span>
-              <span className="text-muted font-normal">• Google ADK Resident Technical Officer (RTO)</span>
+              <span className="text-muted font-normal">Google ADK Resident Technical Officer (RTO)</span>
             </h3>
           </div>
 
@@ -218,7 +218,7 @@ export default function SoilStrataViewer({
             <button
               onClick={() => loadNarrative(true)}
               disabled={narrativeState.loading}
-              className="p-1.5 rounded-lg border border-line bg-canvas hover:bg-panel text-muted hover:text-ink transition-colors disabled:opacity-50"
+              className="p-1.5 rounded-xl border border-line bg-canvas hover:bg-panel text-muted hover:text-ink transition-colors disabled:opacity-50"
               title="Re-run AI Synthesis"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${narrativeState.loading ? 'animate-spin' : ''}`} />
@@ -235,7 +235,7 @@ export default function SoilStrataViewer({
         )}
 
         {narrativeState.error && (
-          <div className="p-3 bg-critical/10 border border-critical/30 rounded-lg text-xs text-critical font-mono flex items-center gap-2">
+          <div className="p-3 bg-critical/10 border border-critical/30 rounded-xl text-xs text-critical flex items-center gap-2">
             <AlertCircle className="w-4 h-4 flex-shrink-0" />
             <span>Could not load AI Executive Briefing: {narrativeState.error?.message || 'Synthesis Error'}</span>
           </div>
@@ -266,10 +266,10 @@ export default function SoilStrataViewer({
                   return (
                     <div
                       key={idx}
-                      className="p-2.5 rounded-lg bg-canvas border border-line flex flex-col justify-between gap-1.5"
+                      className="p-2.5 rounded-xl bg-canvas border border-line flex flex-col justify-between gap-1.5"
                     >
                       <div className="flex items-center gap-1.5">
-                        <span className={`text-[10px] font-mono font-bold px-1.5 py-0.5 rounded border uppercase ${chipColor}`}>
+                        <span className={`text-xs font-bold px-1.5 py-0.5 rounded-full border ${chipColor}`}>
                           [{cat}]
                         </span>
                       </div>
@@ -283,7 +283,7 @@ export default function SoilStrataViewer({
             {/* Action Items */}
             {narrativeState.data.executive?.action_items && narrativeState.data.executive.action_items.length > 0 && (
               <div className="pt-2 border-t border-line/60 flex flex-col gap-1.5">
-                <span className="text-[11px] font-mono font-bold text-accent uppercase tracking-wider flex items-center gap-1.5">
+                <span className="text-xs font-bold text-accent flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5" />
                   RTO Substructure Action Items & Site Verifications
                 </span>
@@ -304,11 +304,11 @@ export default function SoilStrataViewer({
       {/* 2. Interactive Milestone Timeline Scrubber */}
       <div className="bg-panel border border-line rounded-xl p-4 shadow-sm space-y-3">
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-mono font-semibold text-ink">
+          <div className="flex items-center gap-2 text-xs font-semibold text-ink">
             <Calendar className="w-4 h-4 text-accent" />
-            <span>TIMELINE MILESTONES (11 WEEKS • OCT 6 – DEC 15, 2026)</span>
+            <span>TIMELINE MILESTONES (11 WEEKS, OCT 6 – DEC 15, 2026)</span>
           </div>
-          <span className="text-xs font-mono text-muted">
+          <span className="text-xs text-muted">
             Active: <span className="text-accent font-semibold">Milestone {activeWeek} of 11</span> ({metrics.phase})
           </span>
         </div>
@@ -321,17 +321,17 @@ export default function SoilStrataViewer({
               <button
                 key={m.week}
                 onClick={() => handleMilestoneClick(m)}
-                className={`flex flex-col items-center justify-center p-2 rounded-lg border text-xs font-mono transition-all ${
+                className={`flex flex-col items-center justify-center p-2 rounded-xl border text-xs transition-all ${
                   isSelected
                     ? 'bg-accent text-white border-accent shadow-sm ring-2 ring-accent/20 scale-[1.02]'
                     : 'bg-canvas text-ink border-line hover:border-accent/50 hover:bg-panel'
                 }`}
               >
-                <span className="font-bold text-[11px]">M{String(m.week).padStart(2, '0')}</span>
-                <span className={`text-[10px] ${isSelected ? 'text-white/80' : 'text-muted'}`}>
+                <span className="font-bold text-xs">M{String(m.week).padStart(2, '0')}</span>
+                <span className={`text-xs ${isSelected ? 'text-white/80' : 'text-muted'}`}>
                   {m.date.slice(5)}
                 </span>
-                <span className={`mt-0.5 font-bold text-[11px] ${isSelected ? 'text-white' : 'text-accent'}`}>
+                <span className={`mt-0.5 font-bold text-xs ${isSelected ? 'text-white' : 'text-accent'}`}>
                   {mMetric.progress.toFixed(0)}%
                 </span>
               </button>
@@ -346,7 +346,7 @@ export default function SoilStrataViewer({
       <div className="bg-panel border border-line rounded-xl p-4 shadow-sm space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
           <div className="flex items-center gap-3">
-            <h3 className="text-sm font-bold font-mono text-ink tracking-tight flex items-center gap-1.5">
+            <h3 className="text-sm font-bold text-ink tracking-tight flex items-center gap-1.5">
               <Layers className="w-4 h-4 text-accent" />
               FORENSIC VISUAL AUDIT: MILESTONE {activeWeek} — {metrics.phase.toUpperCase()}
             </h3>
@@ -354,7 +354,7 @@ export default function SoilStrataViewer({
 
           <div className="flex items-center gap-2">
             {/* View Mode Toggle */}
-            <div className="inline-flex rounded-lg border border-line bg-canvas p-0.5 text-xs font-mono">
+            <div className="inline-flex rounded-xl border border-line bg-canvas p-0.5 text-xs">
               <button
                 onClick={() => setViewMode('composite')}
                 className={`px-3 py-1 rounded-md transition-colors flex items-center gap-1.5 ${
@@ -415,7 +415,7 @@ export default function SoilStrataViewer({
             {viewMode !== 'video' && viewMode !== 'colored_video' && (
               <button
                 onClick={() => setLightboxOpen(true)}
-                className="p-1.5 rounded-lg border border-line bg-canvas hover:bg-panel text-muted hover:text-ink transition-colors"
+                className="p-1.5 rounded-xl border border-line bg-canvas hover:bg-panel text-muted hover:text-ink transition-colors"
                 title="Fullscreen Lightbox"
               >
                 <Maximize2 className="w-4 h-4" />
@@ -425,7 +425,7 @@ export default function SoilStrataViewer({
         </div>
 
         {/* Visual Display Container */}
-        <div className="relative rounded-lg overflow-hidden bg-black/90 border border-line min-h-[420px] flex items-center justify-center">
+        <div className="relative rounded-xl overflow-hidden bg-black/90 border border-line min-h-[420px] flex items-center justify-center">
           {viewMode === 'composite' && (
             <div className="w-full flex flex-col items-center">
               <img
@@ -435,7 +435,7 @@ export default function SoilStrataViewer({
                 onClick={() => setLightboxOpen(true)}
               />
               {/* Legend overlay beneath composite */}
-              <div className="w-full bg-black/80 px-4 py-2 border-t border-white/10 flex flex-wrap items-center justify-around gap-2 text-[11px] font-mono text-white/90">
+              <div className="w-full bg-black/80 px-4 py-2 border-t border-white/10 flex flex-wrap items-center justify-around gap-2 text-xs text-white/90">
                 <span className="flex items-center gap-1.5">
                   <span className="w-3 h-3 rounded-sm bg-[#5D4037] border border-white/20"></span>
                   Dark Earth Topsoil
@@ -468,7 +468,7 @@ export default function SoilStrataViewer({
                 className="w-full h-auto max-h-[640px] object-contain cursor-pointer"
                 onClick={() => setLightboxOpen(true)}
               />
-              <div className="w-full bg-black/80 px-4 py-2 border-t border-white/10 flex flex-wrap items-center justify-around gap-2 text-[11px] font-mono text-white/90">
+              <div className="w-full bg-black/80 px-4 py-2 border-t border-white/10 flex flex-wrap items-center justify-around gap-2 text-xs text-white/90">
                 <span className="flex items-center gap-1.5">
                   <span className="w-3 h-3 rounded-sm bg-[#E74C3C] border border-white/20"></span>
                   Monthly Cut / Excavated (Red)
@@ -482,7 +482,7 @@ export default function SoilStrataViewer({
                   MoGe-2 Elevation DEM (0m to -6.5m)
                 </span>
                 <span className="text-sky-300">
-                  Optical DEM Estimate • No LiDAR
+                  Optical DEM Estimate, No LiDAR
                 </span>
               </div>
             </div>
@@ -499,7 +499,7 @@ export default function SoilStrataViewer({
 
           {viewMode === 'colored_video' && (
             <div className="w-full max-w-4xl py-2">
-              <div className="relative aspect-video rounded-lg overflow-hidden bg-ink">
+              <div className="relative aspect-video rounded-xl overflow-hidden bg-ink">
                 <video
                   key={coloredVideoUrl}
                   src={coloredVideoUrl}
@@ -517,7 +517,7 @@ export default function SoilStrataViewer({
 
           {viewMode === 'video' && (
             <div className="w-full max-w-4xl py-2">
-              <div className="relative aspect-video rounded-lg overflow-hidden bg-ink">
+              <div className="relative aspect-video rounded-xl overflow-hidden bg-ink">
                 <ClipPlayer
                   date={currentMilestone?.date || ''}
                   cameraId={currentMilestone?.cameras?.find((c) => !c.is_baseline && !c.camera_id?.endsWith('_baseline'))?.camera_id || 'huntington_cam1'}
@@ -534,7 +534,7 @@ export default function SoilStrataViewer({
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         {/* Yellow Sand Subgrade */}
         <div className="bg-panel border border-line rounded-xl p-4 shadow-sm space-y-2">
-          <div className="flex items-center justify-between text-xs font-mono text-muted">
+          <div className="flex items-center justify-between text-xs text-muted">
             <span className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-[#F4D03F]"></span>
               Yellow Sand Subgrade
@@ -547,14 +547,14 @@ export default function SoilStrataViewer({
               style={{ width: `${Math.min(100, metrics.yellowSand)}%` }}
             />
           </div>
-          <p className="text-[11px] text-muted font-mono leading-tight">
+          <p className="text-xs text-muted leading-tight">
             {prevMetrics ? formatDelta(metrics.yellowSand, prevMetrics.yellowSand) : 'Compacted formation bedding layer at RL 88.50.'}
           </p>
         </div>
 
         {/* Terracotta Cut Clay */}
         <div className="bg-panel border border-line rounded-xl p-4 shadow-sm space-y-2">
-          <div className="flex items-center justify-between text-xs font-mono text-muted">
+          <div className="flex items-center justify-between text-xs text-muted">
             <span className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-[#D35400]"></span>
               Terracotta Cut Clay
@@ -567,14 +567,14 @@ export default function SoilStrataViewer({
               style={{ width: `${Math.min(100, metrics.terracottaClay)}%` }}
             />
           </div>
-          <p className="text-[11px] text-muted font-mono leading-tight">
+          <p className="text-xs text-muted leading-tight">
             {prevMetrics ? formatDelta(metrics.terracottaClay, prevMetrics.terracottaClay) : 'Exposed excavation batter embankment cuts.'}
           </p>
         </div>
 
         {/* Cured Concrete Slab */}
         <div className="bg-panel border border-line rounded-xl p-4 shadow-sm space-y-2">
-          <div className="flex items-center justify-between text-xs font-mono text-muted">
+          <div className="flex items-center justify-between text-xs text-muted">
             <span className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-[#2980B9]"></span>
               Cured Concrete Slab
@@ -587,14 +587,14 @@ export default function SoilStrataViewer({
               style={{ width: `${Math.min(100, metrics.slab)}%` }}
             />
           </div>
-          <p className="text-[11px] text-muted font-mono leading-tight">
+          <p className="text-xs text-muted leading-tight">
             {prevMetrics ? formatDelta(metrics.slab, prevMetrics.slab) : 'Reinforced ground slab pours (Bays 01–06).'}
           </p>
         </div>
 
         {/* Worked Footprint */}
         <div className="bg-panel border border-line rounded-xl p-4 shadow-sm space-y-2">
-          <div className="flex items-center justify-between text-xs font-mono text-muted">
+          <div className="flex items-center justify-between text-xs text-muted">
             <span className="flex items-center gap-1.5">
               <span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
               Worked Footprint
@@ -609,7 +609,7 @@ export default function SoilStrataViewer({
               style={{ width: `${Math.min(100, metrics.footprint)}%` }}
             />
           </div>
-          <p className="text-[11px] text-muted font-mono leading-tight">
+          <p className="text-xs text-muted leading-tight">
             {prevMetrics ? formatDelta(metrics.footprint, prevMetrics.footprint) : 'Total civil pit floor surface stripped & stabilized.'}
           </p>
         </div>
@@ -619,60 +619,60 @@ export default function SoilStrataViewer({
       {currentVolumetric && (
         <div className="bg-panel border border-line rounded-xl p-4 shadow-sm space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2">
-            <div className="flex items-center gap-2 text-xs font-mono font-bold text-ink">
+            <div className="flex items-center gap-2 text-xs font-bold text-ink">
               <Activity className="w-4 h-4 text-accent" />
               <span>OPTICAL DEM EARTHWORKS VOLUMETRICS (PURE-NUMPY QUAD-PRISM)</span>
             </div>
-            <span className="px-2 py-0.5 rounded-full text-[11px] font-mono bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+            <span className="px-2 py-0.5 rounded-full text-xs bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/30">
               MoGe-2 Optical DEM Estimate (No LiDAR)
             </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div className="p-3 rounded-lg bg-canvas border border-line space-y-1">
-              <div className="flex items-center justify-between text-[11px] font-mono text-muted">
+            <div className="p-3 rounded-xl bg-canvas border border-line space-y-1">
+              <div className="flex items-center justify-between text-xs text-muted">
                 <span className="flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-[#E74C3C]"></span>
                   Monthly Cut
                 </span>
                 <span>M{String(activeWeek).padStart(2, '0')}</span>
               </div>
-              <div className="text-lg font-bold font-mono text-ink">
+              <div className="text-lg font-bold text-ink">
                 {Number(currentVolumetric.weekly_cut_m3).toLocaleString(undefined, { maximumFractionDigits: 1 })} m³
               </div>
             </div>
-            <div className="p-3 rounded-lg bg-canvas border border-line space-y-1">
-              <div className="flex items-center justify-between text-[11px] font-mono text-muted">
+            <div className="p-3 rounded-xl bg-canvas border border-line space-y-1">
+              <div className="flex items-center justify-between text-xs text-muted">
                 <span className="flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-[#2ECC71]"></span>
                   Weekly Fill
                 </span>
                 <span>Stockpile / Deck</span>
               </div>
-              <div className="text-lg font-bold font-mono text-ink">
+              <div className="text-lg font-bold text-ink">
                 {Number(currentVolumetric.weekly_fill_m3).toLocaleString(undefined, { maximumFractionDigits: 1 })} m³
               </div>
             </div>
-            <div className="p-3 rounded-lg bg-canvas border border-line space-y-1">
-              <div className="flex items-center justify-between text-[11px] font-mono text-muted">
+            <div className="p-3 rounded-xl bg-canvas border border-line space-y-1">
+              <div className="flex items-center justify-between text-xs text-muted">
                 <span>Cum. Net Excavated</span>
                 <span className="text-accent font-semibold">±{Number(currentVolumetric.ci_pct).toFixed(1)}% CI</span>
               </div>
-              <div className="text-lg font-bold font-mono text-accent">
+              <div className="text-lg font-bold text-accent">
                 {Number(currentVolumetric.cum_net_excavated_m3).toLocaleString(undefined, { maximumFractionDigits: 1 })} m³
               </div>
-              <div className="text-[10px] font-mono text-muted">
+              <div className="text-xs text-muted">
                 Range: {Number(currentVolumetric.ci_low_m3).toLocaleString()}..{Number(currentVolumetric.ci_high_m3).toLocaleString()} m³
               </div>
             </div>
-            <div className="p-3 rounded-lg bg-canvas border border-line space-y-1">
-              <div className="flex items-center justify-between text-[11px] font-mono text-muted">
+            <div className="p-3 rounded-xl bg-canvas border border-line space-y-1">
+              <div className="flex items-center justify-between text-xs text-muted">
                 <span>Wall-Toe Depth Proxy</span>
                 <span>0.016 px solvePnP</span>
               </div>
-              <div className="text-lg font-bold font-mono text-ink">
+              <div className="text-lg font-bold text-ink">
                 N {Number(currentVolumetric.wall_toe_north_z_m).toFixed(1)}m / W {Number(currentVolumetric.wall_toe_west_south_z_m).toFixed(1)}m
               </div>
-              <div className="text-[10px] font-mono text-muted">
+              <div className="text-xs text-muted">
                 Max Pit Depth: {Number(currentVolumetric.max_depth_below_datum_m).toFixed(2)} m
               </div>
             </div>
@@ -681,7 +681,7 @@ export default function SoilStrataViewer({
       )}
 
       {/* 5. Lead RTO Forensic Certificate Card */}
-      <div className="bg-panel border border-line rounded-xl p-5 shadow-sm space-y-2.5 font-mono text-xs">
+      <div className="bg-panel border border-line rounded-xl p-5 shadow-sm space-y-2.5 text-xs">
         <div className="flex items-center justify-between border-b border-line pb-2">
           <div className="flex items-center gap-2 font-bold text-ink">
             <Award className="w-4 h-4 text-accent" />
@@ -693,7 +693,7 @@ export default function SoilStrataViewer({
           {currentMilestone?.notes ||
             `Single elevated fixed camera monitoring Huntington Apartments civil substructure. Progress measured deterministically via Multi-Color Pixel Classification Engine: Yellow Sand Subgrade (${metrics.yellowSand}%), Terracotta Cut Clay (${metrics.terracottaClay}%), Cured Concrete Slab (${metrics.slab}%), Overall Substructure Progress (${metrics.progress}%).`}
         </p>
-        <div className="pt-2 flex flex-wrap items-center gap-4 text-muted text-[11px] border-t border-line/60">
+        <div className="pt-2 flex flex-wrap items-center gap-4 text-muted text-xs border-t border-line/60">
           <span>Camera Station: CAM 05 (Huntington Fixed Elevated)</span>
           <span>Optical Classification: 1080p Dense LAB/HSV</span>
           <span>Zero Fallback Code Status: 100% Deterministic</span>

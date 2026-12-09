@@ -40,7 +40,7 @@ const daysText = (n) => (n === 1 ? '1 day' : `${n} days`);
 const ageText = (v) => (v.ageDays >= 0 ? `${daysText(v.ageDays)} ago` : v.latest.date);
 
 // Name shown for a card: "Zone 1 · Camera 2" when a zone has several cameras, otherwise just "Zone 2"
-const nameOf = (g, v) => (g.cards.length > 1 ? `${g.site.name} · ${v.zone.label}` : g.site.name);
+const nameOf = (g, v) => (g.cards.length > 1 ? `${g.site.name}, ${v.zone.label}` : g.site.name);
 
 function CheckCard({ item, onOpen }) {
   const { v, g } = item;
@@ -54,15 +54,11 @@ function CheckCard({ item, onOpen }) {
         {frame && !failed ? (
           <img src={frame.frame_url} alt="" onError={() => setFailed(true)} className="absolute inset-0 w-full h-full object-cover" />
         ) : (
-          <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white/50 text-sm">
+          <span className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white/75 text-sm">
             <Camera className="w-6 h-6" aria-hidden="true" />
             Latest camera frame
           </span>
         )}
-        <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-xs font-bold text-ink">
-          {v.zone.label}
-          {v.latest ? ` · W${v.latest.week}` : ''}
-        </span>
       </div>
       <div className="lg:col-span-7 flex flex-col gap-2.5 py-1 px-2">
         <div className="flex items-center justify-between gap-3">
@@ -73,9 +69,9 @@ function CheckCard({ item, onOpen }) {
         <p className="mt-1.5 text-[34px] leading-tight font-extrabold tracking-tight">
           {figure.kind === 'none' ? figure.text : `${figure.text} cleared`}
         </p>
-        <p className="text-[13px] text-white/60">
-          {figure.kind === 'none' ? figure.sub : `since baseline · ${figure.sub}`}
-          {v.ageDays != null && v.ageDays >= 0 ? ` · data ${daysText(v.ageDays)} old` : ''}
+        <p className="text-[13px] text-white/75">
+          {figure.kind === 'none' ? figure.sub : `since Baseline, ${figure.sub}`}
+          {v.ageDays != null && v.ageDays >= 0 ? `, data ${daysText(v.ageDays)} old` : ''}
         </p>
         <button
           type="button"
@@ -95,7 +91,7 @@ function ZoneThumb({ v, data }) {
   const [failed, setFailed] = useState(false);
   useEffect(() => setFailed(false), [frame && frame.frame_url]);
   return (
-    <span className="relative w-[4.5rem] h-12 rounded-lg overflow-hidden bg-canvas flex items-center justify-center">
+    <span className="relative w-[4.5rem] h-12 rounded-xl overflow-hidden bg-canvas flex items-center justify-center">
       {frame && !failed ? (
         <img src={frame.frame_url} alt="" onError={() => setFailed(true)} className="absolute inset-0 w-full h-full object-cover" />
       ) : (
@@ -131,7 +127,7 @@ function ZoneLine({ item, onOpen }) {
         )}
         <span className="text-right text-xl font-extrabold tabular-nums">{figure.kind === 'none' ? '—' : figure.text}</span>
         <span className="text-right text-xs text-muted">
-          {v.latest ? `W${v.latest.week} · ${ageText(v)}` : 'no stored week'}
+          {v.latest ? `W${v.latest.week}, ${ageText(v)}` : 'no stored week'}
         </span>
         <ChevronRight className="w-4 h-4 text-muted" aria-hidden="true" />
       </button>
@@ -197,7 +193,7 @@ export default function SiteOverviewGroups({ sites }) {
   return (
     <div className="flex flex-col gap-3">
       <section aria-labelledby="overview-title" className="bg-panel rounded-[20px] px-6 py-6">
-        <p className="text-[13px] font-semibold text-muted">All sites</p>
+        <p className="text-sm font-bold text-accent">All sites</p>
         <h2 id="overview-title" className="mt-1.5 text-[34px] font-extrabold tracking-tight leading-tight">
           {loading ? (
             'Loading…'
@@ -281,12 +277,6 @@ export default function SiteOverviewGroups({ sites }) {
                 </button>
               );
             })}
-            <span
-              title="Needs a reported figure from the backend"
-              className="rounded-full border border-dashed border-concrete px-3 py-1.5 text-xs text-muted"
-            >
-              False clear risk · not measured
-            </span>
           </div>
 
           {view.items.length === 0 && <p className="text-sm text-ink">No stored week has reached the dashboard yet.</p>}
