@@ -2,10 +2,10 @@
 Pass/Fail Format Guardrail Checker, Text/Unit Normalizer & Deterministic Headline Builder.
 
 Guarantees uniform formatting across all 4 sites (Demolition: Spidle/Cambridge;
-Groundworks: Civil/Huntington) and both modes (Week operational vs. Month financial):
+Groundworks: Civil/Huntington) and both modes (week operational vs. month operational):
   - Normalizes m3 -> m³, m2 -> m², ISO YYYY-MM-DD -> '22 Oct 2025', and punctuation.
   - Validates SceneObservation (exact 1 sentence per field, word cap, zero boilerplate/cross-domain leaks).
-  - Validates ExecutiveBriefing (exact 3 fixed category slots, 1 sentence <= 22 words each, S$ on Month FINANCIAL).
+  - Validates ExecutiveBriefing (exact 3 fixed category slots, 1 sentence <= 22 words each, no money).
   - Builds deterministic, zero-drift headlines for SummaryCard.
 """
 from __future__ import annotations
@@ -23,11 +23,10 @@ from backend.models.schemas import (
     SceneObservation,
 )
 
-# Fixed 3-slot executive bullet contracts
-DEMOLITION_WEEKLY_SLOTS: Tuple[str, str, str] = ("DEMOLITION", "SITE STATUS", "MONITORING")
-GROUNDWORKS_WEEKLY_SLOTS: Tuple[str, str, str] = ("EXCAVATION", "SITE STATUS", "MONITORING")
-DEMOLITION_MONTHLY_SLOTS: Tuple[str, str, str] = ("DEMOLITION", "SITE STATUS", "FINANCIAL")
-GROUNDWORKS_MONTHLY_SLOTS: Tuple[str, str, str] = ("EXCAVATION", "SITE STATUS", "FINANCIAL")
+# Fixed 3-slot executive bullet contracts. Week and month share the same slots: money is not part
+# of the narrative (the Overview monthly payment panel owns the contract figures).
+DEMOLITION_SLOTS: Tuple[str, str, str] = ("DEMOLITION", "SITE STATUS", "MONITORING")
+GROUNDWORKS_SLOTS: Tuple[str, str, str] = ("EXCAVATION", "SITE STATUS", "MONITORING")
 
 # Banned boilerplate & cross-domain leak patterns (case-insensitive)
 _BANNED_BOILERPLATE = (
@@ -52,6 +51,8 @@ _BANNED_ON_GROUNDWORKS = (
 )
 
 _ISO_DATE_RE = re.compile(r"\b(20\d{2})-(\d{2})-(\d{2})\b")
+# Money must never appear in an executive bullet: the Overview monthly payment panel owns the claim figures.
+_MONEY_RE = re.compile(r"(?i)(?:s\$|\bsgd\b|\bcontract (?:sum|value|price)\b|\bmonthly (?:claim|payment)\b|\bearned\b|\bpayable\b)")
 _M3_RE = re.compile(r"\bm3\b", re.IGNORECASE)
 _M2_RE = re.compile(r"\bm2\b", re.IGNORECASE)
 _SENTENCE_SPLIT_RE = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9])")
@@ -70,17 +71,6 @@ def format_date_human(iso: str) -> str:
     """Format '2025-10-22' -> '22 Oct 2025' (matching InsightsView dayMonthYear)."""
     d = datetime.date.fromisoformat(iso[:10])
     return f"{d.day} {d.strftime('%b %Y')}"
-
-
-def format_sgd_compact(amount: int) -> str:
-    if amount >= 1_000_000:
-        val = amount / 1_000_000.0
-        return f"S${val:.1f}M" if abs(val - round(val, 1)) < 1e-6 else f"S${val:.2f}M"
-    return f"S${amount:,}"
-
-
-def format_sgd(amount: int) -> str:
-    return f"S${int(round(amount)):,}"
 
 
 def normalize_text(text: str) -> str:
@@ -111,11 +101,9 @@ def count_sentences(text: str) -> int:
     return len(parts)
 
 
-def expected_slots(domain: str, compare: str) -> Tuple[str, str, str]:
-    is_dem = domain == "demolition"
-    if compare == "month":
-        return DEMOLITION_MONTHLY_SLOTS if is_dem else GROUNDWORKS_MONTHLY_SLOTS
-    return DEMOLITION_WEEKLY_SLOTS if is_dem else GROUNDWORKS_WEEKLY_SLOTS
+def expected_slots(domain: str, compare: str = "week") -> Tuple[str, str, str]:
+    """The same 3 operational slots for week and month (`compare` kept for call-site symmetry)."""
+    return DEMOLITION_SLOTS if domain == "demolition" else GROUNDWORKS_SLOTS
 
 
 def _find_forbidden(text: str, domain: str) -> List[str]:
@@ -192,7 +180,7 @@ def check_executive_briefing(
     compare: str = "week",
     max_words: int = 24,
 ) -> GuardrailResult:
-    """Pass/Fail format check for ExecutiveBriefing (3 fixed slots, 1 sentence each, S$ on Month FINANCIAL)."""
+    """Pass/Fail format check for ExecutiveBriefing (3 fixed slots, 1 sentence each, no money)."""
     violations: List[str] = []
     slots = expected_slots(domain, compare)
 
@@ -211,9 +199,8 @@ def check_executive_briefing(
             violations.append(f"key_changes[{idx}] ({c.category}): exceeds {max_words}-word limit ({len(s.split())} words).")
         for bad in _find_forbidden(s, domain):
             violations.append(f"key_changes[{idx}] ({c.category}): contains forbidden term '{bad}' for {domain}.")
-        if compare == "month" and c.category.strip().upper() == "FINANCIAL" and "S$" not in s:
-            violations.append("key_changes FINANCIAL bullet must cite an exact S$ amount.")
-
+        if _MONEY_RE.search(s):
+            violations.append(f"key_changes[{idx}] ({c.category}): must not mention money; the payment panel owns the contract figures.")
     return GuardrailResult(passed=len(violations) == 0, violations=violations)
 
 
@@ -223,9 +210,10 @@ def check_executive_briefing(
 
 def build_deterministic_headline(data: InsightsResponse) -> str:
     """
-    Build a uniform 1-line headline from deterministic 3D geometry & monthly financials:
-      - Week mode:  "<Domain> reached X.X% (+Y.Y%) on DD MMM YYYY — <metric 1>, <metric 2>."
-      - Month mode: "<Domain> reached X.X% (+Y.Y%) in <Month YYYY> — S$X earned this month (Y.Y% of S$Z contract)."
+    Build a uniform 1-line headline from deterministic 3D geometry:
+      "<Domain> reached X.X% (+Y.Y%) on DD MMM YYYY — <metric 1>, <metric 2>." (week)
+      "<Domain> reached X.X% (+Y.Y%) in <Month YYYY> — <metric 1>, <metric 2>." (month)
+    Money is never part of the headline; the Overview payment panel owns the contract figures.
     """
     s = data.stats
     last_m = data.milestones[-1] if data.milestones else None
@@ -246,18 +234,13 @@ def build_deterministic_headline(data: InsightsResponse) -> str:
     else:
         delta_str = f"{s.clearance_change:+.1f}%"
 
-    # Month mode with financial valuation
-    if data.compare == "month" and data.monthly_financials is not None:
-        fin = data.monthly_financials
-        est_tag = " est." if fin.is_simulated else ""
-        return (
-            f"{subject} reached {pct} ({delta_str}) in {fin.month_label} — "
-            f"{format_sgd(fin.earned_this_month_sgd)} earned this month "
-            f"({fin.cumulative_earned_pct:.1f}% of {format_sgd_compact(fin.contract_total_sgd)}{est_tag} contract)."
-        )
-
-    # Week mode (or fallback when monthly_financials absent)
-    when = f"on {format_date_human(last_m.date)}" if last_m else f"in {data.label}"
+    # Month mode names the month of the last check; week mode names the day
+    if data.compare == "month" and last_m:
+        when = f"in {datetime.date.fromisoformat(last_m.date[:10]).strftime('%B %Y')}"
+    elif last_m:
+        when = f"on {format_date_human(last_m.date)}"
+    else:
+        when = f"in {data.label}"
     if is_dem:
         removed_txt = f"{round(geo.removed_m3):,} m³ removed" if (geo and geo.removed_m3 is not None) else f"{pct} envelope removed"
         if zone == "spidle":

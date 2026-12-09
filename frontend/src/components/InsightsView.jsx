@@ -6,7 +6,6 @@ import InfoTip from './InfoTip';
 import { zoneProgress } from './ZoneStatus';
 import ClipPlayer from './ClipPlayer';
 import CameraOfflinePlaceholder from './CameraOfflinePlaceholder';
-import BeforeAfterSlider from './BeforeAfterSlider';
 import SpidleStageViewer from './SpidleStageViewer';
 import CambridgeStageViewer from './CambridgeStageViewer';
 import HuntingtonStageViewer from './HuntingtonStageViewer';
@@ -37,13 +36,6 @@ const dayMonthYear = (iso) => (iso ? DAY_MONTH_YEAR.format(toDate(iso)) : '');
 const round1 = (n) => Math.round(n * 10) / 10;
 const pct1 = (n) => `${Number(n ?? 0).toFixed(1)}%`;
 const signedPct = (n) => `${n > 0 ? '+' : ''}${Number(n ?? 0).toFixed(1)}%`;
-const fmtSgd = (n) => `S$${Math.round(Number(n) || 0).toLocaleString('en-US')}`;
-const fmtSgdShort = (n) => {
-  const v = Number(n) || 0;
-  if (v >= 1_000_000) return `S$${(v / 1_000_000).toFixed(1)}M`;
-  if (v >= 1_000) return `S$${Math.round(v / 1_000)}k`;
-  return `S$${Math.round(v)}`;
-};
 
 const monthLabel = (key) => {
   const [y, m] = key.split('-').map(Number);
@@ -229,10 +221,9 @@ function PeriodBar({ mode, onMode, milestones, weekDate, weekIndex, onSelectDate
   );
 }
 
-function SummaryCard({ title, mode, narrative, onRegenerate, stats, compareText, verdict, strata, zone, geometry, monthlyFinancials }) {
+function SummaryCard({ title, mode, narrative, onRegenerate, stats, compareText, verdict, strata, zone, geometry }) {
   const v = verdictOf(verdict);
   const labels = domainLabels(zone);
-  const isMonth = mode === 'month' && Boolean(monthlyFinancials);
   const execChanges = narrative.data?.executive?.key_changes || [];
   const headline = narrative.data?.executive?.headline || narrative.data?.headline;
   const rubbleM3 = geometry?.rubble_m3;
@@ -268,11 +259,7 @@ function SummaryCard({ title, mode, narrative, onRegenerate, stats, compareText,
         <h2 className="text-[13px] font-semibold text-white/60">{title}</h2>
         <InfoTip
           dark
-          text={
-            isMonth
-              ? 'Structured by AI strictly from 3D measurements and the monthly contract claim model. The RTO recommends; a QS certifies.'
-              : 'Structured by AI strictly from deterministic 3D/Blender/DEM measurements and camera scene notes for this week.'
-          }
+          text={`Structured by AI strictly from deterministic 3D/Blender/DEM measurements and camera scene notes for this ${mode === 'month' ? 'month' : 'week'}.`}
         />
       </div>
 
@@ -291,29 +278,22 @@ function SummaryCard({ title, mode, narrative, onRegenerate, stats, compareText,
       {headline && <p className="mt-3 text-[19px] leading-snug font-bold">{headline}</p>}
       {execChanges.length > 0 && (
         <ul className="mt-3 space-y-2.5 text-xs text-white/85">
-          {execChanges.slice(0, 3).map((item, idx) => {
-            const isFin = item.category === 'FINANCIAL';
-            return (
-              <li
-                key={idx}
-                className="flex flex-col items-start gap-2 leading-snug rounded-[28px] border border-lavender bg-white text-accent px-5 py-4 shadow-lg shadow-black/20"
-              >
-                <span
-                  className={`shrink-0 rounded-full px-3 py-0.5 text-[10px] font-mono font-bold tracking-wide ${
-                    isFin ? 'bg-accent text-white' : 'bg-lavender/20 text-accent'
-                  }`}
-                >
-                  {item.category}
-                </span>
-                <span className="text-accent">{item.text}</span>
-              </li>
-            );
-          })}
+          {execChanges.slice(0, 3).map((item, idx) => (
+            <li
+              key={idx}
+              className="flex flex-col items-start gap-2 leading-snug rounded-[28px] border border-lavender bg-white text-accent px-5 py-4 shadow-lg shadow-black/20"
+            >
+              <span className="shrink-0 rounded-full bg-lavender/20 px-3 py-0.5 text-[10px] font-mono font-bold tracking-wide text-accent">
+                {item.category}
+              </span>
+              <span className="text-accent">{item.text}</span>
+            </li>
+          ))}
         </ul>
       )}
       {narrative.data && (
         <p className="mt-2.5 text-xs text-white/50">
-          Structured from {labels.sourceLabel}{isMonth ? ' & contract claim' : ' & camera notes'} ·{' '}
+          Structured from {labels.sourceLabel} &amp; camera notes ·{' '}
           <button type="button" onClick={onRegenerate} className={`underline text-lavender hover:text-white ${FOCUS}`}>
             Regenerate summary
           </button>
@@ -333,24 +313,11 @@ function SummaryCard({ title, mode, narrative, onRegenerate, stats, compareText,
           <p className="text-[28px] font-extrabold leading-tight tabular-nums">{col2Value}</p>
           <p className="text-xs text-white/60">{col2Sub}</p>
         </div>
-        {isMonth ? (
-          <div>
-            <p className="text-xs text-white/60">Earned this month</p>
-            <p className="text-[24px] font-extrabold leading-tight tabular-nums text-lavender mt-0.5">
-              {fmtSgd(monthlyFinancials.earned_this_month_sgd)}
-            </p>
-            <p className="text-xs text-white/60">
-              {fmtSgdShort(monthlyFinancials.cumulative_earned_sgd)} / {fmtSgdShort(monthlyFinancials.contract_total_sgd)} · {monthlyFinancials.cumulative_earned_pct.toFixed(1)}%
-              {monthlyFinancials.is_simulated ? ' (est.)' : ''}
-            </p>
-          </div>
-        ) : (
-          <div>
-            <p className="text-xs text-white/60">Camera check</p>
-            <p className={`mt-1.5 text-lg font-extrabold leading-tight ${v.tone}`}>{v.short}</p>
-            <p className="text-xs text-white/60">{v.long}</p>
-          </div>
-        )}
+        <div>
+          <p className="text-xs text-white/60">Camera check</p>
+          <p className={`mt-1.5 text-lg font-extrabold leading-tight ${v.tone}`}>{v.short}</p>
+          <p className="text-xs text-white/60">{v.long}</p>
+        </div>
       </div>
     </section>
   );
@@ -402,7 +369,7 @@ function WhatChangedCard({ mode, zone, milestone, refMilestone, priorClearance, 
   }
 
   return (
-    <section aria-label="What changed" className={`${CARD} h-full flex flex-col`}>
+    <section id="progress-comparison" aria-label="What changed" className={`${CARD} h-full flex flex-col scroll-mt-24`}>
       <CardHead
         title={isWeek ? 'What changed since last week' : sameMonth ? 'What changed this month' : 'What changed since last month'}
         info={`3D ${labels.sourceLabel} change between ${refMilestone ? `Week ${refMilestone.week}` : 'the previous check'} and Week ${milestone.week}. Scene notes come directly from the site cameras.`}
@@ -587,7 +554,7 @@ function FootageCard({ milestone, cameras, offlineCameras, isDemolition, onOpenC
   );
 }
 
-function ModelsCard({ zone, milestone, timelineMilestones }) {
+function ModelsCard({ zone, milestone, timelineMilestones, mode, previousMilestone }) {
   // Week 1 is the baseline, so a side-by-side against itself adds nothing: the comparison starts from week 2
   const hasStages = (zone === 'spidle' || zone === 'cambridge' || zone === 'huntington' || zone === 'civil') && Number(milestone?.week) > 1;
   const hasModel = SITES_WITH_MODELS.includes(zone) && milestone?.week;
@@ -599,10 +566,10 @@ function ModelsCard({ zone, milestone, timelineMilestones }) {
         title={hasVolumes && !hasStages && !hasModel ? 'Ground volumes (estimates)' : '3D models (estimates)'}
         sub="Fitted to the site video. Hidden sides and rubble volumes are estimates, so use them as a guide, not a measurement."
       />
-      {hasStages && zone === 'cambridge' && <CambridgeStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} milestones={timelineMilestones} />}
-      {hasStages && zone === 'spidle' && <SpidleStageViewer milestoneDate={milestone.date} />}
-      {hasStages && zone === 'huntington' && <HuntingtonStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} milestones={timelineMilestones} />}
-      {hasStages && zone === 'civil' && <CivilStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} milestones={timelineMilestones} />}
+      {hasStages && zone === 'cambridge' && <CambridgeStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} milestones={timelineMilestones} mode={mode} previousMilestone={previousMilestone} />}
+      {hasStages && zone === 'spidle' && <SpidleStageViewer milestoneDate={milestone.date} mode={mode} previousMilestone={previousMilestone} />}
+      {hasStages && zone === 'huntington' && <HuntingtonStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} milestones={timelineMilestones} mode={mode} previousMilestone={previousMilestone} />}
+      {hasStages && zone === 'civil' && <CivilStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} milestones={timelineMilestones} mode={mode} previousMilestone={previousMilestone} />}
       {hasModel && (
         <Suspense fallback={null}>
           <ModelViewer zone={zone} week={milestone.week} date={milestone.date} />
@@ -746,6 +713,13 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
   const milestone = milestones[weekIndex];
   const siteFlags = useSiteFlags(zone);
 
+  // Deep link from the Monthly payment "View evidence" button: scroll to the week/month comparison.
+  // `insights.data` is in the deps because the section only renders once the insights request resolves.
+  useEffect(() => {
+    if (window.location.hash !== '#progress-comparison') return;
+    document.getElementById('progress-comparison')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [milestone?.date, mode, insights.data]);
+
   // Previous check to compare with: the week before, or about a month before in month view
   const refMilestone = useMemo(() => {
     if (weekIndex <= 0) return null;
@@ -853,7 +827,6 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
                 strata={strata}
                 zone={zone}
                 geometry={milestone.geometry || insightMilestone?.geometry}
-                monthlyFinancials={data.monthly_financials}
               />
             </div>
             <div className="col-span-12 xl:col-span-7">
@@ -884,9 +857,7 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
 
           {/* 2. The evidence: video, before/after, 3D */}
           <FootageCard milestone={milestone} cameras={footageCameras} offlineCameras={offlineCameras} isDemolition={isDemolition} onOpenCameras={onOpenCameras} zone={zone} />
-          {/* Week 1 is the baseline, so there is nothing to compare it with yet */}
-          {Number(milestone.week) > 1 && <BeforeAfterSlider milestone={milestone} baselineCameras={baselines.data?.cameras || []} zone={zone} />}
-          <ModelsCard zone={zone} milestone={milestone} timelineMilestones={milestones} />
+          <ModelsCard zone={zone} milestone={milestone} timelineMilestones={milestones} mode={mode} previousMilestone={refMilestone} />
 
           {/* Huntington only: compact weekly soil layers breakdown */}
           {zone === 'huntington' && milestones.length > 0 && (

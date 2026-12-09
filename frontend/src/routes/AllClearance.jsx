@@ -48,7 +48,7 @@ export default function AllClearance() {
         </div>
         {/* Page hint: always in this spot, directly under the top bar */}
         <div className="max-w-[1600px] mx-auto px-10 pb-3">
-          <Hint>Click a zone to open its evidence</Hint>
+          <Hint>Click a zone to open its overview</Hint>
         </div>
       </header>
 

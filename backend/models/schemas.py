@@ -323,34 +323,6 @@ class InsightMilestone(BaseModel):
     geometry: Optional[GeometryMetrics] = None
 
 
-class MonthlyTaskValuation(BaseModel):
-    """One contract task's earned value for a calendar month (mirrors frontend/src/paymentModel.js)."""
-    id: str
-    label: str
-    field: str
-    contract_price_sgd: int
-    start_pct: float
-    end_pct: float
-    progress_pts: float
-    earned_sgd: int
-    cumulative_sgd: int
-    dipped: bool = False
-
-
-class MonthlyFinancials(BaseModel):
-    """Monthly contract claim summary matching Overview's MonthlyClaimPanel."""
-    month: str
-    month_label: str
-    currency: str = "SGD"
-    earned_this_month_sgd: int
-    cumulative_earned_sgd: int
-    contract_total_sgd: int
-    remaining_contract_sgd: int
-    cumulative_earned_pct: float
-    is_simulated: bool = False
-    tasks: List[MonthlyTaskValuation] = Field(default_factory=list)
-
-
 class InsightsResponse(BaseModel):
     start: str
     end: str
@@ -362,7 +334,6 @@ class InsightsResponse(BaseModel):
     site_work_type: Optional[SiteWorkType] = None
     zone: Optional[str] = None
     compare: str = "week"
-    monthly_financials: Optional[MonthlyFinancials] = None
 
 
 class CategorizedChange(BaseModel):

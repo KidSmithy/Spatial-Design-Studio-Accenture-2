@@ -17,7 +17,6 @@ import {
   Eye,
   Compass,
 } from 'lucide-react';
-import BeforeAfterSlider from './BeforeAfterSlider';
 import ClipPlayer from './ClipPlayer';
 import CameraOfflinePlaceholder from './CameraOfflinePlaceholder';
 import ErrorBox from './ErrorBox';
@@ -394,13 +393,13 @@ export default function UnifiedMilestoneVerification({
 
 
       {/* Huntington only: week 1 bare site next to the earthworks model for this milestone */}
-      {zone === 'huntington' && <HuntingtonStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} baselineDate={timelineMilestones[0]?.date} />}
+      {zone === 'huntington' && <HuntingtonStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} baselineDate={timelineMilestones[0]?.date} mode={mode} previousMilestone={refMilestone} />}
 
       {/* Cambridge only: week 1 intact building next to the demolition model for this milestone */}
-      {zone === 'cambridge' && <CambridgeStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} baselineDate={timelineMilestones[0]?.date} />}
+      {zone === 'cambridge' && <CambridgeStageViewer milestoneDate={milestone.date} milestoneWeek={milestone.week} baselineDate={timelineMilestones[0]?.date} mode={mode} previousMilestone={refMilestone} />}
 
       {/* Spidle only: stage 1 intact building next to the stage closest to this milestone */}
-      {zone === 'spidle' && <SpidleStageViewer milestoneDate={milestone.date} />}
+      {zone === 'spidle' && <SpidleStageViewer milestoneDate={milestone.date} mode={mode} previousMilestone={refMilestone} />}
 
       {/* Loading & Error States for Synthesis */}
       {narrativeState?.loading && (
@@ -417,7 +416,7 @@ export default function UnifiedMilestoneVerification({
       {/* 2b. 3D model of the site for this week (sites with stored models) */}
       {SITES_WITH_MODELS.includes(zone) && milestone?.week && (
         <Suspense fallback={null}>
-          <ModelViewer zone={zone} week={milestone.week} date={milestone.date} />
+          <ModelViewer zone={zone} week={milestone.week} date={milestone.date} clearedPercent={milestone.clearance_percent} />
         </Suspense>
       )}
 
@@ -566,18 +565,7 @@ export default function UnifiedMilestoneVerification({
         </div>
       </section>
 
-      {/* 5. Visual Evidence: Before vs Now Comparison Slider */}
-      {Number(milestone.week) > 1 && (
-        <section aria-label="Visual Progress Comparison Slider" className="space-y-2 pt-2 border-t border-line">
-          <BeforeAfterSlider
-            milestone={milestone}
-            baselineCameras={baselineCameras}
-            zone={zone}
-          />
-        </section>
-      )}
-
-      {/* 6. Action Footer: Daily Forensic Seek */}
+      {/* 5. Action Footer: Daily Forensic Seek */}
       <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-line">
         <div className="flex items-center gap-2">
           <button

@@ -1,8 +1,7 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Camera, ChevronRight } from 'lucide-react';
 import ErrorBox from './ErrorBox';
-import ZoneEvidenceDialog from './ZoneEvidenceDialog';
 import Info from './InfoTip';
 import { FOCUS, clearedFigure, latestFrame } from './ZoneCard';
 import { evaluate, headline, needsRto, toZones } from '../clearanceModel.js';
@@ -80,10 +79,10 @@ function CheckCard({ item, onOpen }) {
         </p>
         <button
           type="button"
-          onClick={(e) => onOpen(v.zone.id, 'pct', null, e.currentTarget)}
+          onClick={() => onOpen(g.site.id)}
           className={`mt-auto self-start rounded-full bg-lavender px-5 py-2.5 font-bold text-ink hover:opacity-90 transition ${FOCUS}`}
         >
-          Open evidence →
+          Open zone overview →
         </button>
       </div>
     </div>
@@ -115,7 +114,7 @@ function ZoneLine({ item, onOpen }) {
     <div id={`zone-${v.zone.id}`} className="scroll-mt-24 flex items-center gap-3 bg-panel rounded-2xl pr-4">
       <button
         type="button"
-        onClick={(e) => onOpen(v.zone.id, 'pct', null, e.currentTarget)}
+        onClick={() => onOpen(g.site.id)}
         className={`flex-1 min-w-0 grid grid-cols-[4.5rem_minmax(0,13rem)_7rem_minmax(0,1fr)_4.5rem_9.5rem_1rem] items-center gap-4 rounded-2xl py-2.5 pl-3 text-left ${FOCUS}`}
       >
         <ZoneThumb v={v} data={g.data} />
@@ -148,8 +147,7 @@ export default function SiteOverviewGroups({ sites }) {
   const [filter, setFilter] = useState('all');
   const [searchParams] = useSearchParams();
   const linkedZone = searchParams.get('zone');
-  const [opened, setOpened] = useState(null);
-  const opener = useRef(null);
+  const navigate = useNavigate();
   const [announcement, setAnnouncement] = useState('');
 
   useEffect(() => {
@@ -157,14 +155,8 @@ export default function SiteOverviewGroups({ sites }) {
     return () => clearInterval(tick);
   }, []);
 
-  const openEvidence = (zoneId, metric, cameraId, button) => {
-    opener.current = button;
-    setOpened({ zoneId, metric, cameraId });
-  };
-  const closeEvidence = useCallback(() => {
-    setOpened(null);
-    if (opener.current && document.contains(opener.current)) opener.current.focus();
-  }, []);
+  // Zone clicks are a full redirect to that zone's own overview page
+  const openZone = (siteId) => navigate(`/site/${siteId}`);
 
   const day = now.toDateString();
   const view = useMemo(() => {
@@ -201,8 +193,6 @@ export default function SiteOverviewGroups({ sites }) {
     { n: clearing, bar: 'bg-accent', text: 'text-accent-ink', label: 'clearing' },
     { n: verified, bar: 'bg-positive', text: 'text-positive-ink', label: 'verified' },
   ].filter((s) => s.n > 0);
-
-  const openedItem = opened && view ? view.items.find(({ v }) => v.zone.id === opened.zoneId) : null;
 
   return (
     <div className="flex flex-col gap-3">
@@ -257,8 +247,7 @@ export default function SiteOverviewGroups({ sites }) {
 
       {view && (
         <>
-          <div role="group" aria-label="Filter zones" className="flex flex-wrap items-center gap-1.5 px-0.5 pt-1">
-            <span className="mr-1 text-xs text-muted">Filter</span>
+          <div role="group" aria-label="Filter zones" className="flex flex-wrap items-center gap-1.5 px-0.5 pt-1">            <span className="mr-1 text-xs text-muted">Filter</span>
             {FILTERS.map((f) => {
               const n = count(f);
               const pressed = filter === f.id;
@@ -317,19 +306,15 @@ export default function SiteOverviewGroups({ sites }) {
                 </div>
                 {list.map((item) =>
                   grp.id === 'check' ? (
-                    <CheckCard key={item.v.zone.id} item={item} onOpen={openEvidence} />
+                    <CheckCard key={item.v.zone.id} item={item} onOpen={openZone} />
                   ) : (
-                    <ZoneLine key={item.v.zone.id} item={item} onOpen={openEvidence} />
+                    <ZoneLine key={item.v.zone.id} item={item} onOpen={openZone} />
                   ),
                 )}
               </section>
             );
           })}
         </>
-      )}
-
-      {opened && openedItem && (
-        <ZoneEvidenceDialog key={opened.zoneId} v={openedItem.v} data={openedItem.g.data} initial={opened} onClose={closeEvidence} />
       )}
 
       <div className="sr-only" role="status" aria-live="polite">

@@ -1,32 +1,43 @@
 # Spatial Design Studio: Multi-Site Demolition & Clearance Synthesis Platform
 
-Tracks civil construction site-clearance and structural demolition progress across multiple projects and camera feeds using Google ADK & Gemini multimodal vision. Every number comes from a multimodal vision measurement of real frames/video clips, or is derived from footage timestamps. If something cannot be measured, the API returns an error and the UI shows it. Nothing is substituted or smoothed.
+Tracks civil construction site-clearance and structural demolition progress across multiple projects and camera feeds using Gemini multimodal vision and 3D/optical geometry. Every number comes from a vision measurement of real frames, from stored geometry, or is derived from footage timestamps. If something cannot be measured, the API returns an error and the UI shows it. Nothing is substituted or smoothed.
 
 ## Supported Sites & Workflows
 
 1. **Civil Clearance & Earthworks** (Dual-Camera Fixed Rig)
-   - Real-world dual CCTV views (`video1.mp4`, `video2.mp4`) with burned-in clock timestamps.
+   - Real-world dual CCTV views (`video1_groundwork.mp4`, `video2_groundwork.mp4`, trimmed from `video1.mp4` and `video2.mp4` by `scripts/civil/apply_zone1_cutoff.py`) with burned-in clock timestamps.
    - Dual-camera arbitration (`CONCURRENT_AGREEMENT`, `DISPUTE`, `SINGLE_SOURCE`).
+   - 3D pipeline: [`docs/pipelines/zone1.md`](docs/pipelines/zone1.md).
 2. **Spidle Hall Full Demolition** (Single Elevated Timelapse Rig)
    - Comprehensive multi-week structural teardown (`spidle_hall.mp4`).
    - Time-proportional milestone mapping, keyframe extraction, and demolition progress tracking.
 3. **Cambridge Hall Full Demolition** (Single Elevated Timelapse Rig)
    - Multi-month residential hall demolition (`cambridge_hall.mp4`).
-   - Independent timeline, weekly keyframe caching, and forensic investigation.
+   - Independent timeline and weekly keyframe caching.
+4. **Huntington Apartments Civil Substructure** (Single Rooftop Camera, Groundworks)
+   - Excavation and substructure progress from `huntington.mp4`, with optical DEM volumetrics (MoGe-2).
+   - See [`docs/pipelines/huntington.md`](docs/pipelines/huntington.md) for the 3D pipeline and
+     [`docs/pipelines/depth-benchmark.md`](docs/pipelines/depth-benchmark.md) for the depth-model benchmark.
 
 ## Features
 
 - **Interactive Site Map**: CAD-style drafting blueprint with clickable demolition footprints, CCTV camera mast cones, and route navigation.
-- **Dedicated Site Consoles**: Direct deep-linking via React Router (`/site/:siteId`, `/site/:siteId/insights`, `/site/:siteId/daily-inspection`, `/site/:siteId/baseline`, `/site/:siteId/flags`). The older `/site/:siteId/cameras` link redirects to Daily Inspection.
+- **Dedicated Site Consoles**: Direct deep-linking via React Router (`/site/:siteId`, `/site/:siteId/insights`, `/site/:siteId/daily-inspection`, `/site/:siteId/baseline`). `/site/:siteId/clearance` redirects to the site overview and `/site/:siteId/cameras` to Daily Inspection.
 - **Clearance page**: `/clearance` lists every site's zones on one page, reached from the Site Map | Clearance toggle on the site map.
-- **3D model viewer** (Spidle Hall and Cambridge Hall): on the Insights page, a rotatable model of the building for the selected week, showing the part still standing, the part removed and, where modelled, the rubble. Cambridge has one model per week. Spidle has 8 dated stage models, so the stage closest to the week's date is shown with a caption giving the model's date; its "estimated demolished" figure is a visual estimate, not a measurement.
-- **Model-render slider**: for the same two sites, the before/after slider compares renders of the models (first week or stage against the selected one).
+- **3D model viewer** (all four sites): on the Insights page, a rotatable model of the site for the selected week.
+  - **Cambridge Hall**: one model per week, showing the part still standing, the part removed and, where modelled, the rubble.
+  - **Spidle Hall**: 8 dated stage models, so the stage closest to the week's date is shown with a caption giving the model's date; its "estimated demolished" figure is a visual estimate, not a measurement. Weeks 1 to 4 also show the rubble on site, with an estimate of how much of the debris made so far is still there.
+  - **Civil (Zone 1) and Huntington (Zone 4)**: one Blender earthworks model per week (9 and 11), each labelled as an optical estimate with no LiDAR. The viewer has a section cut and an exploded view of the weekly excavation layers, built in the browser from the strata packs in `frontend/public/strata-layers/`.
+- **Side-by-side comparison**: the Cambridge, Civil, Huntington and Spidle stage viewers show two models next to each other, the selected period against the first week or the previous week or month (`CompareToggle`).
+- **Optical volumetrics** (Civil and Huntington): cut, fill and net volumes with confidence intervals, soil-layer figures for Huntington, and Gemini Q&A about them (`/api/volumetrics`).
 - **Weekly timeline**: stored milestones with progress %, surface scraping %, boxed trees/debris clearance, and per-camera breakdowns.
 - **Progress since baseline**: each camera is measured against its initial baseline frame (0% is how it first saw the site, 100% means fully cleared/demolished). Each week includes comparison commentary against previous weeks and previous months.
 - **Baseline page**: view site baselines, upload custom reference frames, and rebuild timelines on-demand.
 - **KPI ribbon**: overall progress, scraping/clearing velocity, camera agreement / single-source metrics, and project duration.
-- **Forensic investigation**: inspect any milestone date to view keyframes, 5.5s dynamic video clips, machinery/people tracking, and multi-agent reasoning.
+- **Daily Inspection**: pick a day and play each camera's stored frame and a clip cut at that day's reference time (`/api/clip`, no model call).
 - **Timestamp & proportional frame lookups**: support for both burned-in OCR clocks and time-proportional footage indexing.
+- **Monthly payment**: the Overview shows a monthly contractor claim per site, calculated in the browser from the weekly scans (`frontend/src/paymentModel.js`) with task prices in `frontend/src/components/monthlyPaymentConfig.js`. The RTO recommends; a QS certifies.
+- **Payments, confidence and flags (API and Telegram)**: the backend also computes a quantity × rate payment table, confidence scores and flags, served by the API and the Telegram bot (see below). The dashboard does not show these yet.
 
 ## Stack
 
@@ -35,7 +46,7 @@ Tracks civil construction site-clearance and structural demolition progress acro
 | Frontend | React 18, React Router v7, Vite, Tailwind CSS, Lucide Icons, Three.js (3D model viewer) |
 | Backend | FastAPI, Uvicorn, Pydantic v2 |
 | Storage | Supabase Postgres (records), Google Cloud Storage (frames, clips, baselines, 3D models) |
-| Vision / agents | Google ADK, Gemini (`google-genai`) |
+| Vision | Gemini (`google-genai`, direct calls through `backend/services/llm_client.py`) |
 | Video | OpenCV, Pillow, FFmpeg |
 
 ## Prerequisites
@@ -44,12 +55,14 @@ Tracks civil construction site-clearance and structural demolition progress acro
 - Node.js 18+
 - A Gemini API key
 - A Supabase project and a private Google Cloud Storage bucket, with the `gcloud` CLI installed for the one-time login (see "Cloud storage" below)
-- Source videos placed directly in the project root directory:
-  - `video1.mp4` (Civil Camera 1)
-  - `video2.mp4` (Civil Camera 2)
-  - `spidle_hall.mp4` (Spidle Hall)
-  - `cambridge_hall.mp4` (Cambridge Hall)
-  *(Configured under `backend/config.py`)*
+- Source videos, which are never committed (`*.mp4` is gitignored). The backend looks for each file in its scratch folder
+  (`<system temp>/spatial-design-studio-scratch/videos/`) and downloads it from the bucket's `source_videos/` folder if it is missing.
+  Upload them to the bucket once, under these names *(configured in `backend/config.py`)*:
+  - `source_videos/video1_groundwork.mp4` and `source_videos/video2_groundwork.mp4` (Civil cameras 1 and 2)
+  - `source_videos/spidle_hall.mp4` (Spidle Hall)
+  - `source_videos/cambridge_hall.mp4` (Cambridge Hall)
+  - `source_videos/huntington.mp4` (Huntington Apartments)
+  `GET /health` reports whether each video is local, in the bucket, or missing.
 
 ## Setup
 
@@ -90,7 +103,7 @@ Do not commit `.env`.
    python -m backend.build_timeline --site civil
    python -m backend.build_timeline --site spidle
    python -m backend.build_timeline --site cambridge
-
+   python -m backend.build_timeline --site huntington
    # Trial run for specific milestone count
    python -m backend.build_timeline --site spidle --weeks 3
    ```
@@ -116,7 +129,7 @@ Records (weekly measurements, clocks, uploaded-baseline index, AI briefings) are
 Postgres. Keyframes, clips and uploaded baseline images are stored only in a private Google Cloud Storage
 bucket. There is no local storage mode, and the backend refuses to start if `SUPABASE_URL`,
 `SUPABASE_SERVICE_KEY`, `GCS_BUCKET` or `GCP_PROJECT_ID` is missing (the error names what is missing).
-The source videos (`*.mp4`) are never uploaded; they stay as local files on the machine that builds timelines.
+Source videos are kept in the bucket under `source_videos/` and downloaded to the scratch folder on demand (see "Prerequisites").
 
 One-time setup:
 
@@ -163,12 +176,28 @@ The model viewer loads `.glb` files from the same bucket through `/media`, so th
 
 | Site | Bucket path | Count |
 |---|---|---|
-| Cambridge Hall | `models/cambridge/v3/week{N}.glb` | one per dashboard week |
-| Spidle Hall | `models/spidle/stage{N}.glb` | 8 stages, dated in `frontend/src/constants/spidleStages.js` |
+| Cambridge Hall | `models/cambridge/v6/week{N}.glb` | one per dashboard week, with photoreal surfaces; weeks 4 to 9 include rubble |
+| Spidle Hall | `models/spidle/v3/stage{N}.glb` | 8 stages with photoreal surfaces, dated in `frontend/src/constants/spidleStages.js` |
+| Spidle Hall, weeks 1 to 4 | `models/spidle/v3/week{N}.glb` | 4, the stage model of that week plus rubble; figures in `SPIDLE_WEEK_MODELS` in the same file |
+| Civil (Zone 1) | `models/civil/v3/week{N}.glb` | 9 (W01 to W09), v3 maquette from the Blender pipeline |
+| Huntington (Zone 4) | `models/huntington/v6/week{N}.glb` | 11 (M01 to M11), v3 maquette from the Blender pipeline |
+
+The Civil and Huntington models are built and uploaded with `scripts/maquette/batch_build_maquette_glbs.py`
+(`--site civil|huntington|all`, then `--upload-only --gcs-prefix-version <version>`). The script's default prefix is `v3`,
+while the frontend reads `huntington/v6`, so pass `--gcs-prefix-version v6` for Huntington. This needs Blender 5.0 and the
+local pipeline data (see [`docs/pipelines/`](docs/pipelines/)).
+
+The section-cut and exploded-layer views also need the strata packs in `frontend/public/strata-layers/<zone>/`
+(`heightfields.json` and `weekN.jpg`). They are committed, and are regenerated with
+`scripts/maquette/export_strata_layers_pack.py --site all`.
 
 Inside each model, objects are picked out by the end of their name (`remaining`, `removed`, `rubble`).
-The slider images are not in the bucket: they are static files in `frontend/public/model-renders/<site>/`
-(`weekNN.jpg` for Cambridge, `stageNN.jpg` for Spidle). Sites with models are listed in
+
+Spidle weeks 1 to 4 use their own files: the stage model shown that week plus the rubble measured on that week's
+stored frame. The viewer adds a line with how much rubble is on site, as a share of the debris made so far
+(0.33 m3 of loose debris per m3 of building removed). It is an estimate, good to about a third either way. Later
+weeks still use the stage models, which have no rubble. The model renders that earlier versions used for a before/after
+slider are no longer in the repo (`frontend/public/model-renders/` is gitignored). Sites with models are listed in
 `frontend/src/constants/siteModels.js`.
 
 ## Telegram bot (Lead RTO on site)
@@ -274,9 +303,10 @@ answer cap. Anything not in the data is answered "not measured". Each call is lo
 |---|---|---|
 | GET | `/api/timeline?zone={id}` | Stored weekly milestones for the specified site |
 | GET | `/api/kpi?zone={id}` | KPIs derived from stored milestones for the specified site |
-| POST | `/api/investigate` | Live analysis of a date: `{ "date": "YYYY-MM-DD", "query": "...", "zone": "spidle" }` |
 | GET | `/api/insights?zone={id}` | Period stats, events, and comparisons (`compare=week\|month`) |
-| GET | `/api/insights/narrative?zone={id}` | Period AI executive briefing generated by Gemini ADK |
+| GET | `/api/insights/narrative?zone={id}` | Period AI executive briefing generated by Gemini |
+| GET | `/api/volumetrics?zone={id}` | Optical DEM volumetrics and benchmark summary (default `huntington`) |
+| POST | `/api/volumetrics/chat` | Gemini Q&A about earthworks volumes |
 | GET | `/api/baselines` | Camera baseline images and status |
 | POST | `/api/baselines/{camera_id}` | Upload a custom baseline frame |
 | DELETE | `/api/baselines/{camera_id}` | Reset to the default baseline frame |
@@ -308,38 +338,48 @@ Settings live in `backend/config.py`. Main options:
 
 | Setting | Purpose |
 |---|---|
-| `ZONES` | Project sites (Civil, Spidle Hall, Cambridge Hall) with active video bounds and dates |
+| `ZONES` | Project sites (`civil`, `spidle`, `cambridge`, `huntington`) with active video bounds and dates |
 | `CAMERAS` | Camera id, label, and video path for dual-camera civil site |
 | `REFERENCE_TIME` | Time of day sampled for each date (default `12:00`) |
 | `LOCATE_TOLERANCE_MINUTES` | Max distance from reference time for timestamped footage |
 | `DISPARITY_THRESHOLD` | Camera spread threshold trigger for `DISPUTE` verdict |
-| `GEMINI_MODEL` | Gemini model used for ADK vision evaluations |
+| `GEMINI_MODEL` | Gemini model used for vision calls |
 | `BUILD_*` | Throttling and retry backoff settings for timeline generation |
 
 ## Project layout
 
 ```
 Spatial-Design-Studio-Accenture-2/
-├── *.mp4                       # Source footage timelapses (root level, gitignored)
+├── README.md                   # This file
+├── docs/                       # Architecture, 3D pipeline docs, reports, images, archive (see docs/README.md)
+├── *.mp4                       # Source footage (gitignored; the backend reads them from the bucket)
 ├── .env                        # Gemini key and storage settings (gitignored; copy from .env.example)
 ├── backend/
 │   main.py  config.py  build_timeline.py
-│   agents/                     ADK agents and tools (ForensicVisionAnalyst, Arbiter, etc.)
 │   models/                     Pydantic schemas
-│   routers/                    kpi, timeline, investigate, insights, clips, chat, baseline, sites, telegram
+│   routers/                    kpi, timeline, clips, insights, baseline, sites, volumetrics, telegram
 │   services/                   zone_service, video_service, footage_service, timeline_service, etc.
 │                               cloud (Supabase and bucket clients), media_store (bucket files), week_store (records)
 │   telegram_bot/               Telegram bot (polling runner, webhook setup)
 │   scripts/                    One-off data scripts (seeding and ingesting into Supabase)
+├── scripts/                    Pipeline scripts, grouped by area (run from the repo root)
+│   civil/ huntington/          Zone 1 and Zone 4: clean plates, calibration, AI boundaries, GLB export
+│   maquette/                   v3 maquette GLB builder and strata-pack export (needs Blender 5.0)
+│   runpod/                     GPU extraction jobs (depth, SAM 2.1)
+│   eval/ seed/                 Benchmarks and evaluations; uploads of pipeline outputs to the bucket
+│   tools/                      check_doc_links.py
+├── blender_soilworks/          # Local Blender / optical pipeline data (gitignored, regenerable)
+├── tests/                      # Unit tests for the deterministic services
 ├── supabase/migrations/        # Table SQL, run in name order
 └── frontend/
-    ├── public/model-renders/   # Model render images for the before/after slider
+    ├── public/strata-layers/   # Weekly strata packs for the section-cut and exploded views (committed)
     ├── src/
     │   ├── App.jsx             # React Router routing setup
     │   ├── routes/             # SiteConsole (per-site tabs), AllClearance (all-sites clearance page)
     │   ├── constants/          # Site zones, sites with 3D models, Spidle stage dates
-    │   ├── components/         # SiteMap, Header, KpiRibbon, VelocityCurve, DualViewport, InsightsPage,
-    │   │                       # ModelViewer, BeforeAfterSlider, ClearancePage, etc.
+    │   ├── utils/              # Three.js helpers: clippingSection, weeklyLayers, depthArrowBar
+    │   ├── components/         # SiteMap, Header, KpiRibbon, VelocityCurve, DualViewport, InsightsView,
+    │   │                       # ModelViewer, *StageViewer (per site), CompareToggle, ClearancePage, etc.
     │   └── api.js
     └── package.json
 ```
@@ -347,5 +387,20 @@ Spatial-Design-Studio-Accenture-2/
 ## Notes
 
 - Measurements are noisy (about ±5 points between runs on the same frame) and are reported as measured.
-- There is no automated test suite. Behaviour was checked against the real videos and the Gemini API.
-- See `PROJECT.md` for the detailed rules, verdict logic and response contracts.
+- Unit tests cover the deterministic services (see "Running tests"). Anything that calls Gemini or reads the real videos was checked by hand against the real footage.
+- See [`docs/architecture.md`](docs/architecture.md) for the detailed rules, verdict logic and code layout.
+
+## Running tests
+
+The unit tests are in `tests/` and use an in-memory stand-in for Supabase (`tests/fakes.py`), so they need no keys or network.
+
+```powershell
+pip install -r requirements-dev.txt
+python -m pytest tests
+```
+
+## Documentation
+
+All project documentation is indexed in [`docs/README.md`](docs/README.md): architecture, the 3D soilworks
+pipelines for Zone 1 and Huntington, the depth-model benchmark, curated reports, and archived earlier designs.
+Check that doc links resolve with `python scripts/tools/check_doc_links.py`.

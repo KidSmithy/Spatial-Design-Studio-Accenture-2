@@ -87,7 +87,7 @@ export default function CivilVolumetricsPanel({ week }) {
         </div>
 
         <div className="rounded border border-line/70 bg-paper/70 px-3 py-2">
-          <div className="text-[10px] text-muted uppercase">Weekly Cut / Fill</div>
+          <div className="text-[10px] text-muted uppercase">Monthly Cut / Fill</div>
           <div className="text-sm font-bold text-ink mt-0.5">
             <span className="text-red-500">+{Number(current.weekly_cut_m3).toLocaleString(undefined, { maximumFractionDigits: 1 })}</span>
             {' / '}

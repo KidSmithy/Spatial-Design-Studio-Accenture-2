@@ -5,9 +5,9 @@ The claim is Emma's monthly payment (frontend/src/paymentModel.js, shown in Mont
   End   = last scan in the month
   Start = last scan before the month; if there is none, the first scan of the month
   Value per task = (End % - Start %) / 100 x task price (0 when progress went down)
-It is calculated with insights_service.compute_monthly_financials, the backend copy of that maths, from
-the same weekly scans the dashboard loads (GET /api/timeline), so the bot, the dashboard and the
-monthly insights all show the same S$ numbers. Nothing is stored except the RTO's reviews
+It is calculated with compute_monthly_financials below, the backend copy of that maths, from the same
+weekly scans the dashboard loads (GET /api/timeline), so the bot and the dashboard show the same S$
+numbers. Task prices mirror frontend/src/components/monthlyPaymentConfig.js; keep the two in step. Nothing is stored except the RTO's reviews
 (claim_reviews, append-only); the RTO recommends, a QS certifies, and nothing here releases money.
 """
 import datetime
@@ -15,8 +15,72 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable, List, Optional, Sequence
 
-from backend.services.insights_service import compute_monthly_financials
 from backend.services.site_store import SiteStore
+
+# Mirror of frontend/src/components/monthlyPaymentConfig.js: (id, label, scan field, price in S$)
+_DEMOLITION_TASKS = (
+    ("structure", "Structure clearance", "clearance_percent", 720_000),
+    ("debris", "Debris / scraping", "surface_scraped_pct", 480_000),
+)
+MONTHLY_TASKS_BY_SITE = {
+    "spidle": _DEMOLITION_TASKS,
+    "cambridge": _DEMOLITION_TASKS,
+    "civil": (
+        ("clearance", "Site clearance & earthworks", "clearance_percent", 850_000),
+        ("scraping", "Surface scraping", "surface_scraped_pct", 350_000),
+    ),
+    "huntington": (
+        ("substructure", "Substructure works", "clearance_percent", 1_400_000),
+        ("footprint", "Footprint scraping", "surface_scraped_pct", 200_000),
+    ),
+}
+SIMULATED_PRICE_SITES = frozenset({"civil", "huntington"})
+
+
+@dataclass
+class TaskValuation:
+    id: str
+    label: str
+    field: str
+    contract_price_sgd: int
+    start_pct: float
+    end_pct: float
+    progress_pts: float
+    earned_sgd: int
+    cumulative_sgd: int
+    dipped: bool
+
+
+@dataclass
+class MonthlyFinancials:
+    month: str
+    earned_this_month_sgd: int
+    cumulative_earned_sgd: int
+    contract_total_sgd: int
+    cumulative_earned_pct: float
+    is_simulated: bool
+    tasks: List[TaskValuation]
+
+
+def compute_monthly_financials(site_id: str, start, end, month: str) -> MonthlyFinancials:
+    """Python mirror of frontend/src/paymentModel.js computeMonthlyPayment."""
+    sid = (site_id or "").strip().lower()
+
+    def pct(m, f):
+        return round(min(100.0, max(0.0, float(getattr(m, f, 0.0) or 0.0))), 1)
+
+    tasks = []
+    for tid, label, f, price in MONTHLY_TASKS_BY_SITE.get(sid, _DEMOLITION_TASKS):
+        s, e = pct(start, f), pct(end, f)
+        prog = round(e - s, 1)
+        tasks.append(TaskValuation(tid, label, f, price, s, e, prog,
+                                   0 if prog < 0 else int(round(prog / 100.0 * price)),
+                                   int(round(e / 100.0 * price)), prog < 0))
+    total = sum(t.contract_price_sgd for t in tasks)
+    cum = sum(t.cumulative_sgd for t in tasks)
+    return MonthlyFinancials(month, sum(t.earned_sgd for t in tasks), cum, total,
+                             round(100.0 * cum / total, 1) if total else 0.0, sid in SIMULATED_PRICE_SITES, tasks)
+
 
 DECISIONS = ("recommended", "questioned")
 MONTH_RE = re.compile(r"^\d{4}-\d{2}$")
@@ -36,7 +100,7 @@ class Claim:
     start_is_previous_month: bool
     scans_in_month: int
     in_progress: bool               # latest month whose last scan is before the month's last day
-    financials: object              # MonthlyFinancials
+    financials: MonthlyFinancials
     reviews: List[dict] = field(default_factory=list)   # newest first
 
     @property

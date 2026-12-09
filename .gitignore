@@ -33,10 +33,14 @@ gemini_analysis_output/
 .playwright-mcp/
 temp_frames/
 
-# Blender backups & large optical reconstruction intermediates
+# Blender backups
 *.blend1
 *.blend2
-blender_soilworks/huntington_v2_optical/
+
+# All Blender / optical pipeline data (blend files, GLBs, heightfields, textures, renders, masks,
+# reports). Regenerable from scripts/ and uploaded to GCS by scripts/seed/. Curated reports and
+# images that docs link to are committed under docs/.
+blender_soilworks/
 
 # Agent working files
 .agents/
@@ -50,10 +54,6 @@ Thumbs.db
 # Agent CLI local state
 .google-agents-cli/
 
-# Large untracked Blender/optical intermediates (183 MB + 39 MB)
-blender_soilworks/civil_dual_optical/
-blender_soilworks/huntington/wall_toe_verification/
-
 # Python build / coverage
 *.egg-info/
 .coverage
@@ -65,21 +65,11 @@ artifacts/**/*.jpeg
 artifacts/**/*.png
 artifacts/**/*.webp
 
-# Regenerable Blender build assets (uploaded to GCS by scripts/seed_*_cloud_assets.py).
-# Blend files, exported GLBs, ortho textures, heightfields and renders are all reproducible
-# from the pipeline scripts; reports, _build_state and README stay tracked.
-blender_soilworks/**/*.blend
-blender_soilworks/**/glb/
-blender_soilworks/**/textures/
-blender_soilworks/**/heightfields/
-blender_soilworks/**/renders/
-
-
 # Local backups
 sites_names_backup.json
 
 # Firebase deploy cache
 .firebase/
 
-# Scratch Blender test output
-blender_soilworks/huntington_opencode_test/
+# Unused Blender render previews (not referenced by the frontend)
+frontend/public/model-renders/

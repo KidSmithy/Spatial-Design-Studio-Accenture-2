@@ -1,14 +1,15 @@
 import React from 'react';
 
 // Which model sits in the left pane of a side-by-side comparison: the first week of the zone (baseline)
-// or the week before the one selected. Shared by the Insights stage viewers.
+// or the period before the one selected (previous week, or previous month in month view).
+// Shared by the Insights stage viewers.
 export default function CompareToggle({ value, onChange, previousDisabled = false, firstLabel = 'First week', previousLabel = 'Previous week' }) {
   const options = [
     { id: 'first', label: firstLabel },
     { id: 'previous', label: previousLabel, disabled: previousDisabled },
   ];
   return (
-    <div role="radiogroup" aria-label="Compare the selected week with" className="flex flex-wrap items-center gap-2">
+    <div role="radiogroup" aria-label="Compare the selected period with" className="flex flex-wrap items-center gap-2">
       <span className="text-[11px] font-mono text-muted">Compare with</span>
       <div className="inline-flex rounded-full bg-canvas border border-line p-0.5">
         {options.map((o) => {

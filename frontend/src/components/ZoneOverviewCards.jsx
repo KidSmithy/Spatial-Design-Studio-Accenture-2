@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { Camera } from 'lucide-react';
 import ErrorBox from './ErrorBox';
 import InfoTip from './InfoTip';
@@ -6,10 +6,13 @@ import { FOCUS } from './ZoneCard';
 import { CFG } from '../clearanceConfig';
 import { HUNTINGTON_STRATA_METRICS } from './SoilStrataViewer';
 
+const ModelViewer = lazy(() => import('./ModelViewer'));
+
 // Zone Overview (Option 4 layout: top row from option A, progress card from option B). Reads the same /api/kpi and /api/timeline data as KpiRibbon + VelocityCurve.
 //   Row 1: latest camera frame | Overall (dark focus card) | Change this week + Surface scraped
 //   Row 2: Progress by week curve, with a footage strip underneath (one square per week)
 //   Row 3: anything passed as children (the Monthly claim panel on Zones 2 and 3)
+//   Row 4: Monthly cut layers block (Zones 1 and 4): every week's excavation stacked into one block, with the section cut
 
 // ---------- small helpers ----------
 
@@ -352,6 +355,28 @@ function FootageStrip({ k, milestones }) {
   );
 }
 
+// Every month/week excavated slab stacked into one block (Zones 1 and 4). The layer stack and the
+// section cut live here; the Insights week model shows the terrain, rim and shoring.
+function WeeklyLayersCard({ zone, latest }) {
+  return (
+    <section aria-label="Monthly cut layers" className={`${CARD} space-y-3`}>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-[13px] font-semibold text-muted">Monthly cut layers</p>
+          <p className="mt-1 max-w-3xl text-xs text-muted">
+            Excavation stacked into monthly cut blocks (Weeks 1–4, Weeks 5–8, etc.) up to the latest check.
+            Switch between monthly and weekly slabs, hide a slab to inspect earlier progress, slide to explode the stack, or turn on Section cut to look inside.
+          </p>
+        </div>
+        <InfoTip text="Built from optical depth heightfields (MoGe-2, wall-toe anchored). Slab volumes are estimates within the stated confidence band; no LiDAR." />
+      </div>
+      <Suspense fallback={<div className="h-[440px] rounded-lg border border-line bg-canvas/60" />}>
+        <ModelViewer zone={zone} week={latest.week} date={latest.date} stackOnly heightClass="h-[440px]" />
+      </Suspense>
+    </section>
+  );
+}
+
 // ---------- page section ----------
 
 export default function ZoneOverviewCards({ kpi, timeline, selectedDate, onOpenWeek, zone, children }) {
@@ -371,6 +396,8 @@ export default function ZoneOverviewCards({ kpi, timeline, selectedDate, onOpenW
   const { start_date: startDate } = timeline.data;
   const milestones = [...timeline.data.milestones].sort((a, b) => a.week - b.week);
   const usable = milestones.filter((m) => m.clearance_percent != null);
+  const latest = milestones[milestones.length - 1];
+  const hasWeeklyLayers = (zone === 'civil' || zone === 'huntington') && latest?.week >= 2;
   // Zone 4 (Huntington): soil-layer figures for the latest week (slab card, footprint under the gauge)
   const strata = zone === 'huntington' ? HUNTINGTON_STRATA_METRICS[k.weeks_measured] || HUNTINGTON_STRATA_METRICS[11] : null;
 
@@ -405,6 +432,11 @@ export default function ZoneOverviewCards({ kpi, timeline, selectedDate, onOpenW
           {child}
         </div>
       ))}
+      {hasWeeklyLayers && (
+        <div className="col-span-12">
+          <WeeklyLayersCard zone={zone} latest={latest} />
+        </div>
+      )}
     </div>
   );
 }

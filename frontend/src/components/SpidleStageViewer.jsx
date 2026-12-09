@@ -71,16 +71,22 @@ function StagePane({ stage, label }) {
 }
 
 // Side-by-side demolition models: stage 1 (intact building) next to the stage closest to the milestone date.
-export default function SpidleStageViewer({ milestoneDate }) {
+export default function SpidleStageViewer({ milestoneDate, mode = 'week', previousMilestone }) {
   useEffect(() => {
     import('@google/model-viewer');
   }, []);
 
-  const [leftMode, setLeftMode] = useState('first'); // left pane: first stage or the stage a week earlier
+  const isMonth = mode === 'month';
+  const [leftMode, setLeftMode] = useState('first'); // left pane: first stage or the stage for the previous period
   const stage = nearestSpidleStage(milestoneDate);
-  const weekEarlier = Number.isNaN(Date.parse(milestoneDate)) ? null : new Date(Date.parse(milestoneDate) - 7 * 86400000).toISOString().slice(0, 10);
-  const previousStage = weekEarlier ? nearestSpidleStage(weekEarlier) : 1;
-  const leftStage = leftMode === 'previous' ? previousStage : 1;
+  // In month view compare against the check about a month earlier; otherwise the one a week earlier.
+  const fallbackDays = isMonth ? 30 : 7;
+  const earlierDate = previousMilestone?.date
+    || (Number.isNaN(Date.parse(milestoneDate)) ? null : new Date(Date.parse(milestoneDate) - fallbackDays * 86400000).toISOString().slice(0, 10));
+  const previousStage = earlierDate ? nearestSpidleStage(earlierDate) : 1;
+  const previousDisabled = previousStage >= stage;
+  const showPrevious = leftMode === 'previous' && !previousDisabled;
+  const leftStage = showPrevious ? previousStage : 1;
 
   return (
     <section aria-label="Demolition stage 3D model comparison" className="space-y-2.5 pt-2 border-t border-line">
@@ -94,10 +100,10 @@ export default function SpidleStageViewer({ milestoneDate }) {
         </span>
       </div>
 
-      <CompareToggle value={leftMode} onChange={setLeftMode} previousDisabled={previousStage >= stage} firstLabel="First stage" previousLabel="Week earlier" />
+      <CompareToggle value={leftMode} onChange={setLeftMode} previousDisabled={previousDisabled} firstLabel="First stage" previousLabel={isMonth ? 'Month earlier' : 'Week earlier'} />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <StagePane stage={leftStage} label={leftMode === 'previous' ? `Stage ${leftStage} (week earlier)` : 'Stage 1 (baseline)'} />
+        <StagePane stage={leftStage} label={showPrevious ? `Stage ${leftStage} (${isMonth ? 'month' : 'week'} earlier)` : 'Stage 1 (baseline)'} />
         <StagePane stage={stage} label={`Stage ${stage}`} />
       </div>
 
