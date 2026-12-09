@@ -108,7 +108,7 @@ def apply_site_checks(site_id: str, timeline, store: Optional[SiteStore] = None)
         checks = latest_checks(store.list_site_checks(site_id))
         if not checks:
             return timeline
-        urls = store.photo_urls([c["photo_path"] for c in checks.values() if c.get("photo_path")])
+        urls = store.photo_urls([c["photo_path"] for c in checks.values() if c.get("photo_path")], expires_s=86400)
         timeline = timeline.model_copy(deep=True)            # the source may be cached: never change it
         for m in timeline.milestones:
             c = checks.get(m.date)
