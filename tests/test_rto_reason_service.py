@@ -107,3 +107,33 @@ def test_a_status_set_by_a_person_survives_a_refresh_and_foreign_flags_are_left_
     assert spike["status"] == "deferred" and spike["message"].startswith("Progress jumped +43.0 pts")
     assert foreign["resolved"] is False and foreign["status"] == "open"
     assert stale["resolved"] is True and stale["status"] == "resolved"
+
+
+# Cambridge: three flat weeks, a first gain, a flat week, then a jump.
+CAMBRIDGE_SITE = {**SITE, "id": "cambridge", "name": "Cambridge Hall Demolition", "end_date": "2026-03-31"}
+CAMBRIDGE_TERMS = SiteTerms(site_id="cambridge", unit="m2", rate=100.0, area_m2=5000.0)
+CAMBRIDGE = [dict(row(w, d, p, g, change=c), site_id="cambridge") for w, d, p, g, c in [
+    (1, "2026-01-01", 0, 0, "baseline"), (2, "2026-01-08", 0, 0, "no change"), (3, "2026-01-15", 0, 0, "no change"),
+    (4, "2026-01-22", 28.8, 10, "left wing down"), (5, "2026-01-29", 28.8, 10, "no new demolition seen"),
+    (6, "2026-02-05", 84.3, 30, "central and western sections leveled")]]
+
+
+def test_cambridge_gives_a_slowdown_and_a_spike():
+    flags = detect_with_reasons(CAMBRIDGE_SITE, CAMBRIDGE, [], CAMBRIDGE_TERMS)
+    assert [f.dedupe_key for f in flags] == ["velocity:slowdown:cambridge:5", "velocity:spike:cambridge:6"]
+
+
+def test_slowdown_states_the_pace_the_evidence_and_what_is_not_completed():
+    f = by_rule(detect_with_reasons(CAMBRIDGE_SITE, CAMBRIDGE, [], CAMBRIDGE_TERMS))["slowdown"]
+    d = f.details
+    assert d["measured"]["gain_pts"] == 0.0 and d["measured"]["pace_pts_per_week"] == 9.6
+    assert [w["week"] for w in d["measured"]["pace_weeks"]] == [2, 3, 4]
+    assert d["thresholds"]["slowdown_ratio"] == 0.5
+    assert "+0.0 pts in week 5" in f.message and "+9.6 pts/week over weeks 2-4" in f.message
+    assert 'Video analysis, week 5: "no new demolition seen"' in f.message
+    kinds = [(i["kind"], i["item"]) for i in d["not_completed"]]
+    assert kinds == [("work", "Structure demolished"), ("verification", "Reason for the slower week"),
+                     ("verification", "Independent check of the reading")]
+    assert d["not_completed"][0]["outstanding"].startswith("71.2% still to do")
+    assert [e["week"] for e in d["evidence"]] == [4, 5]
+    assert d["payment"]["week"] == 5 and d["action"].startswith("Confirm on site why work slowed")

@@ -1,7 +1,7 @@
 """
 Why an RTO is called: system flags that state their reason from the stored video analysis.
 
-Used for the sites in settings.RTO_REASON_SITES (Spidle Hall). Pure function, no I/O and no model
+Used for the sites in settings.RTO_REASON_SITES (Spidle Hall and Cambridge Hall). Pure function, no I/O and no model
 calls: weekly_progress rows (with `raw`, the stored video analysis of each week) + stored payments
 + site terms in, a list of Flag out. Each flag has a full-sentence `message` and a `details` dict:
 
@@ -15,7 +15,8 @@ calls: weekly_progress rows (with `raw`, the stored video analysis of each week)
 
 Rules:
   the rules of anomaly_service.detect (slowdown, stall, spike, amount, regression, low_conf,
-  obstruction), each with the evidence of its week; a spike also gets a full reasoned message
+  obstruction), each with the evidence of its week; a spike and a slowdown also get a full
+  reasoned message, what is not completed and the action that closes the flag
   completion     the site is measured complete, or its end date is reached, while the latest video
                  analysis still shows work outstanding (dedupe_key rto:completion:<site>)
 """
@@ -32,6 +33,7 @@ DETAILS_VERSION = 1
 # `ground` is measurement.surface_scraped_percent.
 ITEM_LABELS = {
     "spidle": {"progress": "Structure demolished", "ground": "Ground surface cleared (in camera view)"},
+    "cambridge": {"progress": "Structure demolished", "ground": "Ground surface cleared (in camera view)"},
 }
 DEFAULT_LABELS = {"progress": "Measured progress", "ground": "Ground surface stripped (in camera view)"}
 
@@ -138,6 +140,49 @@ def _spike(flag: Flag, a: dict, prev: Optional[dict], pay: Optional[dict], terms
     return replace(flag, message=message, details=details)
 
 
+def _slowdown(flag: Flag, site_id: str, a: dict, prev: Optional[dict], window: List[dict], gains: Dict[int, float],
+              pay: Optional[dict], terms: SiteTerms) -> Flag:
+    """`window` are the analyses of the weeks the pace was taken over; `gains` is the gain of each week."""
+    s = settings
+    labels = ITEM_LABELS.get(site_id, DEFAULT_LABELS)
+    gain = round(gains[a["week"]], 2)
+    pace = round(sum(max(0.0, gains[w["week"]]) for w in window) / len(window), 2)
+    span = f"weeks {window[0]['week']}-{window[-1]['week']}" if len(window) > 1 else f"week {window[0]['week']}"
+    left = round(100.0 - a["progress_percent"], 2)
+    qty = quantity_for(left, terms)
+    size = f" (about {qty:,.0f} {UNIT_LABEL[terms.unit]})" if qty is not None else ""
+    not_completed = [
+        {"kind": "work", "item": labels["progress"], "measured_percent": a["progress_percent"],
+         "required_percent": s.ANOMALY_COMPLETE_PCT, "outstanding_quantity": qty, "unit": terms.unit,
+         "outstanding": f"{left:.1f}% still to do{size}."},
+        {"kind": "verification", "item": "Reason for the slower week",
+         "outstanding": "No person has recorded why work slowed this week."},
+    ]
+    if _single_camera(a):
+        not_completed.append(_cross_check_item())
+    message = (f"Progress slowed to {gain:+.1f} pts in week {a['week']} ({a['date']}), at {a['progress_percent']:.1f}%, "
+               f"against a pace of {pace:+.1f} pts/week over {span}; a week below "
+               f"{s.ANOMALY_SLOWDOWN_RATIO * 100:.0f}% of the pace is flagged."
+               f"{_quote(a, 'change_since_previous_week')}"
+               f" Not completed: {labels['progress'].lower()}, {left:.1f}% still to do; the reason for the slower week.")
+    details = {
+        "version": DETAILS_VERSION, "rule": "slowdown",
+        "thresholds": {"slowdown_ratio": s.ANOMALY_SLOWDOWN_RATIO, "trailing_weeks": s.ANOMALY_TRAILING_WEEKS,
+                       "min_pace_pts": s.ANOMALY_MIN_PACE_PTS},
+        "measured": {"gain_pts": gain, "pace_pts_per_week": pace,
+                     "pace_weeks": [{"week": w["week"], "gain_pts": round(gains[w["week"]], 2)} for w in window],
+                     "from_percent": prev["progress_percent"] if prev else 0.0, "to_percent": a["progress_percent"],
+                     "from_week": prev["week"] if prev else None, "to_week": a["week"],
+                     "confidence_score": a["confidence_score"], "verdict": a["verdict"]},
+        "not_completed": not_completed,
+        "evidence": (_evidence(prev) if prev else []) + _evidence(a),
+        "payment": pay,
+        "action": "Confirm on site why work slowed, then resolve the flag with the reason, "
+                  "or dispute it with the corrected percentage if the reading is wrong.",
+    }
+    return replace(flag, message=message, details=details)
+
+
 def _completion(site: dict, analyses: List[dict], payments: Dict[int, dict], table: dict,
                 terms: SiteTerms) -> Optional[Flag]:
     s = settings
@@ -236,14 +281,18 @@ def detect_with_reasons(site: dict, rows: Sequence[dict], payments: Sequence[dic
     index = {a["week"]: i for i, a in enumerate(analyses)}
     table = {p.week: p for p in payment_table([(a["week"], a["date"], a["progress_percent"]) for a in analyses], terms)}
     stored = {p["week"]: p for p in payments}
+    gains = {week: row.delta_percent for week, row in table.items()}
 
     flags: List[Flag] = []
     for f in detect(site_id, points_from_rows(rows), payments, terms):
         a = by_week[f.week]
         kind = _kind(f)
+        prev = analyses[index[f.week] - 1] if index[f.week] else None
         if kind == "spike":
-            prev = analyses[index[f.week] - 1] if index[f.week] else None
             flags.append(_spike(f, a, prev, _payment(f.week, stored, table), terms))
+        elif kind == "slowdown":
+            window = analyses[index[f.week] - settings.ANOMALY_TRAILING_WEEKS:index[f.week]]
+            flags.append(_slowdown(f, site_id, a, prev, window, gains, _payment(f.week, stored, table), terms))
         else:
             flags.append(replace(f, details={
                 "version": DETAILS_VERSION, "rule": kind,

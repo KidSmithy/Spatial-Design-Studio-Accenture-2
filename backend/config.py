@@ -288,7 +288,7 @@ class Settings(BaseSettings):
 
     # Why an RTO is called (backend/services/rto_reason_service.py). Sites listed here get system flags
     # that state their reason and what is not completed, taken from the stored video analysis.
-    RTO_REASON_SITES: List[str] = ["spidle"]
+    RTO_REASON_SITES: List[str] = ["spidle", "cambridge"]
     RTO_GROUND_CLEARED_PCT: float = 95.0      # ground in view cleared at or above this counts as finished
 
     # Agent & AI Engine

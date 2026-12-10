@@ -206,15 +206,19 @@ weeks still use the stage models, which have no rubble. The model renders that e
 slider are no longer in the repo (`frontend/public/model-renders/` is gitignored). Sites with models are listed in
 `frontend/src/constants/siteModels.js`.
 
-## Why an RTO is called (Spidle Hall)
+## Why an RTO is called (Spidle Hall and Cambridge Hall)
 
-For the sites in `RTO_REASON_SITES` (`backend/config.py`, currently `spidle`) every system flag states its
+For the sites in `RTO_REASON_SITES` (`backend/config.py`, currently `spidle` and `cambridge`) every system flag states its
 reason from the stored video analysis (`weekly_progress.raw`). No model is called. The rules are in
 `backend/services/rto_reason_service.py`:
 
 - **spike** (`velocity:spike:<site>:<week>`): a one-week gain of `ANOMALY_SPIKE_PTS` or more. The flag gives
   both percentages, the payable amount and its status, the analysis text of the week, and the checks nobody
   has done yet.
+- **slowdown** (`velocity:slowdown:<site>:<week>`): a week whose gain is below `ANOMALY_SLOWDOWN_RATIO` of the pace
+  over the previous `ANOMALY_TRAILING_WEEKS` weeks. The flag gives the gain, the pace and the weeks it was taken
+  over, quotes the video analysis of that week, and lists what is not completed: the work still to do and the
+  reason for the slower week, which a person has to record.
 - **completion** (`rto:completion:<site>`, type `payment_mismatch`): the site is measured complete
   (`ANOMALY_COMPLETE_PCT`) or its end date is reached, while the latest analysis still shows work outstanding:
   structure below complete, or ground cleared below `RTO_GROUND_CLEARED_PCT`. The flag lists each outstanding
@@ -230,6 +234,7 @@ computes it from the stored weeks.
 ```bash
 python -m backend.scripts.rto_reasons            # dry run for spidle: prints the flags and reasons
 python -m backend.scripts.rto_reasons --apply    # writes them to Supabase
+python -m backend.scripts.rto_reasons --site cambridge   # the same for Cambridge
 ```
 
 A refresh never undoes a person (`plan_system_sync` in `backend/services/site_store.py`): a flag a person
