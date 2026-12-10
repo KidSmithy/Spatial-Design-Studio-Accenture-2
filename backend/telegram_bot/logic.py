@@ -129,6 +129,15 @@ def demo_today() -> Optional[datetime.date]:
         return None
 
 
+def demo_now() -> Optional[str]:
+    """With DEMO_TODAY set: now on that day (Singapore time), as the timestamp of what the bot writes, so every
+    action in a demo carries the same date. None otherwise (the database stamps the real time)."""
+    day = demo_today()
+    if day is None:
+        return None
+    return datetime.datetime.combine(day, datetime.datetime.now(SITE_TZ).time(), SITE_TZ).isoformat()
+
+
 def site_today() -> datetime.date:
     """Today on site: DEMO_TODAY when set, else the real date in Singapore."""
     return demo_today() or datetime.datetime.now(SITE_TZ).date()
@@ -436,7 +445,7 @@ class BotLogic:
     def _act(self, s: Sender, u: dict, flag: dict, action: str, **kw) -> Result:
         try:
             out = self.flag_service.act(flag, action, u["name"] or s.name, "telegram", telegram_user_id=s.user_id,
-                                        today=self.today(), **kw)
+                                        today=self.today(), now=demo_now(), **kw)
         except FlagError as exc:
             raise BotError(str(exc))
         told = len(out.notices)
@@ -731,7 +740,7 @@ class BotLogic:
     def check_ok(self, s: Sender, args: List[str]) -> Result:
         u = self._require(s)
         site = self._check_site(s, u, args)
-        c = self.checks.verify(site["id"], u["name"] or s.name, telegram_user_id=s.user_id)
+        c = self.checks.verify(site["id"], u["name"] or s.name, telegram_user_id=s.user_id, created_at=demo_now())
         r = self.check(s, [site["id"]], fmt.check_saved("verified", None, None, None))
         r.notify = self._told(s, site, c)
         return r
@@ -777,7 +786,8 @@ class BotLogic:
         before = self._claim_total(sid)
         try:
             c = self.checks.dispute(sid, p.data["value"], p.data["reason"], p.data["photo"], u["name"] or s.name,
-                                    telegram_user_id=s.user_id, mime=p.data.get("mime", "image/jpeg"))
+                                    telegram_user_id=s.user_id, mime=p.data.get("mime", "image/jpeg"),
+                                    created_at=demo_now())
         except SiteCheckError as exc:
             raise BotError(str(exc))
         self.awaiting.pop(s.user_id, None)
@@ -797,7 +807,7 @@ class BotLogic:
                   f"(camera said {fmt.num(float(c['ai_value']))}%). {c.get('reason') or ''}").strip()
         try:
             self.claims.review(site["id"], month, "questioned", u["name"] or s.name, "telegram",
-                               reason=reason[:500], telegram_user_id=s.user_id, basis="site")
+                               reason=reason[:500], telegram_user_id=s.user_id, basis="site", created_at=demo_now())
             return month
         except Exception:
             return None
@@ -870,7 +880,7 @@ class BotLogic:
     def _review(self, s: Sender, u: dict, site: dict, month: str, decision: str, reason: Optional[str] = None) -> Result:
         try:
             c = self.claims.review(site["id"], month, decision, u["name"] or s.name, "telegram", reason=reason,
-                                   telegram_user_id=s.user_id)
+                                   telegram_user_id=s.user_id, created_at=demo_now())
         except ClaimError as exc:
             raise BotError(str(exc))
         others = [x for x in self.store.list_lead_rtos(site["id"]) if x["telegram_user_id"] != s.user_id]

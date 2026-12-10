@@ -71,11 +71,14 @@ class SiteCheckService:
                 "decision": decision, "ai_value": w.ai_value, "actor_telegram_id": telegram_user_id,
                 "actor_name": (actor_name or "").strip() or "Lead RTO", "source": "telegram", **extra}
 
-    def verify(self, site_id: str, actor_name: str, telegram_user_id: Optional[int] = None) -> dict:
-        return self.store.add_site_check(self._row(self.latest(site_id), "verified", actor_name, telegram_user_id))
+    def verify(self, site_id: str, actor_name: str, telegram_user_id: Optional[int] = None,
+               created_at: Optional[str] = None) -> dict:
+        extra = {"created_at": created_at} if created_at else {}
+        return self.store.add_site_check(self._row(self.latest(site_id), "verified", actor_name, telegram_user_id, **extra))
 
     def dispute(self, site_id: str, value: float, reason: str, photo: bytes, actor_name: str,
-                telegram_user_id: Optional[int] = None, mime: str = "image/jpeg") -> dict:
+                telegram_user_id: Optional[int] = None, mime: str = "image/jpeg",
+                created_at: Optional[str] = None) -> dict:
         w = self.latest(site_id)
         if not 0 <= float(value) <= 100:
             raise SiteCheckError("The site figure is a percentage between 0 and 100.")
@@ -89,7 +92,8 @@ class SiteCheckService:
         path = f"{site_id}/site-checks/{uuid.uuid4().hex}.{MIME_EXT[mime]}"
         self.store.put_photo(path, photo, mime)
         return self.store.add_site_check(self._row(w, "disputed", actor_name, telegram_user_id,
-                                                   rto_value=round(float(value), 1), reason=reason, photo_path=path))
+                                                   rto_value=round(float(value), 1), reason=reason, photo_path=path,
+                                                   **({"created_at": created_at} if created_at else {})))
 
 
 def latest_checks(rows: List[dict]) -> Dict[str, dict]:

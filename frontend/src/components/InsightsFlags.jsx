@@ -141,8 +141,8 @@ export function OnSiteProvider({ zone, title, weeks, dates, checked, flags, chil
         check: m.site_check,
         date: m.date,
       }));
-    const raised = [...corrections, ...issues.data.map((i) => ({ ...i, kind: 'issue' }))].sort((a, b) =>
-      String(b.created_at).localeCompare(String(a.created_at)),
+    const raised = [...corrections, ...issues.data.map((i) => ({ ...i, kind: 'issue' }))].sort(
+      (a, b) => (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0),
     );
     return {
       zone,

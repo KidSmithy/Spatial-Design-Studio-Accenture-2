@@ -112,7 +112,8 @@ class FlagService:
     # ---- acting ----------------------------------------------------------------------------
     def act(self, flag: dict, action: str, actor_name: str, source: str, reason: Optional[str] = None,
             corrected_value: Optional[float] = None, deferred_until=None,
-            telegram_user_id: Optional[int] = None, today: Optional[datetime.date] = None) -> Outcome:
+            telegram_user_id: Optional[int] = None, today: Optional[datetime.date] = None,
+            now: Optional[str] = None) -> Outcome:
         if action not in TRANSITIONS or source not in SOURCES:
             raise FlagError("Unknown action.")
         actor_name = (actor_name or "").strip()[:80]
@@ -142,7 +143,7 @@ class FlagService:
             deferred_until = until.isoformat()
             fields = {"deferred_until": deferred_until, "defer_reason": reason}
         elif action == "resolve":                     # one confirmed tap; a note is optional
-            fields = {"resolution_note": reason, "resolved_by": telegram_user_id, "resolved_at": _now()}
+            fields = {"resolution_note": reason, "resolved_by": telegram_user_id, "resolved_at": now or _now()}
         elif action == "reopen":
             fields = {"resolved_by": None, "resolved_at": None}
         elif action == "note" and not reason:
@@ -150,13 +151,14 @@ class FlagService:
 
         if to is not None:
             flag = self.store.update_flag(flag["id"], {**fields, "status": to, "status_changed_by": actor_name,
-                                                       "status_changed_at": _now()})
+                                                       "status_changed_at": now or _now()})
         event = self.store.add_flag_event({
             "flag_id": flag["id"], "site_id": flag["site_id"], "action": action, "from_status": status,
             "to_status": to, "reason": reason,
             "corrected_value": corrected_value if action == "dispute" else None,
             "deferred_until": deferred_until if action == "defer" else None,
-            "actor_telegram_id": telegram_user_id, "actor_name": actor_name, "source": source})
+            "actor_telegram_id": telegram_user_id, "actor_name": actor_name, "source": source,
+            **({"created_at": now} if now else {})})
         return Outcome(flag, event, self.notices(flag, event, exclude=telegram_user_id))
 
     def add_photo(self, site_id: str, data: bytes, actor_name: str, source: str, *, mime: str = "image/jpeg",

@@ -192,7 +192,7 @@ class ClaimService:
 
     def review(self, site_id: str, month: str, decision: str, actor_name: str, source: str,
                reason: Optional[str] = None, telegram_user_id: Optional[int] = None,
-               basis: Optional[str] = None) -> Claim:
+               basis: Optional[str] = None, created_at: Optional[str] = None) -> Claim:
         """Record a recommend / question decision on the claim as it stands now, on the site figure or the
         camera's reading (basis; default: the basis of the latest decision, else the site figure)."""
         if decision not in DECISIONS:
@@ -210,6 +210,6 @@ class ClaimService:
             "site_id": site_id, "month": month, "decision": decision, "reason": reason, "basis": basis,
             "amount_sgd": c.total_for(basis), "period_start": c.start.date, "period_end": c.end.date,
             "actor_telegram_id": telegram_user_id, "actor_name": (actor_name or "").strip() or "Lead RTO",
-            "source": source,
+            "source": source, **({"created_at": created_at} if created_at else {}),
         })
         return self.claim(site_id, month)
