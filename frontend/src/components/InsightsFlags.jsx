@@ -41,6 +41,19 @@ const STATUS = {
 
 const zoneName = (id) => SITE_ZONES.find((z) => z.id === id)?.name || id;
 
+/** "Lead RTO · 3 Dec" (or "Automatic" for the system), for any status but open. People are shown by their role,
+ *  not their name: only whitelisted Lead RTOs can change a flag. */
+function changedBy(f) {
+  if (f.status === 'open') return null;
+  const by = !f.status_changed_by ? null : f.status_changed_by === 'system' ? 'Automatic' : 'Lead RTO';
+  return [by, f.status_changed_at && shortDate(f.status_changed_at)].filter(Boolean).join(' · ');
+}
+
+/** The Lead RTO's own words for the current status. */
+function reason(f) {
+  return { resolved: f.resolution_note, deferred: f.defer_reason, disputed: f.dispute_reason }[f.status] || null;
+}
+
 function shortDate(iso) {
   if (!iso) return '';
   const d = new Date(`${String(iso).slice(0, 10)}T00:00:00`);
