@@ -387,11 +387,22 @@ export function shortMessage(message = '') {
     .trim();
 }
 
+/** A deferred flag's label: "Put off until 6 Dec", or "Overdue: due 6 Dec" once that date has passed. */
+function deferredLabel(f, today = new Date()) {
+  if (!f.deferred_until) return { word: 'Put off', pill: STATUS.deferred.pill };
+  const due = new Date(`${String(f.deferred_until).slice(0, 10)}T23:59:59`);
+  return due < today
+    ? { word: `Overdue: due ${shortDate(f.deferred_until)}`, pill: 'bg-critical/10 text-critical' }
+    : { word: `Put off until ${shortDate(f.deferred_until)}`, pill: STATUS.deferred.pill };
+}
+
 function AiFlagRow({ f, showWeek, busy, onReview }) {
   const [more, setMore] = useState(false);
-  const st = STATUS[f.status] || STATUS.acknowledged;
+  const st = f.status === 'deferred' ? deferredLabel(f) : STATUS[f.status] || STATUS.acknowledged;
   const short = shortMessage(f.message);
   const hasMore = short.length + 2 < (f.message || '').length;
+  const note = reason(f);
+  const who = changedBy(f);
   return (
     <li className="py-2.5 first:pt-0 last:pb-0">
       <p className="flex flex-wrap items-center gap-x-2 text-sm">
@@ -399,8 +410,14 @@ function AiFlagRow({ f, showWeek, busy, onReview }) {
         <span className="font-semibold">{TYPE_LABEL[f.type] || f.type}</span>
         {showWeek && <span className="text-xs text-muted">{shortDate(f.week_date)}</span>}
       </p>
-      <p className="mt-0.5 pl-4 text-sm text-muted-ink">{short}</p>
-      {more && <p className="mt-1 pl-4 text-xs leading-relaxed text-muted">{f.message}</p>}
+      {/* The one-line summary, or the full stored message instead of it (never both) */}
+      <p className={`mt-0.5 pl-4 text-muted-ink ${more ? 'text-xs leading-relaxed' : 'text-sm'}`}>{more ? f.message : short}</p>
+      {(note || who) && (
+        <p className="mt-1 pl-4 text-xs">
+          {note && <span className="italic">“{note}”</span>}
+          {who && <span className="text-muted">{note ? ' · ' : ''}{who}</span>}
+        </p>
+      )}
       <div className="mt-1.5 flex flex-wrap items-center gap-2 pl-4">
         {f.status === 'open' ? (
           <button
@@ -413,14 +430,11 @@ function AiFlagRow({ f, showWeek, busy, onReview }) {
             {busy ? 'Saving…' : 'Mark reviewed'}
           </button>
         ) : (
-          <Pill className={st.pill}>
-            {st.word}
-            {f.status === 'deferred' && f.deferred_until ? ` (by ${shortDate(f.deferred_until)})` : ''}
-          </Pill>
+          <Pill className={st.pill}>{st.word}</Pill>
         )}
         {hasMore && (
           <button type="button" onClick={() => setMore((v) => !v)} className="text-xs font-semibold text-accent-ink hover:underline">
-            {more ? 'Less' : 'Details'}
+            {more ? 'Short version' : 'Full details'}
           </button>
         )}
       </div>
