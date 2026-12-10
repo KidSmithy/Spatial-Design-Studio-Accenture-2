@@ -535,3 +535,16 @@ def test_claim_keeps_the_ai_total_when_a_site_check_disputed_a_scan():
     plain = ClaimService(store, scans=lambda site_id: [scan(2, "2026-11-30", 30, 20), scan(3, "2026-12-08", 50, 25)])
     assert plain.claim("demo").ai_total is None
     assert plain.claim("demo").total == c.ai_total
+
+
+def test_claim_decision_can_use_the_camera_figure_instead_of_the_site_correction():
+    store = demo_store()
+    end = SimpleNamespace(week=3, date="2026-12-08", clearance_percent=40, ai_clearance_percent=50,
+                          surface_scraped_pct=25)
+    svc = ClaimService(store, scans=lambda site_id: [scan(2, "2026-11-30", 30, 20), end])
+    assert svc.claim("demo").basis == "site"
+    c = svc.review("demo", "2026-12", "recommended", "Lead RTO", "dashboard", basis="camera")
+    assert c.basis == "camera" and float(c.review["amount_sgd"]) == c.ai_total > c.total
+    assert not c.changed_since_review                       # compared on the basis the decision used
+    c = svc.review("demo", "2026-12", "questioned", "Lead RTO", "telegram", reason="check slab")
+    assert c.review["basis"] == "camera"                    # no basis given: keeps the latest decision's

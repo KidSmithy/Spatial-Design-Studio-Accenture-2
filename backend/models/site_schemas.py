@@ -237,7 +237,8 @@ class ClaimReviewOut(BaseModel):
     month: str
     decision: str = Field(description="recommended | questioned")
     reason: Optional[str] = None
-    amount_sgd: float = Field(description="The claim total when the review was made")
+    basis: str = Field("site", description="site: the Lead RTO's corrected figure | camera: the camera's reading")
+    amount_sgd: float = Field(description="The claim total, on that basis, when the review was made")
     actor_name: str
     source: str = Field(description="telegram | dashboard")
     created_at: str
@@ -256,6 +257,7 @@ class ClaimOut(BaseModel):
     is_simulated: bool
     ai_total_sgd: Optional[int] = Field(None, description="The total on the AI's readings, when a Lead RTO "
                                                            "site check disputed a scan in this claim")
+    basis: str = Field("site", description="The figures the latest decision used: site | camera")
     tasks: List[ClaimTaskOut]
     review: Optional[ClaimReviewOut] = Field(None, description="The current decision (latest review)")
     changed_since_review: bool = Field(description="New scans changed the total since the latest review")
@@ -266,6 +268,8 @@ class ClaimReviewIn(BaseModel):
     author: str = Field(min_length=1, max_length=80, description="Name shown to the Lead RTOs")
     decision: str = Field(pattern="^(recommended|questioned)$")
     reason: Optional[str] = Field(None, max_length=500, description="Required when questioned")
+    basis: Optional[str] = Field(None, pattern="^(site|camera)$",
+                                 description="Which figures the decision uses; default: the latest decision's, else site")
 
 
 class ClaimReviewResult(BaseModel):

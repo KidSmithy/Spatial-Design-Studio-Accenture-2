@@ -460,6 +460,10 @@ def claim_card(site_name: str, c) -> str:
         lines += [f"<b>{e(t.label)}</b>", f"{done}  <b>{sgd(t.earned_sgd)}</b>"]
     lines += ["", f"💵 <b>{'Claim to date' if c.in_progress else 'Claim this month'}: {sgd(f.earned_this_month_sgd)}</b>",
               f"Earned so far {sgd(f.cumulative_earned_sgd)} of {sgd(f.contract_total_sgd)} ({num(f.cumulative_earned_pct)}%)"]
+    if c.ai_total is not None:
+        use = "camera reading" if c.basis == "camera" else "your site figure"
+        lines.append(f"📋 You corrected a week on site: {sgd(c.total)} on your figure, {sgd(c.ai_total)} on the camera's. "
+                     f"Decisions use <b>{use}</b> (switch on the dashboard).")
     dipped = [t.label for t in f.tasks if t.dipped]
     if dipped:
         lines.append(f"⚠️ {e(' and '.join(dipped))} measured lower than before, so valued at S$0. Check the scans.")
@@ -475,12 +479,12 @@ def claim_card(site_name: str, c) -> str:
 
 
 def ask_recommend(site_name: str, c) -> str:
-    return (f"Recommend <b>{sgd(c.total)}</b> for {month_name(c.month)} on {e(site_name)} for certification?\n"
+    return (f"Recommend <b>{sgd(c.total_for(c.basis))}</b> for {month_name(c.month)} on {e(site_name)} for certification?\n"
             "<i>It goes to the dashboard for the QS; it does not release money.</i>")
 
 
 def ask_claim_question(site_name: str, c) -> str:
-    return (f"❓ What is wrong with the {month_name(c.month)} claim ({sgd(c.total)}) on {e(site_name)}?\n"
+    return (f"❓ What is wrong with the {month_name(c.month)} claim ({sgd(c.total_for(c.basis))}) on {e(site_name)}?\n"
             "Type it 👇 <i>e.g. slab not poured yet in the east bay</i>")
 
 

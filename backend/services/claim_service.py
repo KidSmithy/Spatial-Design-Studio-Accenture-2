@@ -83,6 +83,7 @@ def compute_monthly_financials(site_id: str, start, end, month: str) -> MonthlyF
 
 
 DECISIONS = ("recommended", "questioned")
+BASES = ("site", "camera")          # site: the Lead RTO's corrected figure; camera: the camera's own reading
 MONTH_RE = re.compile(r"^\d{4}-\d{2}$")
 
 
@@ -119,9 +120,18 @@ class Claim:
         return self.reviews[0] if self.reviews else None
 
     @property
+    def basis(self) -> str:
+        """The figures the latest decision used ('site' when there is none)."""
+        return (self.review or {}).get("basis") or "site"
+
+    def total_for(self, basis: str) -> int:
+        """The claim on the site figure, or on the camera's reading (the same when nothing was corrected)."""
+        return self.ai_total if basis == "camera" and self.ai_total is not None else self.total
+
+    @property
     def changed_since_review(self) -> bool:
         r = self.review
-        return r is not None and abs(float(r["amount_sgd"]) - self.total) >= 1
+        return r is not None and abs(float(r["amount_sgd"]) - self.total_for(self.basis)) >= 1
 
 
 class _AiReading:
@@ -181,19 +191,24 @@ class ClaimService:
         )
 
     def review(self, site_id: str, month: str, decision: str, actor_name: str, source: str,
-               reason: Optional[str] = None, telegram_user_id: Optional[int] = None) -> Claim:
-        """Record a recommend / question decision on the claim as it stands now."""
+               reason: Optional[str] = None, telegram_user_id: Optional[int] = None,
+               basis: Optional[str] = None) -> Claim:
+        """Record a recommend / question decision on the claim as it stands now, on the site figure or the
+        camera's reading (basis; default: the basis of the latest decision, else the site figure)."""
         if decision not in DECISIONS:
             raise ClaimError(f"Unknown decision '{decision}'.")
+        if basis is not None and basis not in BASES:
+            raise ClaimError(f"Unknown basis '{basis}'.")
         if not MONTH_RE.match(month or ""):
             raise ClaimError("Month must look like 2026-12.")
         reason = (reason or "").strip() or None
         if decision == "questioned" and not reason:
             raise ClaimError("Say what is wrong with the claim, so the QS knows what to check.")
         c = self.claim(site_id, month)
+        basis = basis or c.basis
         self.store.add_claim_review({
-            "site_id": site_id, "month": month, "decision": decision, "reason": reason,
-            "amount_sgd": c.total, "period_start": c.start.date, "period_end": c.end.date,
+            "site_id": site_id, "month": month, "decision": decision, "reason": reason, "basis": basis,
+            "amount_sgd": c.total_for(basis), "period_start": c.start.date, "period_end": c.end.date,
             "actor_telegram_id": telegram_user_id, "actor_name": (actor_name or "").strip() or "Lead RTO",
             "source": source,
         })

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { CheckCircle2, FileCheck2, HelpCircle, AlertTriangle } from 'lucide-react';
 import { FOCUS } from './ZoneCard';
 import { api } from '../api';
@@ -31,7 +31,9 @@ function shortDate(iso) {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
-function Status({ review, changed }) {
+const BASIS_WORD = { site: 'your site figure', camera: "camera's figure" };
+
+function Status({ review, changed, corrected }) {
   if (!review) return <p className="text-xs text-muted">Not reviewed by the Lead RTO yet</p>;
   const ok = review.decision === 'recommended';
   const Icon = ok ? CheckCircle2 : HelpCircle;
@@ -41,7 +43,8 @@ function Status({ review, changed }) {
         <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
         {ok ? 'Recommended' : 'Questioned'} by {review.source === 'telegram' ? 'Lead RTO' : review.actor_name}
         <span className="font-normal text-muted">
-          ({review.source === 'telegram' ? 'Telegram' : 'dashboard'}, {shortDate(review.created_at)}, {formatSgd(review.amount_sgd)})
+          ({review.source === 'telegram' ? 'Telegram' : 'dashboard'}, {shortDate(review.created_at)}, {formatSgd(review.amount_sgd)}
+          {corrected ? ` on ${BASIS_WORD[review.basis] || BASIS_WORD.site}` : ''})
         </span>
       </p>
       {review.reason && <p className="text-xs text-muted pl-5">“{review.reason}”</p>}
@@ -55,18 +58,22 @@ function Status({ review, changed }) {
   );
 }
 
-export default function ClaimReview({ siteId, month }) {
+export default function ClaimReview({ siteId, month, basis = 'site', amount = null, corrected = false, onLoaded }) {
   const [claim, setClaim] = useState({ data: null, error: null });
   const [form, setForm] = useState(null); // null | 'recommended' | 'questioned'
   const [name, setName] = useState(readName);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState(null);
+  const onLoadedRef = useRef(onLoaded);
+  onLoadedRef.current = onLoaded;
 
   const load = useCallback(async () => {
     if (!siteId || !month) return;
     try {
-      setClaim({ data: await api(`/api/sites/${siteId}/claim?month=${month}`), error: null });
+      const data = await api(`/api/sites/${siteId}/claim?month=${month}`);
+      setClaim({ data, error: null });
+      onLoadedRef.current?.(data);
     } catch (error) {
       setClaim({ data: null, error });
     }
@@ -89,9 +96,10 @@ export default function ClaimReview({ siteId, month }) {
       const out = await api(`/api/sites/${siteId}/claim/${month}/review`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ author: name.trim(), decision: form, reason: reason.trim() || null }),
+        body: JSON.stringify({ author: name.trim(), decision: form, reason: reason.trim() || null, basis }),
       });
       setClaim({ data: out.claim, error: null });
+      onLoadedRef.current?.(out.claim);
       setForm(null);
       setReason('');
       setMsg(`Saved. ${out.notified} Lead RTO${out.notified === 1 ? '' : 's'} told on Telegram.`);
@@ -103,7 +111,9 @@ export default function ClaimReview({ siteId, month }) {
   };
 
   const c = claim.data;
-  const current = c?.review && !c.changed_since_review ? c.review.decision : null;
+  // The decision already in place for these figures (a decision on the other figures can be replaced)
+  const current = c?.review && !c.changed_since_review && (c.review.basis || 'site') === basis ? c.review.decision : null;
+  const shown = formatSgd(amount ?? c?.total_sgd ?? 0);
 
   return (
     <div className="space-y-3">
@@ -111,7 +121,7 @@ export default function ClaimReview({ siteId, month }) {
         {claim.error ? (
           <p className="text-xs text-warn-ink">Review status unavailable: {claim.error.message}</p>
         ) : (
-          <Status review={c?.review} changed={c?.changed_since_review} />
+          <Status review={c?.review} changed={c?.changed_since_review} corrected={corrected} />
         )}
         {!form && (
           <div className="flex items-center gap-2">
@@ -142,9 +152,8 @@ export default function ClaimReview({ siteId, month }) {
       {form && c && (
         <form onSubmit={submit} className="rounded-2xl bg-canvas p-4 space-y-3">
           <p className="text-sm font-semibold">
-            {form === 'recommended'
-              ? `Recommend ${formatSgd(c.total_sgd)} for certification?`
-              : `What is wrong with the ${formatSgd(c.total_sgd)} claim?`}
+            {form === 'recommended' ? `Recommend ${shown} for certification?` : `What is wrong with the ${shown} claim?`}
+            {corrected && <span className="font-normal text-muted"> (on {BASIS_WORD[basis]})</span>}
           </p>
           <div className="flex flex-wrap gap-3">
             <label className="flex flex-col gap-1 text-xs text-muted">

@@ -195,6 +195,7 @@ def get_claim_notifier():
 
 def _review_json(r: dict) -> dict:
     return {**{k: r.get(k) for k in ("id", "month", "decision", "reason", "actor_name", "source")},
+            "basis": r.get("basis") or "site",
             "amount_sgd": float(r["amount_sgd"]), "created_at": str(r["created_at"])}
 
 
@@ -204,7 +205,7 @@ def _claim_json(c) -> dict:
         "site_id": c.site_id, "month": c.month, "months": c.months,
         "period_start": c.start.date, "period_end": c.end.date, "start_week": c.start.week, "end_week": c.end.week,
         "in_progress": c.in_progress, "total_sgd": f.earned_this_month_sgd, "is_simulated": f.is_simulated,
-        "ai_total_sgd": c.ai_total,
+        "ai_total_sgd": c.ai_total, "basis": c.basis,
         "tasks": [{k: getattr(t, k) for k in ("id", "label", "contract_price_sgd", "start_pct", "end_pct",
                                               "progress_pts", "earned_sgd", "dipped")} for t in f.tasks],
         "review": _review_json(c.review) if c.review else None,
@@ -239,7 +240,7 @@ async def review_claim(site_id: str, month: str, body: ClaimReviewIn,
     site = _site_or_404(svc, site_id)
     try:
         c = await run_in_threadpool(lambda: claims.review(site_id, month, body.decision, body.author, "dashboard",
-                                                          reason=body.reason))
+                                                          reason=body.reason, basis=body.basis))
     except ClaimError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     try:

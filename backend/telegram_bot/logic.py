@@ -699,7 +699,7 @@ class BotLogic:
                   f"(camera said {fmt.num(float(c['ai_value']))}%). {c.get('reason') or ''}").strip()
         try:
             self.claims.review(site["id"], month, "questioned", u["name"] or s.name, "telegram",
-                               reason=reason[:500], telegram_user_id=s.user_id)
+                               reason=reason[:500], telegram_user_id=s.user_id, basis="site")
             return month
         except Exception:
             return None

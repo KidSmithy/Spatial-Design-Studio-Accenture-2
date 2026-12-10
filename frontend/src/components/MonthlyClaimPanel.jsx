@@ -40,15 +40,27 @@ export default function MonthlyClaimPanel({ siteId, scans = [], tasks = PAYMENT_
   const months = useMemo(() => listScanMonths(scans), [scans]);
   const [month, setMonth] = useState(null); // null = latest month
   const selectedMonth = month && months.includes(month) ? month : months[months.length - 1];
-  const r = useMemo(() => computeMonthlyPayment(scans, tasks, selectedMonth), [scans, tasks, selectedMonth]);
+  // Which figures the claim uses when the Lead RTO corrected a week on site: 'site' (their figure) or 'camera'
+  // (the camera's own reading). null = what the latest decision used (savedBasis, from ClaimReview).
+  const [basis, setBasis] = useState(null);
+  const [savedBasis, setSavedBasis] = useState('site');
+  useEffect(() => setBasis(null), [selectedMonth]);
+  const cameraScans = useMemo(
+    () => scans.map((s) => (s.ai_clearance_percent != null ? { ...s, clearance_percent: s.ai_clearance_percent } : s)),
+    [scans],
+  );
+  const rSite = useMemo(() => computeMonthlyPayment(scans, tasks, selectedMonth), [scans, tasks, selectedMonth]);
+  const rCamera = useMemo(() => computeMonthlyPayment(cameraScans, tasks, selectedMonth), [cameraScans, tasks, selectedMonth]);
   const panel = useRef(null);
   const stillBelow = useStillBelow(panel);
 
-  if (!r) return null;
+  if (!rSite) return null;
 
-  const { start, end } = r;
   // A scan in this claim's period whose progress is the Lead RTO's site assessment (a disputed site check)
-  const siteAssessed = [start, end].find((s) => s?.site_check?.decision === 'disputed');
+  const siteAssessed = [rSite.start, rSite.end].find((s) => s?.site_check?.decision === 'disputed');
+  const useBasis = siteAssessed ? basis || savedBasis : 'site';
+  const r = useBasis === 'camera' && rCamera ? rCamera : rSite;
+  const { start, end } = r;
   const monthName = formatMonthYear(r.month).split(' ')[0];
   const biggest = Math.max(1, ...r.rows.map((t) => t.value));
   const dipped = r.rows.filter((t) => t.dipped);
@@ -94,6 +106,43 @@ export default function MonthlyClaimPanel({ siteId, scans = [], tasks = PAYMENT_
           <InfoTip text="Calculated from camera scans: progress per task between the last scan before the month and the last scan in it, times the task price. The RTO recommends; a QS certifies. Nothing here releases money." />
         </div>
       </div>
+
+      {/* Site figure or camera figure, when the Lead RTO corrected a week in this claim */}
+      {siteAssessed && rCamera && (
+        <div className="rounded-2xl bg-accent/10 p-3">
+          <p className="px-1 text-xs font-semibold text-accent-ink">
+            You corrected Week {siteAssessed.week} on site. Which figure should this claim use?
+          </p>
+          <div role="radiogroup" aria-label="Figures used for the claim" className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {[
+              { id: 'site', label: 'Your site figure', pct: siteAssessed.clearance_percent, total: rSite.total },
+              { id: 'camera', label: "Camera's figure", pct: siteAssessed.ai_clearance_percent, total: rCamera.total },
+            ].map((o) => {
+              const on = useBasis === o.id;
+              return (
+                <button
+                  key={o.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  onClick={() => setBasis(o.id)}
+                  className={`flex items-center justify-between gap-3 rounded-xl px-4 py-3 text-left transition ${FOCUS} ${
+                    on ? 'bg-panel shadow-sm ring-2 ring-accent' : 'bg-panel/50 hover:bg-panel'
+                  }`}
+                >
+                  <span>
+                    <span className={`block text-sm font-bold ${on ? 'text-accent-ink' : 'text-ink'}`}>{o.label}</span>
+                    <span className="text-xs text-muted">
+                      Week {siteAssessed.week}: {o.pct}%{savedBasis === o.id ? ' · used in your last decision' : ''}
+                    </span>
+                  </span>
+                  <span className={`text-lg font-extrabold tabular-nums ${on ? 'text-accent-ink' : 'text-muted'}`}>{formatSgd(o.total)}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* The numbers that matter */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -170,8 +219,9 @@ export default function MonthlyClaimPanel({ siteId, scans = [], tasks = PAYMENT_
             <li className="flex items-start gap-1.5 font-semibold text-warn-ink">
               <AlertTriangle className="w-3.5 h-3.5 mt-px shrink-0" aria-hidden="true" />
               <span>
-                Uses the Lead RTO's site assessment for Week {siteAssessed.week}: {siteAssessed.clearance_percent}% (AI read{' '}
-                {siteAssessed.ai_clearance_percent}%).
+                {useBasis === 'camera'
+                  ? `Uses the camera's reading for Week ${siteAssessed.week}: ${siteAssessed.ai_clearance_percent}% (your site figure was ${siteAssessed.clearance_percent}%).`
+                  : `Uses your site figure for Week ${siteAssessed.week}: ${siteAssessed.clearance_percent}% (camera read ${siteAssessed.ai_clearance_percent}%).`}
               </span>
             </li>
           )}
@@ -217,7 +267,16 @@ export default function MonthlyClaimPanel({ siteId, scans = [], tasks = PAYMENT_
       </div>
 
       {/* Lead RTO decision: recommend for certification or question (also from the Telegram bot's /finance) */}
-      {siteId && <ClaimReview siteId={siteId} month={r.month} />}
+      {siteId && (
+        <ClaimReview
+          siteId={siteId}
+          month={r.month}
+          basis={siteAssessed ? useBasis : 'site'}
+          amount={r.total}
+          corrected={!!siteAssessed}
+          onLoaded={(c) => setSavedBasis(c.basis || 'site')}
+        />
+      )}
     </section>
   );
 }
