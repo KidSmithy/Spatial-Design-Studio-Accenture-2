@@ -20,7 +20,7 @@ from backend.services.site_store import SiteStore
 SITE = "huntington"
 WEEK, WEEK_DATE = 11, "2026-12-15"
 CREATED_AT = "2026-12-15T10:42:00+08:00"
-COMMENT = "AI shows 96% but only one camera covers this zone. Progress needs checking on site."
+COMMENT = "AI shows 96% but only one camera covers this zone, so progress was checked on site."
 PHOTO = Path(__file__).resolve().parents[2] / "docs" / "images" / "huntington" / "S09_rgb.png"
 PHOTO_PATH = f"{SITE}/issues/seed-week{WEEK}.png"
 
