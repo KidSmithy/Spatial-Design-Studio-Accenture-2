@@ -372,45 +372,77 @@ function RaisedByYou() {
   );
 }
 
+/**
+ * One line from a flag's stored message, which is written for audit and can run to a paragraph:
+ * the first sentence, without the "(week 3, 2025-10-15)" date notes.
+ * "AI confidence was 60% in week 2. Main reason: Camera 2: no footage" becomes "60% sure: Camera 2: no footage".
+ */
+export function shortMessage(message = '') {
+  const conf = message.match(/^AI confidence was (\d+)% in week \d+\. Main reason: (.+?)\.?$/);
+  if (conf) return `${conf[1]}% sure: ${conf[2]}`;
+  return message
+    .split(/;|\.\s/)[0]
+    .replace(/\s*\((?:weeks?\s[\d-]+,\s*)?\d{4}-\d{2}-\d{2}[^)]*\)/g, '')
+    .replace(/\.$/, '')
+    .trim();
+}
+
+function AiFlagRow({ f, showWeek, busy, onReview }) {
+  const [more, setMore] = useState(false);
+  const st = STATUS[f.status] || STATUS.acknowledged;
+  const short = shortMessage(f.message);
+  const hasMore = short.length + 2 < (f.message || '').length;
+  return (
+    <li className="py-2.5 first:pt-0 last:pb-0">
+      <p className="flex flex-wrap items-center gap-x-2 text-sm">
+        <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: flagColor(f) }} aria-hidden="true" />
+        <span className="font-semibold">{TYPE_LABEL[f.type] || f.type}</span>
+        {showWeek && <span className="text-xs text-muted">{shortDate(f.week_date)}</span>}
+      </p>
+      <p className="mt-0.5 pl-4 text-sm text-muted-ink">{short}</p>
+      {more && <p className="mt-1 pl-4 text-xs leading-relaxed text-muted">{f.message}</p>}
+      <div className="mt-1.5 flex flex-wrap items-center gap-2 pl-4">
+        {f.status === 'open' ? (
+          <button
+            type="button"
+            onClick={onReview}
+            disabled={busy}
+            className="flex items-center gap-1 rounded-full border border-accent/30 px-2.5 py-1 text-xs font-semibold text-accent-ink transition hover:bg-accent/10 disabled:opacity-50"
+          >
+            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+            {busy ? 'Saving…' : 'Mark reviewed'}
+          </button>
+        ) : (
+          <Pill className={st.pill}>
+            {st.word}
+            {f.status === 'deferred' && f.deferred_until ? ` (by ${shortDate(f.deferred_until)})` : ''}
+          </Pill>
+        )}
+        {hasMore && (
+          <button type="button" onClick={() => setMore((v) => !v)} className="text-xs font-semibold text-accent-ink hover:underline">
+            {more ? 'Less' : 'Details'}
+          </button>
+        )}
+      </div>
+    </li>
+  );
+}
+
 function FlaggedByAi() {
   const s = useOnSite();
   return (
     <Tile title="Flagged by AI" sub="Spotted in camera footage for you to check" count={s.aiFlags.length}>
       {s.aiFlags.length ? (
         <ul className="divide-y divide-line">
-          {s.aiFlags.map((f) => {
-            const st = STATUS[f.status];
-            return (
-              <li key={f.id} className="py-2 first:pt-0 last:pb-0">
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="flex flex-wrap items-center gap-x-2 text-sm">
-                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: flagColor(f) }} aria-hidden="true" />
-                      <span className="font-semibold">{TYPE_LABEL[f.type] || f.type}</span>
-                      {s.weeks.length > 1 && <span className="text-xs text-muted">{shortDate(f.week_date)}</span>}
-                    </p>
-                    <p className="mt-0.5 pl-4 text-xs text-muted">{f.message}</p>
-                  </div>
-                  {f.status === 'open' ? (
-                    <button
-                      type="button"
-                      onClick={() => s.markReviewed(f)}
-                      disabled={s.busy === f.id}
-                      className="flex shrink-0 items-center gap-1 rounded-full border border-accent/30 px-2.5 py-1 text-xs font-semibold text-accent-ink transition hover:bg-accent/10 disabled:opacity-50"
-                    >
-                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                      {s.busy === f.id ? 'Saving…' : 'Mark reviewed'}
-                    </button>
-                  ) : (
-                    <Pill className={`shrink-0 ${(st || STATUS.acknowledged).pill}`}>
-                      {(st || STATUS.acknowledged).word}
-                      {f.status === 'deferred' && f.deferred_until ? ` (by ${shortDate(f.deferred_until)})` : ''}
-                    </Pill>
-                  )}
-                </div>
-              </li>
-            );
-          })}
+          {s.aiFlags.map((f) => (
+            <AiFlagRow
+              key={f.id}
+              f={f}
+              showWeek={s.weeks.length > 1}
+              busy={s.busy === f.id}
+              onReview={() => s.markReviewed(f)}
+            />
+          ))}
         </ul>
       ) : (
         <p className="text-sm text-muted">Nothing flagged this week.</p>
