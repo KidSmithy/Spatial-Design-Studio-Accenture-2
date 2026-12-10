@@ -34,6 +34,7 @@ def real_dates(monkeypatch):
     """Tests do not depend on DEMO_TODAY in a developer's .env."""
     from backend.config import settings
     monkeypatch.setattr(settings, "DEMO_TODAY", "")
+    monkeypatch.setattr(settings, "BOT_OPEN_ACCESS", False)
 
 
 @pytest.fixture
@@ -609,3 +610,14 @@ def test_resolve_with_a_note(env):
     r = bot.take_text(dm(RTO, "Rita"), "Hoarding moved, camera view clear again")
     assert f["status"] == "resolved" and f["resolution_note"] == "Hoarding moved, camera view clear again"
     assert "resolved" in r.reply.lower()
+
+
+def test_open_access_lets_anyone_in_but_a_switched_off_user_stays_out(env, monkeypatch):
+    from backend.config import settings
+    bot, store, _ = env
+    assert "Not authorised" in bot.handle(dm(STRANGER), "start", []).reply
+    monkeypatch.setattr(settings, "BOT_OPEN_ACCESS", True)
+    assert "What do you want to do?" in bot.handle(dm(STRANGER, "Guest"), "start", []).reply
+    assert store.get_lead_rto(STRANGER)["added_by"] == "BOT_OPEN_ACCESS"
+    store.get_lead_rto(STRANGER)["active"] = False                     # removed by hand in Supabase
+    assert "Not authorised" in bot.handle(dm(STRANGER), "start", []).reply

@@ -169,6 +169,8 @@ class BotLogic:
         u = self.store.get_lead_rto(s.user_id)
         if u is None and s.user_id in self.lead_ids:
             u = self.store.add_lead_rto(s.user_id, s.name, added_by="LEAD_RTO_TELEGRAM_IDS")
+        elif u is None and settings.BOT_OPEN_ACCESS:      # demo: anyone with the link is let in
+            u = self.store.add_lead_rto(s.user_id, s.name, added_by="BOT_OPEN_ACCESS")
         return u if u and u.get("active", True) else None
 
     def _require(self, s: Sender) -> dict:

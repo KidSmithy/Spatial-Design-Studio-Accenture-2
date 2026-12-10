@@ -157,7 +157,8 @@ class FakeStore:
         if not hasattr(self, "lead_rtos"):
             self.lead_rtos = {}
         self.lead_rtos[user_id] = {"telegram_user_id": user_id, "name": name,
-                                   "site_ids": list(site_ids) if site_ids else None, "active": True}
+                                   "site_ids": list(site_ids) if site_ids else None, "active": True,
+                                   "added_by": added_by}
         return self.lead_rtos[user_id]
 
     def list_lead_rtos(self, site_id: Optional[str] = None) -> List[dict]:
