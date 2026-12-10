@@ -15,7 +15,7 @@ calls: weekly_progress rows (with `raw`, the stored video analysis of each week)
 
 Rules:
   the rules of anomaly_service.detect (slowdown, stall, spike, amount, regression, low_conf,
-  obstruction), each with the evidence of its week; a spike and a slowdown also get a full
+  low_confidence, obstruction), each with the evidence of its week; a spike and a slowdown also get a full
   reasoned message, what is not completed and the action that closes the flag
   completion     the site is measured complete, or its end date is reached, while the latest video
                  analysis still shows work outstanding (dedupe_key rto:completion:<site>)
@@ -104,7 +104,8 @@ def _payment(week: int, payments: Dict[int, dict], table: dict) -> Optional[dict
 
 def _kind(flag: Flag) -> str:
     parts = flag.dedupe_key.split(":")
-    return parts[0] if flag.type == "obstruction" else parts[1]
+    # obstruction:<site>:<week> and low_confidence:<site>:<week> carry the rule first; the others second
+    return parts[0] if flag.type in ("obstruction", "low_confidence") else parts[1]
 
 
 def _spike(flag: Flag, a: dict, prev: Optional[dict], pay: Optional[dict], terms: SiteTerms) -> Flag:

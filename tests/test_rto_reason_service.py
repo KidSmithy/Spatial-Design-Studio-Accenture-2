@@ -137,3 +137,10 @@ def test_slowdown_states_the_pace_the_evidence_and_what_is_not_completed():
     assert d["not_completed"][0]["outstanding"].startswith("71.2% still to do")
     assert [e["week"] for e in d["evidence"]] == [4, 5]
     assert d["payment"]["week"] == 5 and d["action"].startswith("Confirm on site why work slowed")
+
+
+def test_a_low_confidence_week_is_named_by_its_rule_and_carries_its_evidence():
+    rows = [dict(r) for r in SPIDLE[:3]]
+    rows[2]["confidence_score"] = 55
+    f = by_rule(detect_with_reasons(SITE, rows, [], TERMS))["low_confidence"]
+    assert f.dedupe_key == "low_confidence:spidle:3" and [e["week"] for e in f.details["evidence"]] == [3]
