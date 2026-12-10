@@ -152,7 +152,8 @@ def test_resolve_is_one_confirmed_tap(env):
     f = _open_flag(store)
     ask = bot.handle(dm(RTO), "resolve", [str(f["id"])])
     assert "as resolved?" in ask.reply and f["status"] == "open"
-    assert ask.buttons == [[("✅ Yes, resolved", f"resolve {f['id']} yes"), ("Cancel", f"view {f['id']}")]]
+    assert ask.buttons == [[("✅ Yes, resolved", f"resolve {f['id']} yes")],
+                           [("📝 Resolved, add a note", f"resolve {f['id']} note")], [("Cancel", f"view {f['id']}")]]
     r = bot.handle(dm(RTO, "Rita"), "resolve", [str(f["id"]), "yes"])
     assert f["status"] == "resolved" and f["resolved"] and f["resolved_by"] == RTO and f["status_changed_by"] == "Rita"
     assert "✅ <b>Resolved</b> by Lead RTO" in r.reply and "Saved to the dashboard, 1 other Lead RTO told" in r.reply
@@ -598,3 +599,13 @@ def test_demo_today_dates_a_photo_issue_to_that_day(env, monkeypatch):
     bot.handle(dm(RTO), "issuezone", ["demo"])
     (issue,) = store.list_issues("demo")
     assert issue["week"] == 11 and issue["created_at"].startswith("2026-12-15T10:00")
+
+
+def test_resolve_with_a_note(env):
+    bot, store, _ = env
+    f = _open_flag(store)
+    assert "Type a short note" in bot.handle(dm(RTO), "resolve", [str(f["id"]), "note"]).reply
+    assert f["status"] == "open"                                                   # nothing saved before the note
+    r = bot.take_text(dm(RTO, "Rita"), "Hoarding moved, camera view clear again")
+    assert f["status"] == "resolved" and f["resolution_note"] == "Hoarding moved, camera view clear again"
+    assert "resolved" in r.reply.lower()

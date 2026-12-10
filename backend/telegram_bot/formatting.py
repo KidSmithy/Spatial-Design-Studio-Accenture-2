@@ -403,6 +403,11 @@ def ask_resolve(f: dict) -> str:
             "<i>It shows as Resolved on the dashboard (Insights) straight away.</i>")
 
 
+def ask_resolve_note(f: dict) -> str:
+    return (f"📝 Resolving {_what(f)}.\n\nType a short note: what did you find or fix on site? 👇\n"
+            "<i>e.g. hoarding moved, camera view clear again</i>")
+
+
 def no_photos() -> str:
     return ("This bot doesn't take photos.\n"
             "Open 🚩 <b>Flags</b> from the menu and tap a flag to ✅ resolve, ⏸ defer or ❌ dispute it.")

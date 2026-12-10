@@ -83,7 +83,7 @@ CONTINUES = ("deferdate", "checkval", "checksave", "issuezone", "reportsave")
 @dataclass
 class Pending:
     """What the bot asked this user for: the next text or button tap answers it."""
-    kind: str                       # dispute_reason | defer_date | defer_reason | claim_reason
+    kind: str                       # dispute_reason | defer_date | defer_reason | claim_reason | resolve_note
                                     # | check_value | check_reason | check_photo | check_confirm
                                     # | issue_zone | issue_comment | report_note | report_photo
     flag_id: Optional[int]
@@ -479,13 +479,18 @@ class BotLogic:
         return self._ask(s, "defer_reason", flag, fmt.ask_defer_reason(flag, until.isoformat()), until=until.isoformat())
 
     def resolve(self, s: Sender, args: List[str]) -> Result:
-        """First tap asks to confirm; the 'yes' tap resolves it."""
+        """First tap asks to confirm; 'yes' resolves it, 'note' asks for a short note first (shown on the dashboard)."""
         u, flag = self._start(s, args)
         self._check(flag, "resolve")
         if args[1:2] == ["yes"]:
             return self._act(s, u, flag, "resolve")
+        if args[1:2] == ["note"]:
+            self.awaiting[s.user_id] = Pending("resolve_note", flag["id"], flag["site_id"], {}, time.time() + AWAIT_SECONDS)
+            return Result(fmt.ask_resolve_note(flag), site_id=flag["site_id"], buttons=[[("Cancel", f"view {flag['id']}")]])
         return Result(fmt.ask_resolve(flag), site_id=flag["site_id"],
-                      buttons=[[("✅ Yes, resolved", f"resolve {flag['id']} yes"), ("Cancel", f"view {flag['id']}")]])
+                      buttons=[[("✅ Yes, resolved", f"resolve {flag['id']} yes")],
+                               [("📝 Resolved, add a note", f"resolve {flag['id']} note")],
+                               [("Cancel", f"view {flag['id']}")]])
 
     # ---- what the user sends after a prompt ----------------------------------------------
 
@@ -526,6 +531,10 @@ class BotLogic:
             flag = self._flag_for(s, u, str(p.flag_id)) if p.flag_id else None
             if p.kind == "dispute_reason":
                 return self._act(s, u, flag, "dispute", reason=text)
+            if p.kind == "resolve_note":
+                if not text:
+                    raise BotError("Type a short note, or go back and tap ✅ Yes, resolved.")
+                return self._act(s, u, flag, "resolve", reason=text[:500])
             if p.kind == "defer_date":
                 return self._ask_defer_reason(s, flag, self._parse_date(text))
             if p.kind == "defer_reason":
