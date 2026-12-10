@@ -63,13 +63,13 @@ export default function Header({
       <div className="max-w-[1600px] mx-auto px-10 py-4 flex flex-wrap items-center justify-between gap-3 xl:grid xl:grid-cols-[1fr_auto_1fr]">
         {/* Left: logo, then one pill holding "← Site Map | Zone N ▾" (back to the map, or switch zone) */}
         <div className="flex items-center gap-3 min-w-0">
-          <img src={logo} alt="Accenture Logo" className="h-9 w-auto object-contain flex-shrink-0 rounded-lg" />
+          <img src={logo} alt="Accenture Logo" className="h-9 w-auto object-contain flex-shrink-0 rounded-xl" />
           <div className="flex items-center rounded-full border border-line bg-panel p-1 text-sm">
             <button
               type="button"
               onClick={() => navigate('/')}
               title="Back to the site map"
-              className="flex items-center gap-1.5 rounded-full px-3 py-2 font-semibold text-muted hover:text-ink hover:bg-canvas transition whitespace-nowrap"
+              className="flex items-center gap-1.5 rounded-full px-3 py-2 font-semibold text-muted hover:text-accent-ink hover:bg-lavender/40 transition whitespace-nowrap"
             >
               <ChevronLeft className="w-4 h-4" aria-hidden="true" />
               Site Map
@@ -79,7 +79,7 @@ export default function Header({
               <select
                 value={siteId}
                 onChange={(e) => handleSiteChange(e.target.value)}
-                className="appearance-none rounded-full bg-transparent pl-3 pr-8 py-2 font-bold text-ink cursor-pointer outline-none hover:bg-canvas focus:ring-2 focus:ring-accent"
+                className="appearance-none rounded-full bg-transparent pl-3 pr-8 py-2 font-bold text-ink cursor-pointer outline-none hover:bg-lavender/40 focus:ring-2 focus:ring-accent"
                 aria-label="Switch zone"
               >
                 {SITE_ZONES.map((z) => (
@@ -103,7 +103,7 @@ export default function Header({
                 onClick={() => handleTabClick(id)}
                 aria-current={isActive ? 'page' : undefined}
                 className={`px-4 py-2 rounded-full font-semibold transition whitespace-nowrap ${
-                  isActive ? 'bg-ink text-white' : 'text-muted hover:text-ink hover:bg-canvas'
+                  isActive ? 'bg-ink text-white' : 'text-muted hover:text-accent-ink hover:bg-lavender/40'
                 }`}
               >
                 {label}

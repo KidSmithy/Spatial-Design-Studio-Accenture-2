@@ -14,7 +14,7 @@ function Stat({ label, value, tone = 'ink', info }) {
   return (
     <div className="rounded-2xl bg-canvas px-5 py-4">
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[13px] font-semibold text-muted">{label}</p>
+        <p className="text-sm font-bold text-accent">{label}</p>
         {info && <InfoTip text={info} />}
       </div>
       <p className={`mt-1 text-[30px] leading-tight font-extrabold tracking-tight tabular-nums ${tones[tone]}`}>{value}</p>
@@ -81,9 +81,9 @@ export default function MonthlyClaimPanel({ siteId, scans = [], tasks = PAYMENT_
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            <p className="text-[13px] font-semibold text-muted">Monthly payment</p>
+            <p className="text-sm font-bold text-accent">Monthly payment</p>
             {simulatedPrices && (
-              <span className="rounded-full bg-warn/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-warn-ink">
+              <span className="rounded-full bg-warn/10 px-2.5 py-0.5 text-xs font-bold text-warn-ink">
                 Simulated prices
               </span>
             )}
@@ -164,13 +164,13 @@ export default function MonthlyClaimPanel({ siteId, scans = [], tasks = PAYMENT_
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Value per task */}
         <div className="lg:col-span-4">
-          <p className="text-[13px] font-semibold text-muted">Value earned per task</p>
+          <p className="text-sm font-bold text-accent">Value earned per task</p>
           <div className="mt-3 flex items-end gap-4 h-28">
             {r.rows.map((t) => (
               <div key={t.id} className="flex-1 flex flex-col items-center justify-end gap-1.5 h-full" title={`${t.label}: ${formatSgd(t.value)}`}>
-                <span className="text-[11px] font-bold tabular-nums">{formatSgd(t.value)}</span>
+                <span className="text-xs font-bold tabular-nums">{formatSgd(t.value)}</span>
                 <span className="w-full rounded-md bg-accent/55" style={{ height: `${Math.max(4, (t.value / biggest) * 64)}px` }} />
-                <span className="text-[11px] text-muted text-center">{t.label}</span>
+                <span className="text-xs text-muted text-center">{t.label}</span>
               </div>
             ))}
           </div>

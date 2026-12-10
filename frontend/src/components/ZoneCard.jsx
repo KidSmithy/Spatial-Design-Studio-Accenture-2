@@ -21,7 +21,7 @@ const weeksText = (n) => `${n} week${n === 1 ? '' : 's'}`;
 export function StatusPill({ v }) {
   const s = STATUS_STYLE[v.status];
   return (
-    <span className={`inline-flex items-center gap-1.5 text-xs font-mono font-bold px-2 py-0.5 rounded border uppercase tracking-wide ${s.pill}`}>
+    <span className={`inline-flex items-center gap-1.5 text-xs font-bold px-2 py-0.5 rounded-full border ${s.pill}`}>
       <s.Icon className={`w-3.5 h-3.5 ${s.icon}`} aria-hidden="true" />
       {headline(v)}
     </span>
@@ -40,7 +40,7 @@ export function stripLabel(v, cells) {
   if (!cells.length) return 'No stored weeks';
   if (v.status === 'verified') return `Held cleared ${weeksText(v.run)}`;
   if (v.run > 0) return `Cleared ${v.run} of ${weeksText(CFG.clearedWeeks)}`;
-  return `Not cleared now · ${cells.filter((c) => c === 'c').length} of ${weeksText(cells.length)} cleared`;
+  return `Not cleared now, ${cells.filter((c) => c === 'c').length} of ${weeksText(cells.length)} cleared`;
 }
 
 // One cell per stored week, oldest first. A short strip is read out week by week, a long one as counts.
@@ -67,9 +67,9 @@ function NumberRow({ label, onClick, opens, value, sub }) {
       onClick={onClick}
       className={`w-full min-h-11 text-left py-2.5 px-1 border-b border-line flex flex-col gap-0.5 hover:bg-canvas transition ${FOCUS}`}
     >
-      <span className="text-[11px] font-mono uppercase tracking-wider text-muted-ink">{label}</span>
+      <span className="text-xs text-muted-ink">{label}</span>
       {value}
-      <span className="text-xs font-mono text-muted-ink">{sub}</span>
+      <span className="text-xs text-muted-ink">{sub}</span>
       <span className="sr-only">{opens}</span>
     </button>
   );
@@ -115,7 +115,7 @@ export const latestFrame = (v, data) => {
 export const zoneBorder = (v) =>
   v.status === 'unsure' ? 'border-dashed border-concrete' : v.status === 'mismatch' ? 'border-2 border-critical' : 'border-line';
 
-// "Cleared since baseline": the range when cameras disagree (kind 'range'), one reading ('pct'), or no safe number ('none')
+// "Cleared since Baseline": the range when cameras disagree (kind 'range'), one reading ('pct'), or no safe number ('none')
 export function clearedFigure(v, data) {
   const { zone, current, latest } = v;
   const names = (ids) => ids.map((id) => cameraLabel(data, id)).join(', ');
@@ -123,16 +123,16 @@ export function clearedFigure(v, data) {
     return {
       kind: 'range',
       text: `${v.range[0]} to ${v.range[1]}%`,
-      sub: `${names(zone.seenBy.filter((id) => !cameraIssue(cameraEntry(latest, id))))} disagree · week ${latest.week}`,
+      sub: `${names(zone.seenBy.filter((id) => !cameraIssue(cameraEntry(latest, id))))} disagree, week ${latest.week}`,
     };
   }
   if (current && current.pct != null) {
-    return { kind: 'pct', text: `${current.pct}%`, sub: `${names(current.cameraIds)} · week ${latest.week}` };
+    return { kind: 'pct', text: `${current.pct}%`, sub: `${names(current.cameraIds)}, week ${latest.week}` };
   }
   return {
     kind: 'none',
     text: 'No safe number',
-    sub: v.lastGood ? `Last good ${v.lastGood.pct}% cleared · week ${v.lastGood.week}` : 'No earlier good reading',
+    sub: v.lastGood ? `Last good ${v.lastGood.pct}% cleared, week ${v.lastGood.week}` : 'No earlier good reading',
   };
 }
 
@@ -177,12 +177,12 @@ export default function ZoneCard({ v, data, selected, onOpen }) {
       }`}
     >
       <div className="px-4 py-2.5 bg-canvas border-b border-line flex flex-wrap items-center justify-between gap-2">
-        <h4 id={`zone-${zone.id}-title`} className="text-xs font-bold text-ink tracking-wide uppercase">
+        <h4 id={`zone-${zone.id}-title`} className="text-xs font-bold text-ink">
           {zone.label}
         </h4>
         {latest && (
-          <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded border uppercase tracking-wide bg-panel text-muted-ink border-line">
-            Week {latest.week} · {latest.date}
+          <span className="text-xs font-bold px-2 py-0.5 rounded-full border bg-panel text-muted-ink border-line">
+            Week {latest.week}, {latest.date}
           </span>
         )}
       </div>
@@ -207,7 +207,7 @@ export default function ZoneCard({ v, data, selected, onOpen }) {
           </div>
         )}
         {frame && (
-          <div className="absolute top-2 right-2 bg-ink/80 px-2.5 py-1 rounded text-[11px] font-mono text-white pointer-events-none">
+          <div className="absolute top-2 right-2 bg-ink/80 px-2.5 py-1 rounded-full text-xs text-white pointer-events-none">
             {showTimestamp(frame.timestamp)}
           </div>
         )}
@@ -226,7 +226,7 @@ export default function ZoneCard({ v, data, selected, onOpen }) {
         </div>
 
         <div className="border-t border-line">
-          <NumberRow label="Cleared since baseline" onClick={open('pct', null)} opens={opens} {...cleared} />
+          <NumberRow label="Cleared since Baseline" onClick={open('pct', null)} opens={opens} {...cleared} />
           <NumberRow label="Height vs baseline" onClick={open('height', null)} opens={opens} value={<NotMeasured />} sub="No height data yet" />
           <NumberRow
             label="Reported vs measured"
@@ -261,8 +261,8 @@ export default function ZoneCard({ v, data, selected, onOpen }) {
         {cells.length > 0 && (
           <div className="space-y-1">
             <WeekStrip cells={cells} label={stripLabel(v, cells)} />
-            <p className="text-xs font-mono text-muted-ink">
-              {stripLabel(v, cells)} · weeks {shownWeeks[0].week} to {shownWeeks[shownWeeks.length - 1].week}
+            <p className="text-xs text-muted-ink">
+              {stripLabel(v, cells)}, weeks {shownWeeks[0].week} to {shownWeeks[shownWeeks.length - 1].week}
             </p>
           </div>
         )}

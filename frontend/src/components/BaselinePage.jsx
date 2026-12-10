@@ -13,7 +13,7 @@ const SOURCE_TEXT = {
 const STATE_TEXT = { IDLE: 'Not running', RUNNING: 'Running', SUCCEEDED: 'Done', FAILED: 'Failed', CANCELLED: 'Cancelled' };
 
 const STATE_STYLE = {
-  IDLE: 'bg-canvas text-muted border-line',
+  IDLE: 'bg-lavender/30 text-accent-ink border-lavender',
   RUNNING: 'bg-accent/10 text-accent border-accent/40',
   SUCCEEDED: 'bg-positive/10 text-positive border-positive/40',
   FAILED: 'bg-critical/10 text-critical border-critical/40',
@@ -94,7 +94,7 @@ function BaselineCard({ info, locked, onChanged }) {
         <div className="flex items-center gap-2">
           {preview && <Chip className="bg-warn/10 text-warn-ink border-warn/40">Preview, not uploaded yet</Chip>}
           {info.rebuild_needed && !preview && <Chip className="bg-warn/10 text-warn-ink border-warn/40">Rebuild needed</Chip>}
-          <Chip className="bg-canvas text-muted border-line">{SOURCE_TEXT[info.source]}</Chip>
+          <Chip className="bg-lavender/30 text-accent-ink border-lavender">{SOURCE_TEXT[info.source]}</Chip>
         </div>
       </div>
 
@@ -138,7 +138,7 @@ function BaselineCard({ info, locked, onChanged }) {
         )}
 
         <div className="space-y-2 border-t border-line pt-3">
-          <label className="block text-[13px] font-semibold text-muted" htmlFor={`file-${info.camera_id}`}>
+          <label className="block text-sm font-bold text-accent" htmlFor={`file-${info.camera_id}`}>
             Use a different starting photo
           </label>
           <input
@@ -316,7 +316,7 @@ function RebuildPanel({ status, anyRebuildNeeded, siteId, currentZone, onStart, 
       {status && status.state !== 'IDLE' && (
         <div className="space-y-3">
           <div>
-            <div className="flex justify-between text-xs font-mono mb-1">
+            <div className="flex justify-between text-xs mb-1">
               <span>
                 {status.state === 'RUNNING' && total === 0 ? 'Starting (reading the footage)…' : `${done} of ${total} weeks`}
               </span>
@@ -352,7 +352,7 @@ function RebuildPanel({ status, anyRebuildNeeded, siteId, currentZone, onStart, 
             <p className="text-xs text-warn">Cancelled. The timeline was left as it was.</p>
           )}
           {status.state === 'FAILED' && (
-            <div role="alert" className="rounded-lg bg-critical/10 border border-critical/40 p-3 text-xs text-critical font-mono whitespace-pre-wrap break-words">
+            <div role="alert" className="rounded-xl bg-critical/10 border border-critical/40 p-3 text-xs text-critical whitespace-pre-wrap break-words">
               {status.error}
               <p className="mt-1 font-sans">The timeline was left as it was.</p>
             </div>
@@ -360,7 +360,7 @@ function RebuildPanel({ status, anyRebuildNeeded, siteId, currentZone, onStart, 
 
           {status.recent.length > 0 && (
             <div>
-              <p className="text-xs font-semibold text-muted mb-1">Latest weeks</p>
+              <p className="text-xs font-bold text-accent-ink mb-1">Latest weeks</p>
               <ul className="text-xs divide-y divide-line border border-line rounded-2xl">
                 {status.recent.map((w) => (
                   <li key={w.week} className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5">
@@ -459,19 +459,31 @@ export default function BaselinePage({ siteId = 'civil', currentZone, onRebuilt 
   const data = baselines.data;
   const anyRebuildNeeded = !!data && (!!data.timeline_error || data.cameras.some((c) => c.rebuild_needed));
 
-  const siteTitle = currentZone ? `${currentZone.name} starting photos (baselines)` : 'Starting photos (baselines)';
-  const siteDesc = currentZone?.note
-    ? `${currentZone.note}. Progress is measured against each camera's baseline: 0% is how that camera first saw the site, and 100% means fully cleared or demolished. By default the baseline is the camera's first usable frame in the footage. Upload an image to use a different starting view instead.`
-    : "Progress is measured against each camera's baseline: 0% is how that camera first saw the site, and 100% means everything that was not cleared in the baseline is now cleared. By default the baseline is the camera's first usable frame in the footage. Upload an image to use a different starting view instead. If the image already shows cleared ground, enter how much, so later weeks start from that figure. After changing a baseline, rebuild the timeline.";
+  const siteTitle = currentZone ? `${currentZone.name} baselines` : 'Baselines';
 
   return (
     <div className="space-y-4">
+      {/* What a baseline is, in plain words */}
       <section aria-label="About baselines" className="bg-panel rounded-[20px] p-[22px]">
-        <h2 className="text-[13px] font-semibold text-muted">{siteTitle}</h2>
-        <p className="mt-1.5 text-lg font-bold text-ink">
-          0% is how each camera first saw the site. 100% means fully cleared or demolished.
+        <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
+          <h2 className="text-sm font-bold text-accent">{siteTitle}</h2>
+          {currentZone?.note && <p className="rounded-full bg-lavender/30 px-3 py-1 text-xs font-semibold text-accent-ink">{currentZone.note}</p>}
+        </div>
+        <p className="mt-1.5 text-lg font-bold text-ink">A baseline is the starting photo that every % is measured from.</p>
+
+        <p className="mt-2 text-sm leading-relaxed text-muted max-w-4xl">
+          Each camera&apos;s baseline counts as <b className="font-bold text-accent">0%</b>. Fully cleared or demolished counts as{' '}
+          <b className="font-bold text-positive-ink">100%</b>.
         </p>
-        <p className="text-xs text-muted mt-2 max-w-4xl">{siteDesc}</p>
+        <p className="mt-1 text-sm leading-relaxed text-muted max-w-4xl">
+          If a baseline photo is <b className="font-bold text-warn-ink">blocked, blurry or too dark</b>, upload an image below to use a different starting view
+          instead.
+        </p>
+        {!currentZone && (
+          <p className="mt-2 text-xs text-muted">
+            If the new photo already shows cleared ground, enter how much, so later weeks start from that figure. After changing a baseline, rebuild the timeline.
+          </p>
+        )}
       </section>
 
       {baselines.loading && (

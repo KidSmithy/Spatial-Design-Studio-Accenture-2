@@ -6,9 +6,14 @@ import { api, resolveBackendUrl } from '../api';
 // Huntington has one Blender earthworks model per dashboard week (M01..M11), served from the bucket at
 // models/huntington/weekN.glb (see scripts/export_huntington_glb.py).
 const WEEKS = 11;
-const MAX_GAUGE_DEPTH_M = 8;
-const GAUGE_TICKS = [0, 2, 4, 6, 8];
-const modelUrl = (week) => resolveBackendUrl(`/media/models/huntington/v7/week${week}.glb`);
+// Depth gauge geometry. The 0m -> scale scale is a fixed pixel height so tick labels and the
+// Avg/Max callouts can be positioned precisely and never collide with each other or the edges.
+const GAUGE_MIN_SCALE_M = 8;
+const GAUGE_TICK_STEP_M = 2;
+const GAUGE_PLOT_H = 96; // px
+const GAUGE_EDGE_PAD = 7; // px: half a label, keeps "0" and the floor tick inside the plot
+const GAUGE_CALLOUT_GAP = 17; // px: minimum vertical separation between the Avg and Max callouts
+const modelUrl = (week) => resolveBackendUrl(`/media/models/huntington/v8/week${week}.glb`);
 // The same fixed camera for every model, so both panes are framed identically and can be compared by eye.
 // All 11 models share one site footprint (42.4 x 43.4 m), centred here.
 const CAMERA_ORBIT = '35deg 65deg 95m';
@@ -46,71 +51,91 @@ const MATERIAL_TINTS = {
 function DepthGaugeHud({ depth }) {
   const avg = Math.max(0, Number(depth?.avg) || 0);
   const max = Math.max(0, Number(depth?.max) || 0);
-  const avgPct = Math.min(100, (avg / MAX_GAUGE_DEPTH_M) * 100);
-  const maxPct = Math.min(100, (max / MAX_GAUGE_DEPTH_M) * 100);
+
+  // Keep the familiar 0..8m scale, but grow it if a week ever digs deeper.
+  const scaleMax = Math.max(
+    GAUGE_MIN_SCALE_M,
+    Math.ceil(Math.max(avg, max) / GAUGE_TICK_STEP_M) * GAUGE_TICK_STEP_M,
+  );
+  const pct = (m) => Math.min(100, Math.max(0, (m / scaleMax) * 100));
+  const tickTop = (percent) =>
+    GAUGE_EDGE_PAD + (percent / 100) * (GAUGE_PLOT_H - 2 * GAUGE_EDGE_PAD);
+
+  const avgPct = pct(avg);
+  const maxPct = pct(max);
+
+  // Adjacent weeks are often within a few centimetres of each other, so nudge the two
+  // callouts apart instead of hiding Max whenever it nearly matches Avg.
+  let avgTop = tickTop(avgPct);
+  let maxTop = tickTop(maxPct);
+  if (avg > 0 && max > 0 && maxTop - avgTop < GAUGE_CALLOUT_GAP) {
+    const mid = (avgTop + maxTop) / 2;
+    avgTop = Math.min(Math.max(0, mid - GAUGE_CALLOUT_GAP / 2), GAUGE_PLOT_H - GAUGE_CALLOUT_GAP);
+    maxTop = avgTop + GAUGE_CALLOUT_GAP;
+  }
+
+  const ticks = [];
+  for (let m = 0; m <= scaleMax; m += GAUGE_TICK_STEP_M) ticks.push(m);
 
   return (
     <div
-      aria-label={`Excavation depth gauge: average ${avg.toFixed(1)} meters, max ${max.toFixed(1)} meters below grade`}
-      className="absolute bottom-2 left-2 bg-ink/85 text-white rounded-md px-2 py-1.5 border border-white/10 shadow-sm pointer-events-none select-none font-mono"
+      aria-label={
+        max === 0
+          ? 'Excavation depth gauge: at grade, 0 meters'
+          : `Excavation depth gauge: average ${avg.toFixed(1)} meters, maximum ${max.toFixed(1)} meters below grade`
+      }
+      className="absolute bottom-2 left-2 rounded-2xl bg-ink/85 px-2.5 py-2 border border-white/10 shadow-sm text-white pointer-events-none select-none"
     >
-      <div className="text-[8px] uppercase tracking-wider text-white/60 mb-1">Depth (m)</div>
-      <div className="flex items-stretch gap-1.5">
-        {/* Vertical 0m -> -8m scale bar */}
-        <div className="relative w-2 h-24 rounded-full bg-white/15 overflow-hidden">
+      <div className="text-xs leading-none text-white/75">Depth (m)</div>
+
+      <div className="mt-1.5 flex items-start gap-2">
+        {/* 0m -> scale bar: solid amber to Avg, faint amber out to Max */}
+        <div
+          className="relative w-2 shrink-0 overflow-hidden rounded-full bg-white/15"
+          style={{ height: GAUGE_PLOT_H }}
+        >
           {max > 0 && (
-            <div
-              className="absolute top-0 inset-x-0 bg-amber-400/45"
-              style={{ height: `${maxPct}%` }}
-            />
+            <div className="absolute inset-x-0 top-0 bg-amber-400/40" style={{ height: `${maxPct}%` }} />
           )}
           {avg > 0 && (
-            <div
-              className="absolute top-0 inset-x-0 bg-amber-400"
-              style={{ height: `${avgPct}%` }}
-            />
+            <div className="absolute inset-x-0 top-0 bg-amber-400" style={{ height: `${avgPct}%` }} />
           )}
         </div>
 
-        {/* Tick labels + live depth arrows */}
-        <div className="relative h-24 w-20 text-[9px] leading-none">
-          {GAUGE_TICKS.map((m) => (
+        {/* Ticks on the left, value callouts on the right; both share one plotting column */}
+        <div className="relative w-[88px] shrink-0" style={{ height: GAUGE_PLOT_H }}>
+          {ticks.map((m) => (
             <span
               key={m}
-              className="absolute left-0 -translate-y-1/2 text-white/55"
-              style={{ top: `${(m / MAX_GAUGE_DEPTH_M) * 100}%` }}
+              className="absolute left-0 -translate-y-1/2 text-xs leading-none tabular-nums text-white/55"
+              style={{ top: tickTop(pct(m)) }}
             >
-              {m === 0 ? '0m' : `-${m}m`}
+              {m === 0 ? '0' : `-${m}`}
             </span>
           ))}
           {avg > 0 && (
             <span
-              className="absolute right-0 -translate-y-1/2 text-amber-300 font-semibold whitespace-nowrap"
-              style={{ top: `${avgPct}%` }}
+              className="absolute right-0 flex -translate-y-1/2 items-center gap-1 whitespace-nowrap text-xs font-semibold leading-none tabular-nums text-amber-300"
+              style={{ top: avgTop }}
             >
-              ◀ {avg.toFixed(1)}m
+              <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+              Avg -{avg.toFixed(1)}
             </span>
           )}
-          {max > 0 && Math.abs(maxPct - avgPct) >= 14 && (
+          {max > 0 && (
             <span
-              className="absolute right-0 -translate-y-1/2 text-orange-300 whitespace-nowrap"
-              style={{ top: `${maxPct}%` }}
+              className="absolute right-0 flex -translate-y-1/2 items-center gap-1 whitespace-nowrap text-xs leading-none tabular-nums text-orange-300"
+              style={{ top: maxTop }}
             >
-              ▾ {max.toFixed(1)}m
+              <span className="h-1.5 w-1.5 rounded-full bg-orange-300" />
+              Max -{max.toFixed(1)}
             </span>
           )}
         </div>
       </div>
 
-      <div className="mt-1.5 pt-1 border-t border-white/10 text-[9px] leading-tight space-y-0.5">
-        {max === 0 ? (
-          <div className="text-white/80">Grade · 0.0m</div>
-        ) : (
-          <>
-            <div className="text-amber-300">◀ Avg -{avg.toFixed(1)}m</div>
-            <div className="text-orange-300">▾ Max -{max.toFixed(1)}m</div>
-          </>
-        )}
+      <div className="mt-1.5 border-t border-white/10 pt-1 text-xs leading-none text-white/50">
+        {max === 0 ? 'At grade, 0.0m' : 'below grade'}
       </div>
     </div>
   );
@@ -149,7 +174,7 @@ function StagePane({ week, label, date, depth }) {
   }, [el, shownWeek]);
 
   return (
-    <div className="relative aspect-video rounded-lg overflow-hidden bg-canvas border border-line">
+    <div className="relative aspect-video rounded-xl overflow-hidden bg-canvas border border-line">
       <model-viewer
         ref={setEl}
         src={modelUrl(shownWeek)}
@@ -168,7 +193,7 @@ function StagePane({ week, label, date, depth }) {
           <div
             slot="hotspot-pit-depth"
             data-position={`-17.2m ${(-avgDepth).toFixed(2)}m -19.1m`}
-            className="bg-ink/85 text-amber-300 text-[9px] leading-none font-mono px-1.5 py-0.5 rounded border border-amber-400/50 whitespace-nowrap pointer-events-none select-none shadow-sm"
+            className="bg-ink/85 text-amber-300 text-xs leading-none px-1.5 py-0.5 rounded-full border border-amber-400/50 whitespace-nowrap pointer-events-none select-none shadow-sm"
           >
             {maxDepth === 0
               ? '0.0m (Grade)'
@@ -176,20 +201,20 @@ function StagePane({ week, label, date, depth }) {
           </div>
         )}
       </model-viewer>
-      <span className="absolute top-2 left-2 bg-ink/80 text-white text-[10px] font-mono px-2 py-0.5 rounded pointer-events-none">
-        {label}{date ? ` · ${date}` : ''} · Model M{String(shownWeek).padStart(2, '0')} of {WEEKS}
+      <span className="absolute top-2 left-2 bg-ink/80 text-white text-xs px-2 py-0.5 rounded-full pointer-events-none">
+        {label}{date ? `, ${date}` : ''}, Model M{String(shownWeek).padStart(2, '0')} of {WEEKS}
       </span>
-      <span className="absolute top-2 right-2 bg-accent/90 text-white text-[10px] font-mono px-2 py-0.5 rounded font-bold pointer-events-none">
+      <span className="absolute top-2 right-2 bg-accent/90 text-white text-xs px-2 py-0.5 rounded-full font-bold pointer-events-none">
         Optical estimate
       </span>
       <DepthGaugeHud depth={depth} />
       {status === 'loading' && (
-        <div role="status" className="absolute inset-0 flex items-center justify-center text-xs font-mono text-muted pointer-events-none">
+        <div role="status" className="absolute inset-0 flex items-center justify-center text-xs text-muted pointer-events-none">
           Loading model…
         </div>
       )}
       {status === 'error' && (
-        <div role="alert" className="absolute inset-0 flex items-center justify-center text-xs font-mono text-muted bg-canvas">
+        <div role="alert" className="absolute inset-0 flex items-center justify-center text-xs text-muted bg-canvas">
           Model unavailable
         </div>
       )}
@@ -245,9 +270,9 @@ export default function HuntingtonStageViewer({ milestoneDate, milestoneWeek, mi
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Box className="w-4 h-4 text-accent" />
-          <h3 className="text-xs font-mono font-semibold text-ink uppercase tracking-wider">Earthworks Stage Model</h3>
+          <h3 className="text-sm font-bold text-ink">Earthworks Stage Model</h3>
         </div>
-        <span className="text-[11px] font-mono text-muted">
+        <span className="text-xs text-muted">
           Drag to rotate, scroll to zoom. Interior pole marks 2m depth ticks; use the 3D Model viewer below to inspect Monthly Cut / Fill.
         </span>
       </div>
@@ -259,7 +284,7 @@ export default function HuntingtonStageViewer({ milestoneDate, milestoneWeek, mi
         <StagePane week={activeWeek} label={`Week ${milestoneWeek ?? '?'}`} date={milestoneDate} depth={weekDepths[activeWeek]} />
       </div>
 
-      <p className="text-[11px] font-mono text-muted">
+      <p className="text-xs text-muted">
         Optical depth estimate anchored to retaining-wall geometry, with no LiDAR. Volumes carry the confidence band shown in the volumetrics panel.
       </p>
     </section>

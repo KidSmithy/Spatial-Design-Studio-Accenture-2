@@ -73,3 +73,7 @@ sites_names_backup.json
 
 # Unused Blender render previews (not referenced by the frontend)
 frontend/public/model-renders/
+
+# Huntington strata-layer week images (large generated textures; regenerate with
+# scripts/huntington/generate_v7_sculpted_series.py and serve from GCS)
+frontend/public/strata-layers/huntington/*.jpg

@@ -206,10 +206,10 @@ const CLAIM_ZONES = ['civil', 'spidle', 'cambridge', 'huntington'];
         )}
       </main>
 
-      <footer className="border-t border-line bg-canvas px-6 py-4 text-xs text-muted font-mono flex flex-wrap justify-between items-center gap-2">
+      <footer className="border-t border-line bg-canvas px-6 py-4 text-xs text-muted flex flex-wrap justify-between items-center gap-2">
         <div className="flex items-center gap-2">
           <span className="w-2 h-2 rounded-full bg-accent"></span>
-          <span>Spatial Design Studio • Lead Resident Technical Officer (RTO) Synthesis Platform</span>
+          <span>Spatial Design Studio, Lead Resident Technical Officer (RTO) Synthesis Platform</span>
         </div>
         <div className="flex items-center gap-4">
           <span>Site: {currentZone.name}</span>

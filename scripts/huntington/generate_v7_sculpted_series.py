@@ -53,7 +53,64 @@ def _trim_vertex_mask(mask: np.ndarray, vis_z0: np.ndarray | None, border: int =
     return out
 
 
-def generate_v7_series() -> Path:
+def _backproject_masked_dem(
+    depth_m: np.ndarray,
+    rays,
+    site_w: float,
+    site_l: float,
+    exclude_mask: np.ndarray | None = None,
+) -> tuple[np.ndarray, int]:
+    """
+    Back-projects MoGe-2 calibrated depth onto the (NY, NX) site grid while strictly
+    excluding non-soil object pixels BEFORE projection, then spatially inpainting any
+    empty DEM cells purely from surrounding unmasked cells of the SAME week.
+    """
+    d_in = depth_m.astype(np.float32).copy()
+    if exclude_mask is not None:
+        d_in[exclude_mask] = np.nan
+
+    dwx, dwy, dwz, C = rays
+    d = d_in[::2, ::2]
+    rx, ry, rz = dwx[::2, ::2], dwy[::2, ::2], dwz[::2, ::2]
+    valid = np.isfinite(d) & (d > 2.0) & (d < 160.0)
+    Xw = C[0] + d * rx
+    Yw = C[1] + d * ry
+    Zw = C[2] + d * rz
+
+    hw, hl = site_w / 2.0, site_l / 2.0
+    nx, ny = prep.NX, prep.NY
+    in_site = valid & (Xw >= -hw) & (Xw <= hw) & (Yw >= -hl) & (Yw <= hl) & (Zw >= -14.0) & (Zw <= 8.0)
+
+    ix = np.clip(((Xw[in_site] + hw) / site_w * (nx - 1)).round().astype(np.int32), 0, nx - 1)
+    iy = np.clip(((Yw[in_site] + hl) / site_l * (ny - 1)).round().astype(np.int32), 0, ny - 1)
+    zv = Zw[in_site].astype(np.float64)
+
+    flat_idx = iy * nx + ix
+    sums = np.bincount(flat_idx, weights=zv, minlength=ny * nx)
+    cnts = np.bincount(flat_idx, minlength=ny * nx)
+
+    dem = np.full(ny * nx, np.nan, dtype=np.float32)
+    has = cnts > 0
+    dem[has] = (sums[has] / cnts[has]).astype(np.float32)
+    dem = dem.reshape(ny, nx)
+
+    miss = (~np.isfinite(dem)).astype(np.uint8)
+    n_miss = int(miss.sum())
+    if n_miss > 0:
+        fill_val = float(np.nanmedian(dem)) if np.any(np.isfinite(dem)) else 0.0
+        dem_inp = cv2.inpaint(
+            np.where(np.isfinite(dem), dem, fill_val).astype(np.float32),
+            miss * 255,
+            5,
+            cv2.INPAINT_TELEA,
+        )
+        # Light 3x3 smoothing strictly on the spatially inpainted cells so seams blend cleanly
+        dem_smooth = cv2.GaussianBlur(dem_inp, (3, 3), 0.8)
+        dem = np.where(miss > 0, dem_smooth, dem_inp)
+    return dem, n_miss
+
+
+def generate_v7_series(nonsoil_mask_dir: Path | None = None) -> Path:
     cal = json.loads(prep.CAL_JSON.read_text(encoding="utf-8"))
     anchors = json.loads(ANCHORS_JSON.read_text(encoding="utf-8"))
     manifest = json.loads((HF_DIR / "milestones_manifest.json").read_text(encoding="utf-8"))
@@ -70,14 +127,36 @@ def generate_v7_series() -> Path:
     y_ring = d_plane.ravel()[ring_sub].astype(np.float64)
 
     raw_dems: dict[str, np.ndarray] = {}
+    masked_stats: dict[str, dict] = {}
     for m_idx in range(1, 12):
         code = f"M{m_idx:02d}"
         m2_raw = np.load(RAW_2026_DIR / f"{code}_sota2026.npz")["moge2_depth"].astype(np.float32)
+
+        excl_mask = None
+        if nonsoil_mask_dir is not None and m_idx >= 6:
+            mp = nonsoil_mask_dir / f"{code}_nonsoil_depth_mask.png"
+            if mp.exists():
+                m_u8 = cv2.imread(str(mp), cv2.IMREAD_GRAYSCALE)
+                if m_u8 is not None and m_u8.shape == m2_raw.shape:
+                    excl_mask = m_u8 > 127
+
         xm = m2_raw.ravel()[ring_sub].astype(np.float64)
         okm = np.isfinite(xm) & (xm > 0.5) & (xm < 250.0)
+        if excl_mask is not None:
+            okm &= (~excl_mask.ravel()[ring_sub])
         am, bm, _ = prep.robust_affine_fit(xm[okm], y_ring[okm])
         m2_cal = np.clip(am * m2_raw + bm, 1.0, 200.0)
-        raw_dems[code] = prep.backproject_to_dem(m2_cal, rays, site_w, site_l)
+
+        if excl_mask is not None:
+            dem, n_miss = _backproject_masked_dem(m2_cal, rays, site_w, site_l, exclude_mask=excl_mask)
+            raw_dems[code] = dem
+            masked_stats[code] = {
+                "mask_px_pct": round(100.0 * float(excl_mask.mean()), 2),
+                "dem_cells_inpainted": n_miss,
+            }
+            print(f"  [v8 mask] {code}: excluded {masked_stats[code]['mask_px_pct']:.1f}% depth px -> inpainted {n_miss} DEM cells")
+        else:
+            raw_dems[code] = prep.backproject_to_dem(m2_cal, rays, site_w, site_l)
 
     nx, ny = prep.NX, prep.NY
     hw, hl = site_w / 2.0, site_l / 2.0
@@ -180,10 +259,11 @@ def generate_v7_series() -> Path:
         Z_prev = Z_cur
 
     meta = {
-        "version": "v7_sculpted_1.35x",
+        "version": "v8_nonsoil_clean_1.35x" if nonsoil_mask_dir is not None else "v7_sculpted_1.35x",
         "orientation": "north_up_row0_is_north",
         "relief_gain": RELIEF_GAIN,
         "min_z_clamp": MIN_Z_CLAMP,
+        "nonsoil_masked": masked_stats,
         "milestones": summary,
     }
     np.savez_compressed(
@@ -191,9 +271,19 @@ def generate_v7_series() -> Path:
         **out_arrays,
         meta_json=np.array(json.dumps(meta)),
     )
-    print(f"\nWrote deterministic v7 sculpted series: {OUT_NPZ} ({OUT_NPZ.stat().st_size / 1024:.1f} KB)")
+    print(f"\nWrote deterministic {meta['version']} sculpted series: {OUT_NPZ} ({OUT_NPZ.stat().st_size / 1024:.1f} KB)")
     return OUT_NPZ
 
 
 if __name__ == "__main__":
-    generate_v7_series()
+    import argparse
+
+    ap = argparse.ArgumentParser()
+    ap.add_argument(
+        "--nonsoil-mask-dir",
+        type=Path,
+        default=None,
+        help="Optional directory containing M06..M11_nonsoil_depth_mask.png for v8 clean back-projection",
+    )
+    args = ap.parse_args()
+    generate_v7_series(nonsoil_mask_dir=args.nonsoil_mask_dir)

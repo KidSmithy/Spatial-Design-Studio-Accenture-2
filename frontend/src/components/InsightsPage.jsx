@@ -61,7 +61,7 @@ function useRequest(url) {
 
 function Chip({ children, className = '' }) {
   return (
-    <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded border uppercase tracking-wide ${className}`}>
+    <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${className}`}>
       {children}
     </span>
   );
@@ -70,9 +70,9 @@ function Chip({ children, className = '' }) {
 function Stat({ label, value, sub, tone = 'text-ink' }) {
   return (
     <div className="bg-panel border border-line rounded-xl p-4">
-      <p className="text-[11px] font-medium text-muted uppercase tracking-wider">{label}</p>
+      <p className="text-xs font-medium text-muted">{label}</p>
       <p className={`text-2xl font-bold mt-1 ${tone}`}>{value}</p>
-      {sub && <p className="text-[11px] text-muted mt-1 font-mono">{sub}</p>}
+      {sub && <p className="text-xs text-muted mt-1">{sub}</p>}
     </div>
   );
 }
@@ -122,14 +122,14 @@ function Narrative({ state, onRegenerate, isDemolition = false }) {
       <div className="flex items-center justify-between gap-3 pb-3 border-b border-line">
         <div className="flex items-center gap-2.5">
           <FileText className="w-4 h-4 text-ink/70" />
-          <h2 className="text-sm font-semibold tracking-wide uppercase text-ink">
+          <h2 className="text-sm font-semibold text-ink">
             RTO Period Synthesis & Site Progress Verification
           </h2>
         </div>
         {state.data && (
           <button
             onClick={onRegenerate}
-            className="flex items-center gap-1.5 text-xs font-mono text-muted hover:text-ink transition"
+            className="flex items-center gap-1.5 text-xs text-muted hover:text-ink transition"
             title="Re-run synthesis from the stored measurements"
           >
             <RefreshCw className="w-3.5 h-3.5" /> Re-run synthesis
@@ -143,7 +143,7 @@ function Narrative({ state, onRegenerate, isDemolition = false }) {
           <div className="h-3 bg-line rounded w-full" />
           <div className="h-3 bg-line rounded w-11/12" />
           <div className="h-3 bg-line rounded w-2/3" />
-          <p className="text-xs text-muted font-mono pt-1">Synthesizing briefing from recorded measurements… about 15 s the first time.</p>
+          <p className="text-xs text-muted pt-1">Synthesizing briefing from recorded measurements… about 15 s the first time.</p>
         </div>
       )}
 
@@ -158,7 +158,7 @@ function Narrative({ state, onRegenerate, isDemolition = false }) {
           {/* Section 1: Progress Delta */}
           {progressDeltaItems.length > 0 && (
             <div className="pt-2 border-t border-line/60">
-              <p className="text-[11px] font-mono font-semibold text-accent uppercase tracking-wider mb-2 flex items-center gap-1.5">
+              <p className="text-xs font-semibold text-accent mb-2 flex items-center gap-1.5">
                 <TrendingUp className="w-3.5 h-3.5" /> Progress Delta
               </p>
               <ul className="list-disc pl-5 space-y-1.5 text-ink/90 font-medium">
@@ -172,7 +172,7 @@ function Narrative({ state, onRegenerate, isDemolition = false }) {
           {/* Section 2: What was cleared from the site */}
           {clearedSiteItems.length > 0 && (
             <div className="pt-2 border-t border-line/60">
-              <p className="text-[11px] font-mono font-semibold text-ink uppercase tracking-wider mb-2 flex items-center gap-1.5">
+              <p className="text-sm font-bold text-ink mb-2 flex items-center gap-1.5">
                 <Building2 className="w-3.5 h-3.5" />
                 {isDemolition ? 'What was cleared & demolished on site' : 'What was cleared from the site'}
               </p>
@@ -203,12 +203,12 @@ function TrendChart({ series, events }) {
 
   return (
     <section aria-label="Progress trend" className="bg-panel border border-line rounded-xl p-4">
-      <p className="text-sm font-semibold mb-1">Progress since baseline in this period</p>
+      <p className="text-sm font-semibold mb-1">Progress since Baseline in this period</p>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label="Progress percent at each weekly milestone">
         {[0, 50, 100].map((v) => (
           <g key={v}>
             <line x1={PX} x2={W - PX} y1={y(v)} y2={y(v)} stroke="#E2E0D8" strokeDasharray="3 4" />
-            <text x={PX - 28} y={y(v) + 3} textAnchor="end" fontSize="11" fill="#78756E" fontFamily="monospace">{v}%</text>
+            <text x={PX - 28} y={y(v) + 3} textAnchor="end" fontSize="11" fill="#78756E">{v}%</text>
           </g>
         ))}
         {n > 1 && <path d={path} fill="none" stroke="#C85A32" strokeWidth="2" />}
@@ -222,10 +222,10 @@ function TrendChart({ series, events }) {
               stroke="#C85A32"
               strokeWidth="2"
             />
-            <text x={x(i)} y={y(p.clearance_percent) - 10} textAnchor="middle" fontSize="12" fontWeight="700" fill="#1F1E1B" fontFamily="monospace">
+            <text x={x(i)} y={y(p.clearance_percent) - 10} textAnchor="middle" fontSize="12" fontWeight="700" fill="#1F1E1B">
               {p.clearance_percent}%
             </text>
-            <text x={x(i)} y={H - 4} textAnchor="middle" fontSize="11" fill="#78756E" fontFamily="monospace">
+            <text x={x(i)} y={H - 4} textAnchor="middle" fontSize="11" fill="#78756E">
               {p.date.slice(5)}
             </text>
           </g>
@@ -243,7 +243,7 @@ function TrendChart({ series, events }) {
         ))}
       </svg>
       {series.some((p) => !p.in_period) && (
-        <p className="text-[11px] text-muted font-mono">Hollow point: the milestone just before the period, for comparison.</p>
+        <p className="text-xs text-muted">Hollow point: the milestone just before the period, for comparison.</p>
       )}
     </section>
   );
@@ -269,17 +269,17 @@ function EventCard({ event, onOpenCameras, compareLabel, milestone }) {
           <Icon className="w-5 h-5 text-accent mt-0.5 shrink-0" />
           <div>
             <h3 className="text-sm font-semibold text-ink">{event.title}</h3>
-            <p className="text-[11px] text-muted font-mono">
-              {event.date} • week {event.week}
+            <p className="text-xs text-muted">
+              {event.date}, week {event.week}
             </p>
           </div>
         </div>
-        <Chip className="bg-canvas text-muted border-line">{style.label}</Chip>
+        <Chip className="bg-lavender/30 text-accent-ink border-lavender">{style.label}</Chip>
       </div>
 
       {event.detail && (
         <div className="text-sm text-ink/90">
-          <p className="text-[11px] font-medium text-muted uppercase tracking-wider mb-0.5">Arbiter Record</p>
+          <p className="text-xs font-medium text-muted mb-0.5">Arbiter Record</p>
           <p className="leading-relaxed">{event.detail}</p>
         </div>
       )}
@@ -287,18 +287,18 @@ function EventCard({ event, onOpenCameras, compareLabel, milestone }) {
       <div className={`grid ${totalCards > 1 ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'} gap-4`}>
         {frames.map((f) => (
           <figure key={f.camera_id} className="space-y-1.5">
-            <div className="relative aspect-video rounded-lg overflow-hidden bg-ink">
+            <div className="relative aspect-video rounded-xl overflow-hidden bg-ink">
               <ClipPlayer date={event.date} cameraId={f.camera_id} poster={f.frame_url} label={f.camera_label} />
-              <span className="absolute top-2 left-2 bg-ink/80 text-white text-[10px] font-mono px-2 py-0.5 rounded pointer-events-none">
-                {f.camera_label} • {showTimestamp(f.timestamp).slice(11)}
+              <span className="absolute top-2 left-2 bg-ink/80 text-white text-xs px-2 py-0.5 rounded-full pointer-events-none">
+                {f.camera_label}, {showTimestamp(f.timestamp).slice(11)}
               </span>
             </div>
-            <figcaption className="text-[11px] text-muted leading-snug space-y-1">
+            <figcaption className="text-xs text-muted leading-snug space-y-1">
               <p>
                 <span className={f.included ? 'text-positive font-semibold' : 'text-warn font-semibold'}>
                   {f.included ? 'Counted' : 'Left out'}
                 </span>
-                {f.clearance_percent != null ? ` • progress ${f.clearance_percent}%` : ''}
+                {f.clearance_percent != null ? `, progress ${f.clearance_percent}%` : ''}
                 {f.evidence ? ` — ${f.evidence}` : ''}
               </p>
               {f.comparison && <p><span className="font-semibold text-ink">Compared with {compareLabel}:</span> {f.comparison}</p>}
@@ -311,26 +311,22 @@ function EventCard({ event, onOpenCameras, compareLabel, milestone }) {
 
         {offlineCameras.map((c) => (
           <figure key={c.camera_id} className="space-y-1.5">
-            <div className="relative aspect-video rounded-lg overflow-hidden bg-ink">
+            <div className="relative aspect-video rounded-xl overflow-hidden bg-ink">
               <CameraOfflinePlaceholder
                 cameraLabel={c.camera_label}
                 date={event.date}
-                detail={c.exclusion_detail}
               />
-              <span className="absolute top-2 left-2 bg-ink/80 text-white text-[10px] font-mono px-2 py-0.5 rounded pointer-events-none">
+              <span className="absolute top-2 left-2 bg-ink/80 text-white text-xs px-2 py-0.5 rounded-full pointer-events-none">
                 {c.camera_label}
               </span>
             </div>
-            <figcaption className="text-[11px] text-muted leading-snug space-y-1">
+            <figcaption className="text-xs text-muted leading-snug space-y-1">
               <p>
-                <span className="text-critical font-semibold uppercase font-mono">
+                <span className="text-critical font-semibold">
                   CAMERA OFFLINE
                 </span>
-                <span className="text-muted font-mono"> • excluded from clearance</span>
+                <span className="text-muted">, excluded from clearance</span>
               </p>
-              {c.exclusion_detail && (
-                <p className="text-[10px] text-muted font-mono">{c.exclusion_detail}</p>
-              )}
             </figcaption>
           </figure>
         ))}
@@ -339,7 +335,7 @@ function EventCard({ event, onOpenCameras, compareLabel, milestone }) {
       <div className="flex flex-wrap gap-2 pt-1">
         <button
           onClick={() => onOpenCameras(event.date)}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-canvas border border-line text-xs font-medium hover:bg-line transition"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-canvas border border-line text-xs font-medium hover:bg-line transition"
         >
           <Camera className="w-3.5 h-3.5" /> Investigate this date
         </button>
@@ -385,7 +381,7 @@ export default function InsightsPage({ timeline, selectedDate, onSelectDate, onO
   const narrative = useRequest(query ? `/api/insights/narrative?${query}${forceRefresh}` : null);
 
   if (timeline.loading) {
-    return <div className="bg-panel border border-line rounded-xl p-6 text-sm text-muted font-mono">Loading timeline…</div>;
+    return <div className="bg-panel border border-line rounded-xl p-6 text-sm text-muted">Loading timeline…</div>;
   }
   if (timeline.error) return <ErrorBox title="Timeline unavailable" error={timeline.error} />;
 
@@ -396,7 +392,7 @@ export default function InsightsPage({ timeline, selectedDate, onSelectDate, onO
   return (
     <div className="space-y-6">
       <section aria-label="Choose a period" className="bg-panel border border-line rounded-xl p-4 flex flex-wrap items-center gap-4">
-        <div role="group" aria-label="Period type" className="flex p-1 rounded-lg bg-canvas border border-line text-sm">
+        <div role="group" aria-label="Period type" className="flex p-1 rounded-xl bg-canvas border border-line text-sm">
           {[
             ['week', 'Week'],
             ['month', 'Month'],
@@ -418,7 +414,7 @@ export default function InsightsPage({ timeline, selectedDate, onSelectDate, onO
               onClick={() => onSelectDate(dates[weekIndex - 1])}
               disabled={weekIndex <= 0}
               aria-label="Previous week"
-              className="p-1.5 rounded-lg border border-line bg-canvas hover:bg-line disabled:opacity-40"
+              className="p-1.5 rounded-xl border border-line bg-canvas hover:bg-line disabled:opacity-40"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -426,11 +422,11 @@ export default function InsightsPage({ timeline, selectedDate, onSelectDate, onO
               aria-label="Week"
               value={weekDate}
               onChange={(e) => onSelectDate(e.target.value)}
-              className="px-3 py-1.5 rounded-lg border border-line bg-canvas text-sm font-mono"
+              className="px-3 py-1.5 rounded-xl border border-line bg-canvas text-sm"
             >
               {milestones.map((m) => (
                 <option key={m.date} value={m.date}>
-                  Week {m.week} · {m.date}
+                  Week {m.week}, {m.date}
                 </option>
               ))}
             </select>
@@ -438,7 +434,7 @@ export default function InsightsPage({ timeline, selectedDate, onSelectDate, onO
               onClick={() => onSelectDate(dates[weekIndex + 1])}
               disabled={weekIndex >= dates.length - 1}
               aria-label="Next week"
-              className="p-1.5 rounded-lg border border-line bg-canvas hover:bg-line disabled:opacity-40"
+              className="p-1.5 rounded-xl border border-line bg-canvas hover:bg-line disabled:opacity-40"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -448,7 +444,7 @@ export default function InsightsPage({ timeline, selectedDate, onSelectDate, onO
             aria-label="Month"
             value={month}
             onChange={(e) => onSelectDate(monthEndDate(e.target.value))}
-            className="px-3 py-1.5 rounded-lg border border-line bg-canvas text-sm font-mono"
+            className="px-3 py-1.5 rounded-xl border border-line bg-canvas text-sm"
           >
             {months.map((m) => (
               <option key={m} value={m}>
@@ -458,14 +454,14 @@ export default function InsightsPage({ timeline, selectedDate, onSelectDate, onO
           </select>
         )}
 
-        <p className="text-xs text-muted font-mono ml-auto">
-          {data ? `${data.label} • ${data.stats.milestones} weekly milestone${data.stats.milestones === 1 ? '' : 's'}` : ''}
+        <p className="text-xs text-muted ml-auto">
+          {data ? `${data.label}, ${data.stats.milestones} weekly milestone${data.stats.milestones === 1 ? '' : 's'}` : ''}
         </p>
       </section>
 
       {insights.error && <ErrorBox title="Insights unavailable" error={insights.error} />}
       {insights.loading && (
-        <div role="status" className="bg-panel border border-line rounded-xl p-6 text-sm text-muted font-mono">
+        <div role="status" className="bg-panel border border-line rounded-xl p-6 text-sm text-muted">
           Loading insights…
         </div>
       )}

@@ -13,7 +13,7 @@ export default function VelocityCurve({ state, selectedDate, onSelectDate }) {
 
   if (state.loading) {
     return (
-      <section aria-label="Clearance Velocity Curve" className="bg-panel border border-line rounded-xl p-5 text-sm text-muted font-mono">
+      <section aria-label="Clearance Velocity Curve" className="bg-panel border border-line rounded-xl p-5 text-sm text-muted">
         Loading timeline…
       </section>
     );
@@ -73,7 +73,7 @@ export default function VelocityCurve({ state, selectedDate, onSelectDate }) {
             {total_weeks} weekly milestones. The line is the equal-weight mean of the cameras that counted; dots are each camera's own reading.
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-3 text-xs font-mono">
+        <div className="flex flex-wrap items-center gap-3 text-xs">
           <span className="flex items-center gap-1.5 text-accent">
             <span className="w-3 h-0.5 bg-accent inline-block"></span> Mean
           </span>
@@ -88,7 +88,7 @@ export default function VelocityCurve({ state, selectedDate, onSelectDate }) {
         </div>
       </div>
 
-      <div className="relative w-full h-52 bg-canvas rounded-lg p-2 border border-line select-none">
+      <div className="relative w-full h-52 bg-canvas rounded-xl p-2 border border-line select-none">
         <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-full overflow-visible" preserveAspectRatio="none">
           <defs>
             <linearGradient id="curveGradient" x1="0" y1="0" x2="0" y2="1">
@@ -100,7 +100,7 @@ export default function VelocityCurve({ state, selectedDate, onSelectDate }) {
           {[0, 25, 50, 75, 100].map((pct) => (
             <g key={pct}>
               <line x1={PX} y1={yAt(pct)} x2={W - PX} y2={yAt(pct)} stroke="#E2E0D8" strokeWidth="0.75" strokeDasharray="4 4" strokeOpacity="0.6" />
-              <text x={PX - 8} y={yAt(pct) + 3} fill="#78756E" fontSize="9" fontFamily="monospace" textAnchor="end">{pct}%</text>
+              <text x={PX - 8} y={yAt(pct) + 3} fill="#78756E" fontSize="9" textAnchor="end">{pct}%</text>
             </g>
           ))}
 
@@ -110,7 +110,7 @@ export default function VelocityCurve({ state, selectedDate, onSelectDate }) {
             return (
               <g key={`${b.cam.id}-${b.from}`}>
                 <rect x={x0} y={PY} width={x1 - x0} height={plotH} fill={b.cam.color} fillOpacity="0.08" stroke={b.cam.color} strokeOpacity="0.35" strokeWidth="1" />
-                <text x={(x0 + x1) / 2} y={PY + 12 + b.ci * 11} fill={b.cam.color} fontSize="9" fontFamily="monospace" textAnchor="middle">
+                <text x={(x0 + x1) / 2} y={PY + 12 + b.ci * 11} fill={b.cam.color} fontSize="9" textAnchor="middle">
                   {b.cam.label}: camera offline
                 </text>
               </g>
@@ -158,11 +158,11 @@ export default function VelocityCurve({ state, selectedDate, onSelectDate }) {
           const flip = leftPct > 60;
           return (
             <div
-              className="absolute top-2 z-10 bg-panel border border-line rounded-lg p-3 text-sm shadow-xl min-w-[220px] pointer-events-none"
+              className="absolute top-2 z-10 bg-panel border border-line rounded-xl p-3 text-sm shadow-xl min-w-[220px] pointer-events-none"
               style={{ left: `${leftPct}%`, transform: flip ? 'translateX(calc(-100% - 14px))' : 'translateX(14px)' }}
             >
-              <div className="flex items-center gap-1 font-bold text-ink font-mono text-xs border-b border-line pb-1.5 mb-1.5">
-                <Calendar className="w-3 h-3 text-accent" /> Week {current.week} · {current.date}
+              <div className="flex items-center gap-1 font-bold text-ink text-xs border-b border-line pb-1.5 mb-1.5">
+                <Calendar className="w-3 h-3 text-accent" /> Week {current.week}, {current.date}
               </div>
               <div className="flex items-baseline justify-between gap-3">
                 <span className="text-muted">Progress</span>
@@ -191,7 +191,7 @@ export default function VelocityCurve({ state, selectedDate, onSelectDate }) {
         })()}
       </div>
 
-      <div className="flex justify-between text-[11px] text-muted font-mono mt-2.5 px-2">
+      <div className="flex justify-between text-xs text-muted mt-2.5 px-2">
         <span>W{first.week} {first.date}</span>
         <span>W{mid.week} {mid.date}</span>
         <span>W{last.week} {last.date}</span>

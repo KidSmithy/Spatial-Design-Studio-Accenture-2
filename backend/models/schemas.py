@@ -336,6 +336,34 @@ class InsightsResponse(BaseModel):
     compare: str = "week"
 
 
+class CameraBriefingCamera(BaseModel):
+    """One camera's note for a camera-briefing side, including unavailable cameras."""
+    camera_id: str
+    camera_label: str
+    available: bool = Field(description="False when the camera had no usable footage for this check")
+    note: str = Field(description="The raw observation used to build the combined note")
+
+
+class CameraBriefingSide(BaseModel):
+    """The combined and per-camera notes for one side of the Week/Month comparison."""
+    week: int
+    date: str
+    combined: Optional[str] = Field(None, description="One AI-merged note covering every available camera, or null if generation failed")
+    cameras: List[CameraBriefingCamera] = Field(default_factory=list)
+
+
+class CameraBriefingResponse(BaseModel):
+    current: CameraBriefingSide
+    prior: Optional[CameraBriefingSide] = None
+    model: str
+    cached: bool = Field(False, description="True when every returned combined note came from the cache")
+
+
+class CameraCombinedNote(BaseModel):
+    """Structured Gemini output for merging two camera observations into one note."""
+    combined: str = Field(description="One or two sentences merging both camera observations into a single site note")
+
+
 class CategorizedChange(BaseModel):
     category: str = Field(description="Short uppercase category e.g. EXCAVATION, CLEARING, OPERATIONS, MONITORING")
     text: str = Field(description="Direct, one-sentence description of the physical change or status")

@@ -8,26 +8,22 @@ import { api } from '../api';
 export default function ClipPlayer({ date, cameraId, poster, label }) {
   const [status, setStatus] = useState('idle'); // idle | loading | ready | error
   const [clip, setClip] = useState(null);
-  const [error, setError] = useState(null);
   const [posterFailed, setPosterFailed] = useState(false);
 
   // A different date or camera is a different clip
   useEffect(() => {
     setStatus('idle');
     setClip(null);
-    setError(null);
     setPosterFailed(false);
   }, [date, cameraId]);
 
   const load = async () => {
     setStatus('loading');
-    setError(null);
     try {
       const result = await api(`/api/clip?date=${encodeURIComponent(date)}&camera_id=${encodeURIComponent(cameraId)}`);
       setClip(result);
       setStatus('ready');
-    } catch (e) {
-      setError(e);
+    } catch {
       setStatus('error');
     }
   };
@@ -62,7 +58,6 @@ export default function ClipPlayer({ date, cameraId, poster, label }) {
         <CameraOfflinePlaceholder
           cameraLabel={label || cameraId}
           date={date}
-          detail="Frame could not be loaded from storage"
         />
       )}
 
@@ -80,7 +75,7 @@ export default function ClipPlayer({ date, cameraId, poster, label }) {
       )}
 
       {status === 'loading' && !posterFailed && (
-        <div className="absolute inset-0 bg-ink/70 flex flex-col items-center justify-center text-white text-xs font-mono gap-2 p-3 text-center">
+        <div className="absolute inset-0 bg-ink/70 flex flex-col items-center justify-center text-white text-xs gap-2 p-3 text-center">
           <Loader2 className="w-6 h-6 animate-spin" />
           Cutting the clip from the source video…
           <span className="text-white/70">The first play of a date can take about 10 s.</span>
@@ -92,8 +87,6 @@ export default function ClipPlayer({ date, cameraId, poster, label }) {
           <CameraOfflinePlaceholder
             cameraLabel={label || cameraId}
             date={date}
-            detail={error?.message || 'Video clip feed unavailable'}
-            error={error?.message}
           />
         </div>
       )}
