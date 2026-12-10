@@ -169,7 +169,7 @@ def status(site: dict, flags: Sequence[dict]) -> str:
 # ---- the main menu and the site picker -------------------------------------------------------
 
 MENU = [("📊 1. Site status", "status"), ("💰 2. Finance", "finance"), ("🚩 3. Flags", "flags"),
-        ("📋 4. Site check", "check")]
+        ("📋 4. Site check", "check"), ("📝 5. Report a discrepancy", "report")]
 
 MENU_TEXT = """<b>What do you want to do?</b>
 
@@ -178,12 +178,14 @@ MENU_TEXT = """<b>What do you want to do?</b>
 🚩 <b>3. Flags</b> · issues to resolve, defer or dispute
 📋 <b>4. Site check</b> · on site: does this week's AI reading match what you see?
 
-📷 <b>Found a problem on your rounds?</b> Just send a photo with a comment.
+📝 <b>5. Report a discrepancy</b> · note what you found for a zone and week (photo optional, no % needed)
+
+📷 Or just send a photo with a comment.
 
 Tap one 👇"""
 
 PICK_TITLE = {"status": "📊 <b>Site status</b>", "finance": "💰 <b>Finance</b>", "flags": "🚩 <b>Flags</b>",
-              "check": "📋 <b>Site check</b>"}
+              "check": "📋 <b>Site check</b>", "report": "📝 <b>Report a discrepancy</b>"}
 
 
 # ---- site check: the Lead RTO checks this week's AI reading on site -----------------------------
@@ -225,7 +227,8 @@ def check_card(site_name: str, label: str, w, c: Optional[dict]) -> str:
 def ask_check_value(label: str, w) -> str:
     prev = f"   Last week: {num(w.prev_value)}%" if w.prev_value is not None else ""
     return (f"❌ <b>{e(label)}</b> · Week {w.week}\nAI reading: {num(w.ai_value)}%{prev}\n\n"
-            "What do you assess on site? Tap, or type a number 👇")
+            "What do you assess on site? Tap, or type a number 👇\n"
+            "<i>Not sure of the %? Tap 📝 Report without a % to just note what you found.</i>")
 
 
 def ask_check_reason(label: str, value: float) -> str:
@@ -414,6 +417,19 @@ def ask_issue_zone(has_comment: bool) -> str:
 
 def ask_issue_comment(zone: str) -> str:
     return f"📷 <b>{e(zone)}</b>\n\nType a short comment: what is wrong?"
+
+
+def ask_report_week(zone: str) -> str:
+    return f"📝 <b>Report a discrepancy</b> · {e(zone)}\n\nWhich week is it about?"
+
+
+def ask_report_note(zone: str, week: int) -> str:
+    return (f"📝 <b>{e(zone)} · Week {week}</b>\n\nWhat did you find? Type it 👇\n"
+            "<i>e.g. formwork on the east wall not started; the camera shows it done</i>")
+
+
+def ask_report_photo(zone: str, week: int) -> str:
+    return (f"📝 <b>{e(zone)} · Week {week}</b>\n\n📷 Send a photo as evidence, or save without one.")
 
 
 def issue_saved(zone: str, week: int, comment: str) -> str:

@@ -58,24 +58,34 @@ class IssueService:
     def week_for(self, site_id: str, day: datetime.date) -> Tuple[int, datetime.date]:
         return week_for(day, self.week_one(site_id))
 
-    def raise_issue(self, site_id: str, comment: str, photo: bytes, mime: str, actor_name: str,
+    def week_date(self, site_id: str, week: int) -> datetime.date:
+        return (self.week_one(site_id) or BASELINE) + datetime.timedelta(weeks=week - 1)
+
+    def raise_issue(self, site_id: str, comment: str, photo: Optional[bytes], mime: str, actor_name: str,
                     sent_at: datetime.datetime, telegram_user_id: Optional[int] = None,
-                    telegram_file_id: Optional[str] = None) -> dict:
+                    telegram_file_id: Optional[str] = None, week: Optional[int] = None,
+                    photo_required: bool = True) -> dict:
+        """Save an issue (a discrepancy found on site) for the week the message was sent in, or for `week` when
+        the Lead RTO picked one. A photo is required unless photo_required is False (a note for the audit trail)."""
         comment = (comment or "").strip()
-        if not photo:
+        if not photo and photo_required:
             raise IssueError("Send a photo of the issue.")
         if not comment:
             raise IssueError("Add a short comment about what is wrong.")
-        ext = PHOTO_TYPES.get(mime)
-        if ext is None:
+        ext = PHOTO_TYPES.get(mime) if photo else None
+        if photo and ext is None:
             raise IssueError("Only JPEG, PNG or WebP photos can be stored.")
         if sent_at.tzinfo is None:
             sent_at = sent_at.replace(tzinfo=datetime.timezone.utc)
-        week, week_date = self.week_for(site_id, sent_at.astimezone(SITE_TZ).date())
-        path = self.store.put_photo(f"{site_id}/issues/{uuid.uuid4().hex}.{ext}", photo, mime)
+        if week is None:
+            week, week_date = self.week_for(site_id, sent_at.astimezone(SITE_TZ).date())
+        else:
+            week_date = self.week_date(site_id, week)
+        path = self.store.put_photo(f"{site_id}/issues/{uuid.uuid4().hex}.{ext}", photo, mime) if photo else None
         return self.store.add_upload({
-            "site_id": site_id, "note": comment[:1000], "storage_path": path, "mime_type": mime,
-            "size_bytes": len(photo), "telegram_file_id": telegram_file_id, "uploaded_by": telegram_user_id,
+            "site_id": site_id, "note": comment[:1000], "storage_path": path, "mime_type": mime if photo else None,
+            "size_bytes": len(photo) if photo else None, "telegram_file_id": telegram_file_id if photo else None,
+            "uploaded_by": telegram_user_id,
             "uploaded_by_name": (actor_name or "").strip() or "Lead RTO", "source": "telegram",
             "week": week, "week_date": week_date.isoformat(), "created_at": sent_at.isoformat(),
         })

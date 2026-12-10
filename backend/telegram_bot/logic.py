@@ -77,7 +77,7 @@ AWAIT_SECONDS = 15 * 60            # how long a "type the reason" prompt waits
 # The only actions on a flag in the bot, in button order. Each one shows on the dashboard's Insights.
 ACTION_LABEL = {"resolve": "✅ Resolve", "defer": "⏸ Defer", "dispute": "❌ Dispute"}
 # Button taps that continue a prompt instead of cancelling it
-CONTINUES = ("deferdate", "checkval", "checksave", "issuezone")
+CONTINUES = ("deferdate", "checkval", "checksave", "issuezone", "reportsave")
 
 
 @dataclass
@@ -85,7 +85,7 @@ class Pending:
     """What the bot asked this user for: the next text or button tap answers it."""
     kind: str                       # dispute_reason | defer_date | defer_reason | claim_reason
                                     # | check_value | check_reason | check_photo | check_confirm
-                                    # | issue_zone | issue_comment
+                                    # | issue_zone | issue_comment | report_note | report_photo
     flag_id: Optional[int]
     site_id: Optional[str]
     data: dict
@@ -526,6 +526,16 @@ class BotLogic:
                 return self._check_ask(s, "check_photo", p.site_id, p.data, fmt.ask_check_photo())
             if p.kind == "check_photo":
                 raise BotError("Send a photo (not text) of what you see.")
+            if p.kind == "report_note":
+                if not text:
+                    raise BotError("Type what you found.")
+                site, _ = self.resolve_site(s, u, [p.site_id])
+                p.data["comment"] = text[:1000]
+                self.awaiting[s.user_id] = Pending("report_photo", None, site["id"], p.data, time.time() + AWAIT_SECONDS)
+                return Result(fmt.ask_report_photo(site["name"], p.data["week"]), site_id=site["id"],
+                              buttons=[[("💾 Save without photo", f"reportsave {site['id']}")], [("Cancel", "cancel")]])
+            if p.kind == "report_photo":
+                raise BotError("Send a photo, or tap 💾 Save without photo.")
             if p.kind == "issue_comment":
                 if not text:
                     raise BotError("Type a short comment.")
@@ -550,6 +560,12 @@ class BotLogic:
         p = self.awaiting.get(s.user_id)
         if not data:
             return Result(fmt.no_photos(), buttons=[[("🏠 Menu", "menu")]])
+        if p is not None and p.kind == "report_photo" and p.deadline >= time.time():
+            site, _ = self.resolve_site(s, u, [p.site_id])
+            try:
+                return self._report_save(s, u, site, p.data, data, mime, file_id)
+            except BotError as exc:
+                return Result(f"⚠️ {exc}")
         if p is None or p.deadline < time.time() or p.kind != "check_photo":
             return self._issue_start(s, u, data, caption, file_id, mime, sent_at)
         site = self.store.get_site(p.site_id)
@@ -581,6 +597,54 @@ class BotLogic:
             self.awaiting[s.user_id] = Pending("issue_comment", None, site["id"], p.data, time.time() + AWAIT_SECONDS)
             return Result(fmt.ask_issue_comment(site["name"]), site_id=site["id"], buttons=[[("Cancel", "cancel")]])
         return self._issue_save(s, u, site, p.data, p.data["comment"])
+
+    # ---- report a discrepancy: zone, week, note, optional photo (no % needed; for the audit trail) ----
+
+    def _report_weeks(self, site_id: str) -> List[int]:
+        """The latest four weeks on the dashboard timeline, newest first (else the four up to this week)."""
+        dates = sorted(self.timeline(site_id) or [])
+        weeks = sorted({self.issues.week_for(site_id, datetime.date.fromisoformat(str(d)[:10]))[0] for d in dates})
+        if not weeks:
+            now = self.issues.week_for(site_id, self.today())[0]
+            weeks = list(range(max(1, now - 3), now + 1))
+        return weeks[::-1][:4]
+
+    def report(self, s: Sender, args: List[str]) -> Result:
+        u = self._require(s)
+        if not args:
+            pick = self._picker(s, u, "report")
+            if pick is not None:
+                return pick
+        site, rest = self._site_for(s, u, "report", args) if args else self._site_for(s, u, "report", [])
+        if not rest:
+            weeks = self._report_weeks(site["id"])
+            label = lambda w: f"Week {w} · {self.issues.week_date(site['id'], w).strftime('%d %b').lstrip('0')}"
+            return Result(fmt.ask_report_week(site["name"]), site_id=site["id"],
+                          buttons=[[(label(w), f"report {site['id']} {w}")] for w in weeks] + [[("🏠 Menu", "menu")]])
+        week = _int(rest[0], "Week")
+        self.awaiting[s.user_id] = Pending("report_note", None, site["id"], {"week": week}, time.time() + AWAIT_SECONDS)
+        return Result(fmt.ask_report_note(site["name"], week), site_id=site["id"], buttons=[[("Cancel", "cancel")]])
+
+    def report_save(self, s: Sender, args: List[str]) -> Result:
+        """Save the report without a photo."""
+        u = self._require(s)
+        p = self.awaiting.get(s.user_id)
+        if p is None or p.kind != "report_photo" or p.deadline < time.time():
+            raise BotError("That button has expired. Open 📝 Report a discrepancy again.")
+        site, _ = self.resolve_site(s, u, [p.site_id])
+        return self._report_save(s, u, site, p.data, None, "image/jpeg", None)
+
+    def _report_save(self, s: Sender, u: dict, site: dict, data: dict, photo: Optional[bytes], mime: str,
+                     file_id: Optional[str]) -> Result:
+        try:
+            row = self.issues.raise_issue(site["id"], data["comment"], photo, mime, u.get("name") or s.name,
+                                          datetime.datetime.now(datetime.timezone.utc), telegram_user_id=s.user_id,
+                                          telegram_file_id=file_id, week=data["week"], photo_required=False)
+        except IssueError as exc:
+            raise BotError(str(exc))
+        self.awaiting.pop(s.user_id, None)
+        return Result(fmt.issue_saved(site["name"], row["week"], data["comment"]), site_id=site["id"],
+                      buttons=[[("🏠 Menu", "menu")]])
 
     def _issue_save(self, s: Sender, u: dict, site: dict, data: dict, comment: str) -> Result:
         try:
@@ -646,6 +710,7 @@ class BotLogic:
         picks = sorted({int(x) for x in (w.ai_value - 1, w.ai_value - 2, w.prev_value, w.ai_value - 6)
                         if x is not None and 0 <= x < w.ai_value}, reverse=True)[:4]
         rows = [[(f"{p}%", f"checkval {site['id']} {p}") for p in picks]] if picks else []
+        rows.append([("📝 Report without a %", f"report {site['id']} {w.week}")])
         return self._check_ask(s, "check_value", site["id"], {"week": w.week},
                                fmt.ask_check_value(metric_label(site["id"]), w), rows=rows)
 
@@ -805,6 +870,7 @@ class BotLogic:
             "check": lambda: self.check(s, args), "checkok": lambda: self.check_ok(s, args),
             "checkno": lambda: self.check_no(s, args), "checkval": lambda: self.check_value(s, args),
             "checksave": lambda: self.check_save(s, args), "issuezone": lambda: self.issue_zone(s, args),
+            "report": lambda: self.report(s, args), "reportsave": lambda: self.report_save(s, args),
             "finance": lambda: self.finance(s, args), "claim": lambda: self.finance(s, args),
             "claimok": lambda: self.claim_recommend(s, args), "claimq": lambda: self.claim_question(s, args),
             "cancel": lambda: Result("OK, cancelled."),

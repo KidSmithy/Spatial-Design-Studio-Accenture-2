@@ -41,6 +41,7 @@ COMMANDS = [
     ("finance", "2. Finance: this month's claim"),
     ("flags", "3. Flags: issues to act on"),
     ("check", "4. Site check: verify or dispute this week (photo)"),
+    ("report", "5. Report a discrepancy: note + optional photo, no % needed"),
 ]
 
 

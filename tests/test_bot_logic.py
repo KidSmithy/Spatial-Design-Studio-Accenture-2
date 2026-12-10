@@ -261,7 +261,7 @@ def test_menu_is_three_steps(env):
     bot, _, _ = env
     r = bot.handle(dm(LEAD), "menu", [])
     assert r.buttons == [[("📊 1. Site status", "status")], [("💰 2. Finance", "finance")], [("🚩 3. Flags", "flags")],
-                         [("📋 4. Site check", "check")]]
+                         [("📋 4. Site check", "check")], [("📝 5. Report a discrepancy", "report")]]
     flags = bot.handle(dm(LEAD), "flags", [])
     assert "Flags</b> · which site?" in flags.reply and ("🏗 Demo Site (0)", "flags demo") in [b for row in flags.buttons for b in row]
     for screen in (bot.handle(dm(RTO), "status", []), bot.handle(dm(RTO), "finance", []), bot.handle(dm(RTO), "flags", []),
@@ -397,7 +397,7 @@ def test_start_shows_sites_with_buttons(env):
     bot, _, _ = env
     r = bot.handle(dm(RTO, "Rita"), "start", [])
     assert "Hi Rita" in r.reply and "What do you want to do?" in r.reply
-    assert [d for row in r.buttons for _, d in row] == ["status", "finance", "flags", "check"]
+    assert [d for row in r.buttons for _, d in row] == ["status", "finance", "flags", "check", "report"]
 
 
 def test_short_flag_lines():
@@ -548,3 +548,35 @@ def test_claim_decision_can_use_the_camera_figure_instead_of_the_site_correction
     assert not c.changed_since_review                       # compared on the basis the decision used
     c = svc.review("demo", "2026-12", "questioned", "Lead RTO", "telegram", reason="check slab")
     assert c.review["basis"] == "camera"                    # no basis given: keeps the latest decision's
+
+
+def test_report_a_discrepancy_for_a_chosen_week_without_a_percentage(env):
+    bot, store, photos = env
+    TIMELINE["demo"] = {"2026-12-01", "2026-12-08", "2026-12-15"}
+    try:
+        weeks = bot.handle(dm(RTO), "report", ["demo"])
+        assert "Which week" in weeks.reply and weeks.buttons[0] == [("Week 11 · 15 Dec", "report demo 11")]
+        assert "What did you find?" in bot.handle(dm(RTO), "report", ["demo", "11"]).reply
+        ask = bot.take_text(dm(RTO), "East wall formwork not started; camera shows it done")
+        assert "Send a photo" in ask.reply and ask.buttons[0] == [("💾 Save without photo", "reportsave demo")]
+        done = bot.handle(dm(RTO), "reportsave", ["demo"])
+        assert "Issue saved" in done.reply and "Week 11" in done.reply
+        (issue,) = store.list_issues("demo", [11])
+        assert issue["storage_path"] is None and issue["week_date"] == "2026-12-15" and not photos
+    finally:
+        TIMELINE.pop("demo", None)
+
+
+def test_report_a_discrepancy_with_a_photo(env):
+    bot, store, photos = env
+    bot.handle(dm(RTO), "report", ["demo", "10"])
+    bot.take_text(dm(RTO), "Rebar exposed")
+    assert "Issue saved" in bot.take_photo(dm(RTO), b"jpeg", None, "f9").reply
+    (issue,) = store.list_issues("demo", [10])
+    assert photos[issue["storage_path"]] == b"jpeg" and issue["note"] == "Rebar exposed"
+
+
+def test_site_check_offers_a_report_without_a_percentage(env):
+    bot, _, _ = env
+    rows = bot.handle(dm(RTO), "checkno", ["demo"]).buttons
+    assert ("📝 Report without a %", "report demo 3") in [b for row in rows for b in row]
