@@ -3,6 +3,7 @@ import { Camera, Check, Maximize2, RefreshCw, X } from 'lucide-react';
 import { api } from '../api';
 import { formatSgd } from '../paymentModel';
 import { SITE_ZONES } from '../constants/zones';
+import { siteToday } from '../demoToday';
 
 // "On site" inside Insights' "What changed": one store (OnSiteProvider) for the selected zone and week(s), read by
 // the header badge and both cards, so they always agree.
@@ -401,7 +402,7 @@ export function shortMessage(message = '') {
 }
 
 /** A deferred flag's label: "Put off until 6 Dec", or "Overdue: due 6 Dec" once that date has passed. */
-function deferredLabel(f, today = new Date()) {
+function deferredLabel(f, today = siteToday()) {
   if (!f.deferred_until) return { word: 'Put off', pill: STATUS.deferred.pill };
   const due = new Date(`${String(f.deferred_until).slice(0, 10)}T23:59:59`);
   return due < today
@@ -409,8 +410,18 @@ function deferredLabel(f, today = new Date()) {
     : { word: `Put off until ${shortDate(f.deferred_until)}`, pill: STATUS.deferred.pill };
 }
 
+/** An unreviewed flag from a week before this one ("today" is siteToday()): "Overdue · flagged 22 Oct 2025". */
+function overdueSince(f, today = siteToday()) {
+  if (f.status !== 'open' || !f.week_date) return null;
+  const flagged = new Date(`${String(f.week_date).slice(0, 10)}T12:00:00`);
+  if ((today - flagged) / 864e5 < 7) return null;          // this week's flags are not overdue yet
+  const sameYear = flagged.getFullYear() === today.getFullYear();
+  return flagged.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }) });
+}
+
 function AiFlagRow({ f, showWeek, busy, onReview }) {
   const [more, setMore] = useState(false);
+  const overdue = overdueSince(f);
   const st = f.status === 'deferred' ? deferredLabel(f) : STATUS[f.status] || STATUS.acknowledged;
   const short = shortMessage(f.message);
   const hasMore = short.length + 2 < (f.message || '').length;
@@ -432,6 +443,7 @@ function AiFlagRow({ f, showWeek, busy, onReview }) {
         </p>
       )}
       <div className="mt-1.5 flex flex-wrap items-center gap-2 pl-4">
+        {overdue && <Pill className="bg-critical/10 text-critical">Overdue · flagged {overdue}</Pill>}
         {f.status === 'open' ? (
           <button
             type="button"

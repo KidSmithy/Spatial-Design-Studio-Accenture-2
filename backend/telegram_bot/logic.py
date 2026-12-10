@@ -118,6 +118,22 @@ def timeline_dates(site_id: str) -> Optional[set]:
     return dates
 
 
+SITE_TZ = datetime.timezone(datetime.timedelta(hours=8))      # Singapore
+
+
+def demo_today() -> Optional[datetime.date]:
+    """DEMO_TODAY from .env as a date, or None (use the real date)."""
+    try:
+        return datetime.date.fromisoformat(settings.DEMO_TODAY.strip()) if settings.DEMO_TODAY.strip() else None
+    except ValueError:
+        return None
+
+
+def site_today() -> datetime.date:
+    """Today on site: DEMO_TODAY when set, else the real date in Singapore."""
+    return demo_today() or datetime.datetime.now(SITE_TZ).date()
+
+
 def lead_ids_from_env() -> List[int]:
     return [int(x) for x in re.findall(r"\d+", settings.LEAD_RTO_TELEGRAM_IDS or "")]
 
@@ -130,7 +146,7 @@ def _int(token: str, what: str) -> int:
 
 class BotLogic:
     def __init__(self, store: SiteStore, summaries: SummaryService,
-                 lead_ids: Optional[Sequence[int]] = None, today: Callable[[], datetime.date] = datetime.date.today,
+                 lead_ids: Optional[Sequence[int]] = None, today: Callable[[], datetime.date] = site_today,
                  claims: Optional[ClaimService] = None,
                  timeline: Callable[[str], Optional[set]] = timeline_dates,
                  checks: Optional[SiteCheckService] = None, issues: Optional[IssueService] = None):
@@ -580,6 +596,9 @@ class BotLogic:
     def _issue_start(self, s: Sender, u: dict, data: bytes, caption: Optional[str], file_id: Optional[str],
                      mime: str, sent_at: Optional[datetime.datetime]) -> Result:
         sent_at = sent_at or datetime.datetime.now(datetime.timezone.utc)
+        if demo_today() is not None:               # demo: dated to DEMO_TODAY, at the time it was sent
+            local = sent_at.astimezone(SITE_TZ)
+            sent_at = datetime.datetime.combine(demo_today(), local.time(), SITE_TZ)
         info = {"photo": bytes(data), "mime": mime, "comment": (caption or "").strip()[:1000],
                 "file_id": file_id, "sent_at": sent_at.isoformat()}
         self.awaiting[s.user_id] = Pending("issue_zone", None, None, info, time.time() + AWAIT_SECONDS)
@@ -637,8 +656,11 @@ class BotLogic:
     def _report_save(self, s: Sender, u: dict, site: dict, data: dict, photo: Optional[bytes], mime: str,
                      file_id: Optional[str]) -> Result:
         try:
+            now = datetime.datetime.now(SITE_TZ)
+            if demo_today() is not None:               # demo: dated to DEMO_TODAY, at the time it was sent
+                now = datetime.datetime.combine(demo_today(), now.time(), SITE_TZ)
             row = self.issues.raise_issue(site["id"], data["comment"], photo, mime, u.get("name") or s.name,
-                                          datetime.datetime.now(datetime.timezone.utc), telegram_user_id=s.user_id,
+                                          now, telegram_user_id=s.user_id,
                                           telegram_file_id=file_id, week=data["week"], photo_required=False)
         except IssueError as exc:
             raise BotError(str(exc))

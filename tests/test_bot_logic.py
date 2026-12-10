@@ -29,6 +29,13 @@ def dm(uid, name="User"):
     return Sender(user_id=uid, name=name, username=None, chat_id=uid, chat_type="private")
 
 
+@pytest.fixture(autouse=True)
+def real_dates(monkeypatch):
+    """Tests do not depend on DEMO_TODAY in a developer's .env."""
+    from backend.config import settings
+    monkeypatch.setattr(settings, "DEMO_TODAY", "")
+
+
 @pytest.fixture
 def env():
     store = demo_store()
@@ -580,3 +587,14 @@ def test_site_check_offers_a_report_without_a_percentage(env):
     bot, _, _ = env
     rows = bot.handle(dm(RTO), "checkno", ["demo"]).buttons
     assert ("📝 Report without a %", "report demo 3") in [b for row in rows for b in row]
+
+
+def test_demo_today_dates_a_photo_issue_to_that_day(env, monkeypatch):
+    from backend.config import settings
+    bot, store, _ = env
+    monkeypatch.setattr(settings, "DEMO_TODAY", "2026-12-15")
+    sent = datetime.datetime(2026, 12, 10, 2, 0, tzinfo=datetime.timezone.utc)      # really sent on 10 Dec (Week 10)
+    bot.take_photo(dm(RTO), b"jpeg", "Slab edge not poured", "f5", "image/jpeg", sent)
+    bot.handle(dm(RTO), "issuezone", ["demo"])
+    (issue,) = store.list_issues("demo")
+    assert issue["week"] == 11 and issue["created_at"].startswith("2026-12-15T10:00")

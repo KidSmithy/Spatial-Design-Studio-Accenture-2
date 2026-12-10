@@ -261,6 +261,9 @@ class Settings(BaseSettings):
     TELEGRAM_WEBHOOK_SECRET: str = os.getenv("TELEGRAM_WEBHOOK_SECRET", "")
     PUBLIC_BASE_URL: str = os.getenv("PUBLIC_BASE_URL", "")
     LEAD_RTO_TELEGRAM_IDS: str = os.getenv("LEAD_RTO_TELEGRAM_IDS", "")  # comma-separated user ids
+    # Demo: the day the bot treats as today (YYYY-MM-DD), e.g. 2026-12-15 so the Lead RTO is on site in Zone 4's
+    # Week 11. Photos and reports sent from Telegram are dated to this day (keeping the time sent). Empty = real date.
+    DEMO_TODAY: str = os.getenv("DEMO_TODAY", "")
     # Free-text answers (backend/telegram_bot/qa.py): the cheap model first, and these only if it fails.
     BOT_QA_MODEL: str = os.getenv("BOT_QA_MODEL", "gemini-3.5-flash-lite")
     BOT_QA_FALLBACK_MODELS: List[str] = [m for m in os.getenv("BOT_QA_FALLBACK_MODELS", "").split(",") if m.strip()]
