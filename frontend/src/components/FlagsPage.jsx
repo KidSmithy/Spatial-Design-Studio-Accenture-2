@@ -125,7 +125,7 @@ function Photo({ upload }) {
       <img src={upload.url} alt={upload.note || `Photo from ${upload.uploaded_by_name}`}
         className="h-28 w-full rounded-lg border border-line object-cover group-hover:border-accent" />
       <span className="block text-[10px] text-muted mt-0.5 truncate">
-        {upload.drawing_ref ? `${upload.drawing_ref} Â· ` : ''}{upload.uploaded_by_name}, {when(upload.created_at)}
+        {upload.drawing_ref ? `${upload.drawing_ref} · ` : ''}{upload.uploaded_by_name}, {when(upload.created_at)}
       </span>
     </a>
   );
@@ -270,27 +270,27 @@ function FlagDetail({ siteId, flag, name, onChanged }) {
         </div>
         <p className="text-sm text-ink leading-relaxed">{flag.message}</p>
         <p className="text-[11px] text-muted">
-          {flag.created_by_name ? `Reported by ${flag.created_by_name}` : flag.type === 'site_report' ? 'On-site report' : 'Raised by the system'} Â· {when(flag.created_at)}
+          {flag.created_by_name ? `Reported by ${flag.created_by_name}` : flag.type === 'site_report' ? 'On-site report' : 'Raised by the system'} · {when(flag.created_at)}
         </p>
       </div>
 
       {flag.status === 'disputed' && (
         <div className="rounded-lg bg-warn/10 px-3 py-2 text-sm">
           <span className="font-semibold text-warn-ink">Disputed{flag.status_changed_by ? ` by ${flag.status_changed_by}` : ''}:</span>{' '}
-          <span className="italic">â€œ{flag.dispute_reason}â€</span>
+          <span className="italic">“{flag.dispute_reason}”</span>
           {flag.corrected_value != null && <span className="block text-ink">RTO's figure: <b>{flag.corrected_value}%</b> (the AI reading is kept)</span>}
         </div>
       )}
       {flag.status === 'deferred' && (
         <div className="rounded-lg bg-concrete/15 px-3 py-2 text-sm">
           <span className="font-semibold text-muted-ink">Deferred until {day(flag.deferred_until)}:</span>{' '}
-          <span className="italic">â€œ{flag.defer_reason}â€</span>
+          <span className="italic">“{flag.defer_reason}”</span>
         </div>
       )}
       {flag.status === 'resolved' && (
         <div className="rounded-lg bg-positive/10 px-3 py-2 text-sm text-positive">
           Resolved{flag.status_changed_by && flag.status_changed_by !== 'system' ? ` by ${flag.status_changed_by}` : ' automatically (no longer applies)'}
-          {flag.resolution_note && <span className="block italic text-ink/80">â€œ{flag.resolution_note}â€</span>}
+          {flag.resolution_note && <span className="block italic text-ink/80">“{flag.resolution_note}”</span>}
         </div>
       )}
 
@@ -314,7 +314,7 @@ function FlagDetail({ siteId, flag, name, onChanged }) {
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold text-ink">{item.uploaded_by_name}</span>
-                      <span className="text-muted text-xs">added a {item.url ? 'photo' : 'note'}{item.drawing_ref ? ` Â· ${item.drawing_ref}` : ''}</span>
+                      <span className="text-muted text-xs">added a {item.url ? 'photo' : 'note'}{item.drawing_ref ? ` · ${item.drawing_ref}` : ''}</span>
                       <SourceBadge source={item.source} />
                       <span className="text-[11px] text-muted">{when(item.created_at)}</span>
                     </div>
@@ -333,7 +333,7 @@ function FlagDetail({ siteId, flag, name, onChanged }) {
                     <span className="font-semibold text-ink">{item.actor_name}</span>
                     <span className="text-muted text-xs">
                       {a.verb}{item.deferred_until ? ` until ${day(item.deferred_until)}` : ''}
-                      {item.corrected_value != null ? ` Â· says ${item.corrected_value}%` : ''}
+                      {item.corrected_value != null ? ` · says ${item.corrected_value}%` : ''}
                     </span>
                     <SourceBadge source={item.source} />
                     <span className="text-[11px] text-muted">{when(item.created_at)}</span>
@@ -466,7 +466,7 @@ export default function FlagsPage({ siteId }) {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className="lg:col-span-4 space-y-2 max-h-[75vh] overflow-y-auto pr-1">
-          {flags.loading && <p className="text-xs text-muted">Loading flagsâ€¦</p>}
+          {flags.loading && <p className="text-xs text-muted">Loading flags…</p>}
           {!flags.loading && shown.length === 0 && <p className="text-sm text-muted">No flags here.</p>}
           {shown.map((f) => <FlagRow key={f.id} flag={f} selected={selected?.id === f.id} onSelect={setSelectedId} />)}
         </div>
@@ -493,7 +493,7 @@ export default function FlagsPage({ siteId }) {
                     <span className="font-semibold text-ink">{ev.actor_name}</span>{' '}
                     <span className={a.cls}>{a.verb}</span>{' '}
                     <span className="font-mono text-ink">#{ev.flag_id}</span>
-                    {ev.reason && <span className="block text-muted italic truncate">â€œ{ev.reason}â€</span>}
+                    {ev.reason && <span className="block text-muted italic truncate">“{ev.reason}”</span>}
                     <span className="flex items-center gap-2 mt-0.5"><SourceBadge source={ev.source} /><span className="text-muted">{when(ev.created_at)}</span></span>
                   </button>
                 </li>
