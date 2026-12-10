@@ -1,14 +1,19 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowRight, Camera, Maximize2, X } from 'lucide-react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { Camera, Check, Maximize2, RefreshCw, X } from 'lucide-react';
 import { api } from '../api';
 import { formatSgd } from '../paymentModel';
+import { SITE_ZONES } from '../constants/zones';
 
-// "On site this week" inside Insights' "What changed" (OnSitePanel): one box with two tiles, the Lead RTO's
-// site check (photo and comment) and the AI camera flags. Site checks come from /api/timeline (site_checks),
-// flags from /api/sites/{zone}/flags; both are written by the Lead RTO's Telegram bot and re-read every POLL_MS.
-// The same flags are drawn as markers on the Insights trend card. A flag is placed on the weekly check with
-// the same date (flag.week_date), so only flags on weeks the timeline has are shown.
-// The old per-week payment checks stay off this page, as in the bot.
+// "On site" inside Insights' "What changed": one store (OnSiteProvider) for the selected zone and week(s), read by
+// the header badge and both cards, so they always agree.
+//   Raised by you    issues the Lead RTO sent from site via Telegram (photo + comment; GET /api/sites/{zone}/issues)
+//                    and progress corrections from the bot's Site check (milestone.site_check, from /api/timeline)
+//   Flagged by AI    the AI camera flags for the week (GET /api/sites/{zone}/flags); "Mark reviewed" acknowledges one
+//   Needs an RTO     only AI flags nobody has reviewed yet (status open). Nothing else turns it on.
+// Everything is re-read every POLL_MS, when the zone or week changes, and on the refresh button.
+// The same flags are drawn as markers on the Insights trend card (useSiteFlags). A flag belongs to the weekly check
+// with the same date (flag.week_date), so only flags on weeks the timeline has are shown. The old per-week payment
+// checks stay off this page, as in the bot.
 
 const POLL_MS = 15000;
 const HIDDEN_TYPES = ['payment_mismatch'];
@@ -23,17 +28,18 @@ const TYPE_LABEL = {
   dispute: 'Readings disagree',
 };
 
-// Theme colours (tailwind.config.js): critical = open, warn = deferred / disputed, positive = resolved
+// Theme colours (tailwind.config.js): critical = open, warn = deferred / disputed / reviewed, positive = resolved
 const COLOR = { open: '#B93829', resolved: '#3F7A55', other: '#E39B2D' };
 export const flagColor = (f) => COLOR[f.status] || COLOR.other;
 
 const STATUS = {
-  open: { word: 'Action on site needed', pill: 'bg-critical/10 text-critical' },
-  acknowledged: { word: 'Seen', pill: 'bg-warn/15 text-warn-ink' },
+  acknowledged: { word: 'Reviewed', pill: 'bg-accent/10 text-accent-ink' },
   disputed: { word: 'Camera was wrong', pill: 'bg-warn/15 text-warn-ink' },
   deferred: { word: 'Later', pill: 'bg-warn/15 text-warn-ink' },
   resolved: { word: 'Resolved on site', pill: 'bg-positive/10 text-positive-ink' },
 };
+
+const zoneName = (id) => SITE_ZONES.find((z) => z.id === id)?.name || id;
 
 function shortDate(iso) {
   if (!iso) return '';
@@ -41,7 +47,14 @@ function shortDate(iso) {
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
 }
 
-/** The site's flags, refreshed every 15 s so bot actions show up. */
+/** "15 Dec, 10:42" */
+function dateTime(iso) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso || '';
+  return `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}, ${d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
+}
+
+/** The site's flags, refreshed every 15 s so bot actions show up. `reload` re-reads them now. */
 export function useSiteFlags(zone) {
   const [flags, setFlags] = useState({ data: [], error: null });
   const load = useCallback(async () => {
@@ -58,25 +71,102 @@ export function useSiteFlags(zone) {
     const t = setInterval(load, POLL_MS);
     return () => clearInterval(t);
   }, [load]);
-  return flags;
+  return useMemo(() => ({ ...flags, reload: load }), [flags, load]);
 }
 
-/** "Lead RTO · 8 Dec" (or "Automatic" for the system), for any status but open. People are shown by their
- *  role, not their name: only whitelisted Lead RTOs can change a flag. */
-function changedBy(f) {
-  if (f.status === 'open') return null;
-  const by = !f.status_changed_by ? null : f.status_changed_by === 'system' ? 'Automatic' : 'Lead RTO';
-  return [by, f.status_changed_at && shortDate(f.status_changed_at)].filter(Boolean).join(' · ');
+/** The issues raised from site for these weeks, re-read every 15 s and whenever the zone or weeks change. */
+function useIssues(zone, weeks) {
+  const key = weeks.join(',');
+  const [issues, setIssues] = useState({ data: [], error: null, loading: true });
+  const load = useCallback(async () => {
+    if (!zone || !key) return;
+    try {
+      const q = key.split(',').map((w) => `week=${w}`).join('&');
+      const rows = await api(`/api/sites/${encodeURIComponent(zone)}/issues?${q}`);
+      setIssues({ data: rows, error: null, loading: false });
+    } catch (error) {
+      setIssues((prev) => ({ data: prev.data, error, loading: false }));
+    }
+  }, [zone, key]);
+  useEffect(() => {
+    setIssues({ data: [], error: null, loading: true });
+    load();
+    const t = setInterval(load, POLL_MS);
+    return () => clearInterval(t);
+  }, [load]);
+  return { ...issues, reload: load };
 }
 
-/** The RTO's own words for the current status. */
-function reason(f) {
-  return { resolved: f.resolution_note, deferred: f.defer_reason, disputed: f.dispute_reason }[f.status] || null;
+const OnSiteContext = createContext(null);
+export const useOnSite = () => useContext(OnSiteContext);
+
+/**
+ * The one store for "On site". zone and period come from Insights' zone/week selector; flags is the site's
+ * useSiteFlags (shared with the trend card); checked are the period's milestones with a Lead RTO site check.
+ */
+export function OnSiteProvider({ zone, title, weeks, dates, checked, flags, children }) {
+  const issues = useIssues(zone, weeks);
+  const [busy, setBusy] = useState(null);
+  const [actionError, setActionError] = useState(null);
+
+  const value = useMemo(() => {
+    const aiFlags = flags.data
+      .filter((f) => dates.includes(f.week_date))
+      .sort((a, b) => b.week_date.localeCompare(a.week_date) || a.id - b.id);
+    // Progress corrections from the bot's Site check count as raised by you (they carry a photo and a comment)
+    const corrections = checked
+      .filter((m) => m.site_check?.decision === 'disputed')
+      .map((m) => ({
+        id: `check-${m.week}`,
+        kind: 'correction',
+        zone_id: zone,
+        week: m.week,
+        comment: m.site_check.reason || '',
+        image_url: m.site_check.photo_url,
+        created_at: m.site_check.created_at,
+        check: m.site_check,
+        date: m.date,
+      }));
+    const raised = [...corrections, ...issues.data.map((i) => ({ ...i, kind: 'issue' }))].sort((a, b) =>
+      String(b.created_at).localeCompare(String(a.created_at)),
+    );
+    return {
+      zone,
+      title,
+      weeks,
+      raised,
+      aiFlags,
+      unreviewed: aiFlags.filter((f) => f.status === 'open'),
+      loading: issues.loading,
+      error: issues.error || flags.error || actionError,
+      busy,
+      refresh: () => {
+        issues.reload();
+        flags.reload?.();
+      },
+      markReviewed: async (f) => {
+        setBusy(f.id);
+        setActionError(null);
+        try {
+          await api(`/api/sites/${encodeURIComponent(zone)}/flags/${f.id}/acknowledge`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ author: 'Lead RTO' }),
+          });
+          await flags.reload?.();
+        } catch (error) {
+          setActionError(error);
+        } finally {
+          setBusy(null);
+        }
+      },
+    };
+  }, [zone, title, weeks, dates, checked, flags, issues, busy, actionError]);
+
+  return <OnSiteContext.Provider value={value}>{children}</OnSiteContext.Provider>;
 }
 
-const monthWord = (key) => new Date(`${key}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long' });
-
-/** The month's claim: total_sgd uses the site figure, ai_total_sgd the camera's reading (set when disputed). */
+/** The month's claim: total_sgd uses the site figure, ai_total_sgd the camera's reading (set when corrected). */
 function useClaimImpact(zone, month, key) {
   const [claim, setClaim] = useState(null);
   useEffect(() => {
@@ -94,110 +184,95 @@ function useClaimImpact(zone, month, key) {
   return claim;
 }
 
-/** A white tile inside the lavender box, with a small purple label on top. */
-function Tile({ label, sub, count, children }) {
+function Pill({ className, children }) {
+  return <span className={`inline-block whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-bold ${className}`}>{children}</span>;
+}
+
+/** A white card inside the lavender box: title with a count pill, then a one-line subtitle. */
+function Tile({ title, sub, count, children }) {
   return (
     <div className="rounded-xl bg-panel p-4">
       <p className="text-sm font-bold text-accent-ink">
-        {label}
-        {count != null && <span className="ml-1.5 rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-bold">{count}</span>}
+        {title}
+        <span className="ml-1.5 rounded-full bg-accent/10 px-2 py-0.5 text-[11px] font-bold">{count}</span>
       </p>
-      {sub && <p className="text-xs text-muted">{sub}</p>}
+      <p className="text-xs text-muted">{sub}</p>
       <div className="mt-3">{children}</div>
     </div>
   );
 }
 
-function Pill({ className, children }) {
-  return <span className={`inline-block rounded-full px-2 py-0.5 text-xs font-bold ${className}`}>{children}</span>;
-}
-
-/** One site check: confirmed, or corrected with photo, both figures, comment and the payment change. */
-function SiteCheckReport({ zone, week, date, check }) {
-  const [open, setOpen] = useState(false);
-  const claim = useClaimImpact(zone, check.decision === 'disputed' ? date.slice(0, 7) : null, check.created_at);
-  if (check.decision === 'verified') {
-    return (
-      <div className="space-y-1.5 text-sm">
-        <Pill className="bg-positive/10 text-positive-ink">No problem found</Pill>
-        <p>
-          The camera's <span className="font-bold">{check.ai_value}%</span> is right.
-        </p>
-        <p className="text-xs text-muted">Lead RTO · {shortDate(check.created_at)}</p>
-      </div>
-    );
-  }
-  const drop = claim && claim.ai_total_sgd != null ? claim.total_sgd - claim.ai_total_sgd : null;
-  const payment =
-    drop != null ? (
-      <>
-        {monthWord(claim.month)} payment: <span className="font-bold">{formatSgd(claim.total_sgd)}</span>{' '}
-        <span className={drop < 0 ? 'text-critical' : 'text-positive-ink'}>
-          ({drop < 0 ? '−' : '+'}
-          {formatSgd(Math.abs(drop))})
-        </span>
-      </>
-    ) : null;
+/** Header badge: amber while any AI flag in the period is unreviewed; nothing otherwise. */
+export function NeedsRtoBadge() {
+  const s = useOnSite();
+  if (!s || !s.unreviewed.length) return null;
+  const n = s.unreviewed.length;
   return (
-    <div className="flex flex-col gap-3 sm:flex-row">
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="group relative shrink-0 overflow-hidden rounded-lg"
-        title="Open the report"
-      >
-        {check.photo_url ? (
-          <img src={check.photo_url} alt={`Site photo, Week ${week}`} className="h-28 w-full object-cover transition group-hover:scale-105 sm:w-36" />
-        ) : (
-          <span className="flex h-28 w-full items-center justify-center bg-canvas text-xs text-muted sm:w-36">
-            <Camera className="mr-1.5 h-4 w-4" aria-hidden="true" /> No photo
-          </span>
-        )}
-        <span className="absolute bottom-1.5 left-1.5 flex items-center gap-1 rounded-full bg-ink/70 px-2 py-0.5 text-[11px] font-semibold text-white">
-          <Maximize2 className="h-3 w-3" aria-hidden="true" /> Photo
-        </span>
-      </button>
-      <div className="min-w-0 flex-1 space-y-1.5 text-sm">
-        <Pill className="bg-warn/15 text-warn-ink">Problem found</Pill>
-        <p>
-          Site: <span className="text-lg font-extrabold text-accent-ink">{check.rto_value}%</span>
-          <span className="ml-2 text-muted">
-            Camera said <span className="line-through">{check.ai_value}%</span>
-          </span>
-        </p>
-        {check.reason && <p className="line-clamp-2 italic">“{check.reason}”</p>}
-        {payment && <p>{payment}</p>}
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="flex items-center gap-1 text-sm font-semibold text-accent-ink underline-offset-2 hover:underline"
-        >
-          View report <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-        </button>
-      </div>
-      {open && <ReportDialog week={week} check={check} payment={payment} onClose={() => setOpen(false)} />}
-    </div>
+    <Pill className="bg-warn/15 text-warn-ink">
+      Needs an RTO · {n} {n === 1 ? 'flag' : 'flags'}
+    </Pill>
   );
 }
 
-/** The full site report in a pop-up: large photo, both figures, the comment, the payment change, who and when. */
-function ReportDialog({ week, check, payment, onClose }) {
+/** One row under "Raised by you": thumbnail (bigger on hover, desktop), comment, zone and time. Opens the dialog. */
+function RaisedRow({ item, onOpen }) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="group flex w-full items-start gap-3 rounded-lg p-1.5 text-left transition hover:bg-accent/5"
+      >
+        <span className="relative shrink-0">
+          {item.image_url ? (
+            <img
+              src={item.image_url}
+              alt=""
+              className="h-14 w-20 origin-top-left rounded-md object-cover shadow-sm transition duration-200 md:group-hover:relative md:group-hover:z-20 md:group-hover:scale-[2.2]"
+            />
+          ) : (
+            <span className="flex h-14 w-20 items-center justify-center rounded-md bg-canvas text-muted">
+              <Camera className="h-4 w-4" aria-hidden="true" />
+            </span>
+          )}
+        </span>
+        <span className="min-w-0 flex-1">
+          {item.kind === 'correction' && (
+            <Pill className="mb-1 bg-warn/15 text-warn-ink">
+              Progress corrected {item.check.ai_value}% → {item.check.rto_value}%
+            </Pill>
+          )}
+          <span className="line-clamp-2 block text-sm">{item.comment || 'No comment.'}</span>
+          <span className="mt-0.5 flex items-center gap-1 text-xs text-muted">
+            {zoneName(item.zone_id)} · {dateTime(item.created_at)}
+            <Maximize2 className="ml-1 h-3 w-3 opacity-0 transition group-hover:opacity-100" aria-hidden="true" />
+          </span>
+        </span>
+      </button>
+    </li>
+  );
+}
+
+/** The full issue: large photo, full comment, zone, week, time; a correction also shows both figures and the payment. */
+function IssueDialog({ item, onClose }) {
   const closeRef = useRef(null);
+  const claim = useClaimImpact(item.zone_id, item.kind === 'correction' ? String(item.date).slice(0, 7) : null, item.created_at);
   useEffect(() => {
     const onKey = (e) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     closeRef.current?.focus();
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
-  const when = new Date(check.created_at);
+  const drop = claim && claim.ai_total_sgd != null ? claim.total_sgd - claim.ai_total_sgd : null;
+  const when = new Date(item.created_at);
   const sent = Number.isNaN(when.getTime())
-    ? check.created_at
+    ? item.created_at
     : when.toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`Lead RTO's site report, Week ${week}`}
+      aria-label={`Issue raised by you, ${zoneName(item.zone_id)}, Week ${item.week}`}
       className="fixed inset-0 z-50 flex items-center justify-center bg-ink/70 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
@@ -205,9 +280,9 @@ function ReportDialog({ week, check, payment, onClose }) {
         className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-panel text-ink shadow-2xl md:flex-row"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex min-h-[240px] items-center justify-center bg-ink md:w-3/5">
-          {check.photo_url ? (
-            <img src={check.photo_url} alt={`Site photo, Week ${week}`} className="max-h-[60vh] w-full object-contain md:max-h-[92vh]" />
+        <div className="flex min-h-[220px] items-center justify-center bg-ink md:w-3/5">
+          {item.image_url ? (
+            <img src={item.image_url} alt={`Photo from site, Week ${item.week}`} className="max-h-[55vh] w-full object-contain md:max-h-[92vh]" />
           ) : (
             <span className="text-sm text-white/70">No photo</span>
           )}
@@ -215,8 +290,11 @@ function ReportDialog({ week, check, payment, onClose }) {
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-6">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-xs font-semibold text-accent-ink">Lead RTO's site report</p>
-              <h3 className="mt-0.5 text-xl font-extrabold tracking-tight">Week {week}</h3>
+              <p className="text-xs font-semibold text-accent-ink">Raised by you</p>
+              <h3 className="mt-0.5 text-xl font-extrabold tracking-tight">
+                {zoneName(item.zone_id)} · Week {item.week}
+              </h3>
+              <p className="text-xs text-muted">{sent}</p>
             </div>
             <button
               ref={closeRef}
@@ -228,111 +306,143 @@ function ReportDialog({ week, check, payment, onClose }) {
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
           </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-xl bg-accent/10 p-3">
-              <p className="text-xs text-accent-ink">On site</p>
-              <p className="text-[26px] font-extrabold tabular-nums text-accent-ink">{check.rto_value}%</p>
-            </div>
-            <div className="rounded-xl bg-canvas p-3">
-              <p className="text-xs text-muted">Camera said</p>
-              <p className="text-[26px] font-extrabold tabular-nums text-muted line-through">{check.ai_value}%</p>
-            </div>
-          </div>
-          <p className="-mt-2 text-xs text-muted">{check.metric_label}</p>
-          <div>
-            <p className="text-xs font-semibold text-accent-ink">Comment</p>
-            <p className="mt-1 text-sm leading-relaxed">{check.reason ? `“${check.reason}”` : 'No comment.'}</p>
-          </div>
-          {payment && (
-            <div>
-              <p className="text-xs font-semibold text-accent-ink">Effect on payment</p>
-              <p className="mt-1 text-sm">{payment}</p>
-              <p className="mt-0.5 text-xs text-muted">The payment uses the site figure, not the camera's.</p>
+          {item.kind === 'correction' && (
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-xl bg-accent/10 p-3">
+                <p className="text-xs text-accent-ink">You saw on site</p>
+                <p className="text-[26px] font-extrabold tabular-nums text-accent-ink">{item.check.rto_value}%</p>
+              </div>
+              <div className="rounded-xl bg-canvas p-3">
+                <p className="text-xs text-muted">Camera said</p>
+                <p className="text-[26px] font-extrabold tabular-nums text-muted line-through">{item.check.ai_value}%</p>
+              </div>
             </div>
           )}
-          <div className="mt-auto border-t border-line pt-3 text-xs text-muted">
-            Sent from site by the Lead RTO · {sent}
-            {check.photo_url && (
+          <div>
+            <p className="text-xs font-semibold text-accent-ink">Your comment</p>
+            <p className="mt-1 whitespace-pre-line text-sm leading-relaxed">{item.comment || 'No comment.'}</p>
+          </div>
+          {drop != null && (
+            <div>
+              <p className="text-xs font-semibold text-accent-ink">Effect on payment</p>
+              <p className="mt-1 text-sm">
+                {new Date(`${claim.month}-01T00:00:00`).toLocaleDateString('en-GB', { month: 'long' })} payment:{' '}
+                <span className="font-bold">{formatSgd(claim.total_sgd)}</span>{' '}
+                <span className={drop < 0 ? 'text-critical' : 'text-positive-ink'}>
+                  ({drop < 0 ? '−' : '+'}
+                  {formatSgd(Math.abs(drop))})
+                </span>
+              </p>
+              <p className="mt-0.5 text-xs text-muted">The payment uses your figure, not the camera's.</p>
+            </div>
+          )}
+          <p className="mt-auto border-t border-line pt-3 text-xs text-muted">
+            Sent from site via Telegram
+            {item.image_url && (
               <>
                 {' · '}
-                <a href={check.photo_url} target="_blank" rel="noreferrer" className="font-semibold text-accent-ink hover:underline">
+                <a href={item.image_url} target="_blank" rel="noreferrer" className="font-semibold text-accent-ink hover:underline">
                   Open photo full size
                 </a>
               </>
             )}
-          </div>
+          </p>
         </div>
       </div>
     </div>
   );
 }
 
-/** One AI camera flag: what was noticed, its status and the Lead RTO's comment. */
-function AiFlag({ f, showWeek }) {
-  const s = STATUS[f.status] || STATUS.acknowledged;
-  const who = changedBy(f);
-  const note = reason(f);
+function RaisedByYou() {
+  const s = useOnSite();
+  const [open, setOpen] = useState(null);
   return (
-    <li className="py-2 first:pt-0 last:pb-0">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
-        <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: flagColor(f) }} aria-hidden="true" />
-        <span className="font-semibold">{TYPE_LABEL[f.type] || f.type}</span>
-        {showWeek && <span className="text-xs text-muted">{shortDate(f.week_date)}</span>}
-        <Pill className={s.pill}>
-          {s.word}
-          {f.status === 'deferred' && f.deferred_until ? ` (by ${shortDate(f.deferred_until)})` : ''}
-        </Pill>
-      </div>
-      <p className="mt-0.5 pl-4 text-xs text-muted">{f.message}</p>
-      {(note || who) && (
-        <p className="mt-0.5 pl-4 text-xs">
-          {note && <span className="italic">“{note}” </span>}
-          {who && <span className="text-muted">{who}</span>}
-        </p>
+    <Tile title="Raised by you" sub="Issues you sent from site via Telegram" count={s.raised.length}>
+      {s.raised.length ? (
+        <ul className="-m-1.5 space-y-1">
+          {s.raised.map((item) => (
+            <RaisedRow key={`${item.kind}-${item.id}`} item={item} onOpen={() => setOpen(item)} />
+          ))}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted">{s.loading ? 'Loading…' : 'Nothing raised this week.'}</p>
       )}
-    </li>
+      {open && <IssueDialog item={open} onClose={() => setOpen(null)} />}
+    </Tile>
   );
 }
 
-/**
- * "On site this week": one lavender box, two white tiles. Left: the Lead RTO's site check for the period, or
- * "Action on site needed" when the latest week needs one (rtoNeeded, from the Overview's rule in
- * clearanceModel.js). Right: the AI camera flags in the period. Renders nothing when the period has none of these.
- */
-export function OnSitePanel({ zone, title, checked, rtoNeeded, flags, dates }) {
-  const shown = flags
-    .filter((f) => dates.includes(f.week_date))
-    .sort((a, b) => b.week_date.localeCompare(a.week_date) || a.id - b.id);
-  if (!checked.length && !rtoNeeded && !shown.length) return null;
+function FlaggedByAi() {
+  const s = useOnSite();
+  return (
+    <Tile title="Flagged by AI" sub="Spotted in camera footage for you to check" count={s.aiFlags.length}>
+      {s.aiFlags.length ? (
+        <ul className="divide-y divide-line">
+          {s.aiFlags.map((f) => {
+            const st = STATUS[f.status];
+            return (
+              <li key={f.id} className="py-2 first:pt-0 last:pb-0">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="flex flex-wrap items-center gap-x-2 text-sm">
+                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: flagColor(f) }} aria-hidden="true" />
+                      <span className="font-semibold">{TYPE_LABEL[f.type] || f.type}</span>
+                      {s.weeks.length > 1 && <span className="text-xs text-muted">{shortDate(f.week_date)}</span>}
+                    </p>
+                    <p className="mt-0.5 pl-4 text-xs text-muted">{f.message}</p>
+                  </div>
+                  {f.status === 'open' ? (
+                    <button
+                      type="button"
+                      onClick={() => s.markReviewed(f)}
+                      disabled={s.busy === f.id}
+                      className="flex shrink-0 items-center gap-1 rounded-full border border-accent/30 px-2.5 py-1 text-xs font-semibold text-accent-ink transition hover:bg-accent/10 disabled:opacity-50"
+                    >
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      {s.busy === f.id ? 'Saving…' : 'Mark reviewed'}
+                    </button>
+                  ) : (
+                    <Pill className={`shrink-0 ${(st || STATUS.acknowledged).pill}`}>
+                      {(st || STATUS.acknowledged).word}
+                      {f.status === 'deferred' && f.deferred_until ? ` (by ${shortDate(f.deferred_until)})` : ''}
+                    </Pill>
+                  )}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted">Nothing flagged this week.</p>
+      )}
+    </Tile>
+  );
+}
+
+/** "On site": one lavender box with the Needs-an-RTO badge and the two cards. Reads OnSiteProvider. */
+export function OnSitePanel() {
+  const s = useOnSite();
+  if (!s) return null;
   return (
     <section aria-label="On site" className="mt-4 rounded-2xl bg-accent/10 p-4">
-      <p className="text-sm font-semibold text-accent-ink">On site · {title}</p>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-accent-ink">
+          On site · {s.title}
+          <NeedsRtoBadge />
+        </p>
+        <button
+          type="button"
+          onClick={s.refresh}
+          className="flex items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold text-accent-ink hover:bg-accent/10"
+          title="Check for new reports and flags"
+        >
+          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" /> Refresh
+        </button>
+      </div>
+      {s.error && <p className="mt-2 text-xs text-critical">Couldn't load everything: {s.error.message}</p>}
       <div className="mt-3 grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <Tile label="Lead RTO's site report" sub="Found on the Lead RTO's routine check, sent from site with a photo">
-          {checked.map((m) => (
-            <SiteCheckReport key={m.date} zone={zone} week={m.week} date={m.date} check={m.site_check} />
-          ))}
-          {!checked.length && rtoNeeded && (
-            <div className="space-y-1.5 text-sm">
-              <Pill className="bg-critical/10 text-critical">Action on site needed</Pill>
-              <p>
-                Only one camera sees this zone. Check the camera's <span className="font-bold">{rtoNeeded.value}%</span> on site.
-              </p>
-            </div>
-          )}
-          {!checked.length && !rtoNeeded && <p className="text-sm text-muted">No report this week.</p>}
-        </Tile>
-        <Tile label="Flagged by AI camera" sub="Spotted in the camera footage, for the Lead RTO to check" count={shown.length}>
-          {shown.length ? (
-            <ul className="divide-y divide-line">
-              {shown.map((f) => (
-                <AiFlag key={f.id} f={f} showWeek={dates.length > 1} />
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted">No flags.</p>
-          )}
-        </Tile>
+        <RaisedByYou />
+        <FlaggedByAi />
       </div>
     </section>
   );

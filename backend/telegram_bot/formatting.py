@@ -178,6 +178,8 @@ MENU_TEXT = """<b>What do you want to do?</b>
 🚩 <b>3. Flags</b> · issues to resolve, defer or dispute
 📋 <b>4. Site check</b> · on site: does this week's AI reading match what you see?
 
+📷 <b>Found a problem on your rounds?</b> Just send a photo with a comment.
+
 Tap one 👇"""
 
 PICK_TITLE = {"status": "📊 <b>Site status</b>", "finance": "💰 <b>Finance</b>", "flags": "🚩 <b>Flags</b>",
@@ -401,6 +403,23 @@ def no_photos() -> str:
             "Open 🚩 <b>Flags</b> from the menu and tap a flag to ✅ resolve, ⏸ defer or ❌ dispute it.")
 
 
+# ---- issues raised from site: a photo and a comment -------------------------------------------
+
+def ask_issue_zone(has_comment: bool) -> str:
+    return ("📷 <b>Raise an issue</b>\n\nWhich zone is this photo from?"
+            + ("" if has_comment else "\n(Next I'll ask for a short comment.)"))
+
+
+def ask_issue_comment(zone: str) -> str:
+    return f"📷 <b>{e(zone)}</b>\n\nType a short comment: what is wrong?"
+
+
+def issue_saved(zone: str, week: int, comment: str) -> str:
+    return (f"✅ <b>Issue saved</b> · {e(zone)} · Week {week}\n\u201c{e(comment)}\u201d\n\n"
+            f"It's on the dashboard: Insights → Week {week} → <b>Raised by you</b>.\n"
+            "To correct this week's progress %, use 📋 <b>Site check</b>.")
+
+
 # ---- monthly claim (finance) ------------------------------------------------------------------
 
 def sgd(n: float) -> str:
@@ -516,6 +535,8 @@ HELP = """<b>How to use this bot</b>
 2️⃣ Pick the site.
 
 3️⃣ Tap the buttons for more: weeks, months, or what to do with a flag or claim.
+
+📷 Found a problem on site? Send a photo with a comment; the bot asks which zone and saves it to the dashboard.
 
 🏠 <b>Menu</b> on any screen takes you back to the start.
 You can also type a question, e.g. <i>how far is zone 4 this week?</i>"""

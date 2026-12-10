@@ -16,8 +16,7 @@ import CivilVolumetricsPanel from './CivilVolumetricsPanel';
 import HuntingtonVolumetricsPanel from './HuntingtonVolumetricsPanel';
 import { FOCUS } from './ZoneCard';
 import { SITES_WITH_MODELS } from '../constants/siteModels';
-import { OnSitePanel, flagColor, useSiteFlags } from './InsightsFlags';
-import { evaluate, needsRto, toZones } from '../clearanceModel.js';
+import { OnSitePanel, OnSiteProvider, flagColor, useSiteFlags } from './InsightsFlags';
 
 // Insights tab in the new look. Same data and the same /api requests as InsightsPage + UnifiedMilestoneVerification,
 // shown answer first: summary and what changed, then the evidence (video, before/after, 3D), then trend and reliability.
@@ -779,14 +778,19 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
     return true;
   });
 
-  // Dates in the period, and the Overview's "Needs an RTO" for the latest week (clearanceModel.js), if any
-  const periodDates = data ? data.series.filter((p) => p.in_period).map((p) => p.date) : [];
-  const rtoNeeded = (() => {
-    if (!timeline.data?.milestones?.length) return null;
-    const z = toZones(timeline.data);
-    const v = z.zones.map((zone) => evaluate(zone, z)).find(needsRto);
-    return v?.latest ? { week: v.latest.week, date: v.latest.date, value: v.latest.clearance_percent, reason: v.reason } : null;
-  })();
+  // The selected period (one week, or the weeks of a month) for the On site store
+  const periodKey = data ? data.series.filter((p) => p.in_period).map((p) => p.date).join(',') : '';
+  const periodDates = useMemo(() => (periodKey ? periodKey.split(',') : []), [periodKey]);
+  const periodWeeks = useMemo(
+    () => milestones.filter((m) => periodDates.includes(m.date)).map((m) => m.week),
+    [milestones, periodDates],
+  );
+  const checkedKey = milestones.filter((m) => m.site_check && periodDates.includes(m.date)).map((m) => `${m.week}:${m.site_check.created_at}`).join('|');
+  const periodChecked = useMemo(
+    () => milestones.filter((m) => m.site_check && periodDates.includes(m.date)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [checkedKey],
+  );
 
   if (timeline.loading) return <div className={`${CARD} text-sm text-muted`}>Loading timeline…</div>;
   if (timeline.error) return <ErrorBox title="Timeline unavailable" error={timeline.error} />;
@@ -822,7 +826,14 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
       )}
 
       {data && milestone && (
-        <>
+        <OnSiteProvider
+          zone={zone}
+          title={mode === 'month' ? monthLabel(month) : `Week ${milestone.week} · ${dayMonth(milestone.date)}`}
+          weeks={periodWeeks}
+          dates={periodDates}
+          checked={periodChecked}
+          flags={siteFlags}
+        >
           {/* 1. The answer first: summary and what changed */}
           <div className="grid grid-cols-12 gap-4">
             <div className="col-span-12 xl:col-span-5">
@@ -852,16 +863,7 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
                 comparisons={comparisons}
                 multiCamera={liveCameras.length > 1}
                 geometry={milestone.geometry || insightMilestone?.geometry}
-                flags={
-                  <OnSitePanel
-                    zone={zone}
-                    title={mode === 'month' ? monthLabel(month) : `Week ${milestone.week} · ${dayMonth(milestone.date)}`}
-                    checked={milestones.filter((m) => m.site_check && periodDates.includes(m.date))}
-                    rtoNeeded={rtoNeeded && periodDates.includes(rtoNeeded.date) ? rtoNeeded : null}
-                    flags={siteFlags.data}
-                    dates={periodDates}
-                  />
-                }
+                flags={<OnSitePanel />}
               />
             </div>
           </div>
@@ -884,7 +886,7 @@ export default function InsightsView({ timeline, selectedDate, onSelectDate, onO
               <ReliabilityCard stats={data.stats} zone={zone} geometry={milestone.geometry || insightMilestone?.geometry} />
             </div>
           </div>
-        </>
+        </OnSiteProvider>
       )}
     </div>
   );

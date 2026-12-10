@@ -5,10 +5,11 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Upload
 from fastapi.concurrency import run_in_threadpool
 
 from backend.models.site_schemas import (AuditEntryOut, ClaimOut, ClaimReviewIn, ClaimReviewResult, FlagActionIn,
-                                         FlagActionOut, FlagEventOut, FlagHistoryOut, FlagOut, PaymentsResponse,
+                                         FlagActionOut, FlagEventOut, FlagHistoryOut, FlagOut, IssueOut, PaymentsResponse,
                                          SiteOut, UploadOut, WeekSummaryResponse, ZoneOut)
 from backend.services.claim_service import ClaimError, ClaimService
 from backend.services.flag_service import FlagError, FlagService
+from backend.services.issue_service import IssueService
 from backend.services.summary_service import NotFound, SummaryService, summary_service
 
 log = logging.getLogger(__name__)
@@ -105,6 +106,19 @@ def site_flag_events(site_id: str, limit: int = Query(50, ge=1, le=200),
                      svc: SummaryService = Depends(get_summary_service)):
     _call(svc._site, site_id)
     return [_event_json(e) for e in svc.store.list_flag_events(site_id, limit=limit)]
+
+
+def get_issue_service(svc: SummaryService = Depends(get_summary_service)) -> IssueService:
+    """Overridden in tests."""
+    return IssueService(svc.store)
+
+
+@router.get("/sites/{site_id}/issues", response_model=List[IssueOut],
+            summary="Issues the Lead RTO raised from site (photo + comment via Telegram), newest first")
+def site_issues(site_id: str, week: Optional[List[int]] = Query(None, description="One or more weeks; all when left out"),
+                svc: SummaryService = Depends(get_summary_service), issues: IssueService = Depends(get_issue_service)):
+    _call(svc._site, site_id)
+    return issues.issues(site_id, week)
 
 
 @router.get("/sites/{site_id}/uploads", response_model=List[UploadOut],

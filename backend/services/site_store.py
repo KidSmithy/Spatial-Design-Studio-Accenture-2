@@ -186,6 +186,26 @@ class SiteStore:
             q = q.is_("flag_id", "null")
         return q.order("id", desc=True).limit(limit).execute().data
 
+    def list_issues(self, site_id: str, weeks: Optional[Sequence[int]] = None, limit: int = 100) -> List[dict]:
+        """Issues raised from site (uploads with a week and no flag), newest first."""
+        q = self.db.table("site_uploads").select("*").eq("site_id", site_id) \
+            .not_.is_("week", "null").is_("flag_id", "null")
+        if weeks:
+            q = q.in_("week", list(weeks))
+        return q.order("created_at", desc=True).limit(limit).execute().data
+
+    def delete_seeded_issues(self, site_id: Optional[str] = None) -> List[dict]:
+        """Remove the seeded demo issue(s); returns the removed rows (their photos are removed by the caller)."""
+        q = self.db.table("site_uploads").delete().eq("seeded", True)
+        if site_id:
+            q = q.eq("site_id", site_id)
+        return q.execute().data
+
+    def remove_photos(self, paths: Sequence[str]) -> None:
+        paths = [p for p in paths if p]
+        if paths:
+            self.db.storage.from_(PHOTO_BUCKET).remove(list(paths))
+
     def count_flag_photos(self, flag_ids: Sequence[int]) -> Dict[int, int]:
         if not flag_ids:
             return {}

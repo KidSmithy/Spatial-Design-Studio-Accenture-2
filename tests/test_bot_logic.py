@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from backend.services.claim_service import ClaimService
+from backend.services.issue_service import IssueService, week_for
 from backend.services.site_check_service import SiteCheckService
 from backend.services.summary_service import SummaryService
 from backend.telegram_bot import formatting as fmt
@@ -35,7 +36,8 @@ def env():
     bot = BotLogic(store, SummaryService(store), lead_ids=[LEAD], today=lambda: TODAY,
                    claims=ClaimService(store, scans=lambda site_id: SCANS.get(site_id, [])),
                    timeline=lambda site_id: TIMELINE.get(site_id),
-                   checks=SiteCheckService(store, milestones=lambda site_id: SCANS.get(site_id, [])))
+                   checks=SiteCheckService(store, milestones=lambda site_id: SCANS.get(site_id, [])),
+                   issues=IssueService(store, week_one=lambda site_id: datetime.date(2026, 10, 6)))
     bot.handle(dm(LEAD, "Lead"), "start", [])                    # env id: added to the whitelist on first use
     store.add_lead_rto(RTO, "Rita", site_ids=["demo"])           # whitelisted for one site only
     return bot, store, store.photos
@@ -459,9 +461,40 @@ def test_site_check_below_last_week_is_warned(env):
     assert "below last week's 30%" in bot.take_photo(dm(RTO), b"x").reply
 
 
-def test_photo_outside_a_site_check_is_not_stored(env):
+SENT = datetime.datetime(2026, 12, 15, 2, 42, tzinfo=datetime.timezone.utc)      # 15 Dec 2026, 10:42 in Singapore
+
+
+def test_photo_with_a_caption_raises_an_issue_for_the_zone_and_week_it_was_sent(env):
     bot, store, photos = env
-    assert "doesn't take photos" in bot.take_photo(dm(RTO), b"x").reply and not photos
+    r = bot.take_photo(dm(RTO), b"jpeg", "Slab edge not poured", "f1", "image/jpeg", SENT)
+    assert "Which zone" in r.reply and ["issuezone demo"] == [d for row in r.buttons for _, d in row if d != "cancel"]
+    done = bot.handle(dm(RTO), "issuezone", ["demo"])
+    assert "Issue saved" in done.reply and "Week 11" in done.reply
+    (issue,) = store.list_issues("demo", [11])
+    assert issue["note"] == "Slab edge not poured" and issue["week_date"] == "2026-12-15"
+    assert issue["source"] == "telegram" and issue["storage_path"].startswith("demo/issues/")
+    assert photos[issue["storage_path"]] == b"jpeg" and "demo" not in bot.awaiting
+
+
+def test_photo_without_a_caption_asks_for_a_comment_after_the_zone(env):
+    bot, store, photos = env
+    bot.take_photo(dm(RTO), b"jpeg", None, "f2", "image/jpeg", SENT)
+    assert "Type a short comment" in bot.handle(dm(RTO), "issuezone", ["demo"]).reply
+    assert "Issue saved" in bot.take_text(dm(RTO), "Rebar exposed at grid C").reply
+    assert store.list_issues("demo")[0]["note"] == "Rebar exposed at grid C"
+
+
+def test_strangers_cannot_raise_issues(env):
+    bot, store, photos = env
+    assert "Not authorised" in bot.take_photo(dm(STRANGER), b"x").reply and not photos
+
+
+def test_week_is_counted_from_week_one():
+    one = datetime.date(2026, 10, 6)
+    assert week_for(datetime.date(2026, 10, 6), one) == (1, one)
+    assert week_for(datetime.date(2026, 12, 10), one) == (10, datetime.date(2026, 12, 8))
+    assert week_for(datetime.date(2026, 12, 15), one) == (11, datetime.date(2026, 12, 15))
+    assert week_for(datetime.date(2026, 9, 1), one)[0] == 1
 
 
 def test_dispute_replaces_only_that_weeks_figure_on_the_timeline():

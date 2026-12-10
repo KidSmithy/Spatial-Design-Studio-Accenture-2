@@ -100,6 +100,11 @@ class FakeStore:
                 and (flag_id is None or u["flag_id"] == flag_id) and (not general_only or u["flag_id"] is None)]
         return sorted(rows, key=lambda u: -u["id"])[:limit]
 
+    def list_issues(self, site_id: str, weeks=None, limit: int = 100) -> List[dict]:
+        rows = [u for u in self.uploads if u["site_id"] == site_id and u.get("week") is not None
+                and u["flag_id"] is None and (not weeks or u["week"] in weeks)]
+        return sorted(rows, key=lambda u: (u["created_at"], u["id"]), reverse=True)[:limit]
+
     def count_flag_photos(self, flag_ids) -> Dict[int, int]:
         out: Dict[int, int] = {}
         for u in self.uploads:

@@ -217,3 +217,18 @@ def test_flags_carry_their_week_date_for_the_dashboard_timeline(client):
     flags = client.get("/api/sites/demo/flags?include_resolved=true").json()
     dates = {"1": "2025-01-01", "2": "2025-01-08", "3": "2025-01-15"}
     assert flags and all(f["week_date"] == dates[str(f["week"])] for f in flags if f["week"] is not None)
+
+
+def test_issues_for_a_week_with_signed_photo_links_only(client, store):
+    store.add_upload({"site_id": "demo", "note": "Slab edge not poured", "storage_path": "demo/issues/a.jpg",
+                      "source": "telegram", "week": 11, "week_date": "2026-12-15", "uploaded_by_name": "Lead RTO",
+                      "telegram_file_id": "AgAC-secret"})
+    store.add_upload({"site_id": "demo", "note": "Older", "storage_path": "demo/issues/b.jpg", "source": "telegram",
+                      "week": 10, "week_date": "2026-12-08", "uploaded_by_name": "Lead RTO"})
+    store.add_upload({"site_id": "demo", "note": "Flag photo", "storage_path": "demo/x.jpg", "source": "telegram",
+                      "flag_id": 1, "uploaded_by_name": "Lead RTO"})
+    [issue] = client.get("/api/sites/demo/issues?week=11").json()
+    assert issue["comment"] == "Slab edge not poured" and issue["week"] == 11 and issue["zone_id"] == "demo"
+    assert issue["image_url"] == "https://signed.example/demo/issues/a.jpg" and "telegram_file_id" not in issue
+    assert len(client.get("/api/sites/demo/issues?week=10&week=11").json()) == 2
+    assert client.get("/api/sites/nope/issues").status_code == 404

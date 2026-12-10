@@ -143,26 +143,6 @@ function core(zone, data, v) {
     return { status: 'slipping', reason: `Was ${peak}% cleared, now ${current.pct}%. Cleared area is being lost.`, peak };
   }
 
-  // Zone 4 (Huntington) single-camera substructure requires Lead RTO on-site confirmation, until the Lead RTO
-  // has checked the latest week in Telegram (latest.site_check, from the site_checks table).
-  if (zone.id === 'huntington_cam' || zone.id === 'huntington') {
-    const check = latest.site_check;
-    if (check?.decision === 'verified') {
-      return { status: 'clearing', reason: `Checked on site by the Lead RTO: ${check.ai_value}% matches the site.` };
-    }
-    if (check?.decision === 'disputed') {
-      return {
-        status: 'clearing',
-        reason: `Checked on site by the Lead RTO: ${check.rto_value}% on site (AI read ${check.ai_value}%). The site figure is used.`,
-      };
-    }
-    return {
-      status: 'unsure',
-      kind: 'single',
-      reason: 'Single-camera substructure: requires Lead RTO on-site confirmation for soil strata and foundation slab.',
-    };
-  }
-
   if (isCleared(current)) {
     if (v.run < CFG.clearedWeeks) {
       return { status: 'clearing', reason: `Cleared for ${v.run} of ${weeksText(CFG.clearedWeeks)}. Not counted as cleared yet.` };

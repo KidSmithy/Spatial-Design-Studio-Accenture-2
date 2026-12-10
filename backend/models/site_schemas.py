@@ -61,6 +61,18 @@ class FlagEventOut(BaseModel):
     created_at: str
 
 
+class IssueOut(BaseModel):
+    id: int
+    zone_id: str = Field(description="The site (Zone 1-4) the issue was raised for")
+    week: int
+    week_date: str = Field(description="That week's check date on the dashboard timeline")
+    comment: str
+    image_url: Optional[str] = Field(None, description="Short-lived signed link to the photo in our storage")
+    created_at: str
+    source: str = Field(description="telegram | seed")
+    seeded: bool = Field(description="The demo issue added by backend/scripts/seed_site_issue.py")
+
+
 class UploadOut(BaseModel):
     id: int
     site_id: str

@@ -25,6 +25,7 @@ from backend.config import settings
 from backend.services.claim_service import ClaimError, ClaimService
 from backend.services.site_check_service import SiteCheckError, SiteCheckService, metric_label
 from backend.services.flag_service import FlagError, FlagService, Notice, actions_for
+from backend.services.issue_service import IssueError, IssueService
 from backend.services.site_store import SiteStore, is_demo_flag
 from backend.services.summary_service import NotFound, SummaryService
 from backend.telegram_bot import formatting as fmt
@@ -76,7 +77,7 @@ AWAIT_SECONDS = 15 * 60            # how long a "type the reason" prompt waits
 # The only actions on a flag in the bot, in button order. Each one shows on the dashboard's Insights.
 ACTION_LABEL = {"resolve": "✅ Resolve", "defer": "⏸ Defer", "dispute": "❌ Dispute"}
 # Button taps that continue a prompt instead of cancelling it
-CONTINUES = ("deferdate", "checkval", "checksave")
+CONTINUES = ("deferdate", "checkval", "checksave", "issuezone")
 
 
 @dataclass
@@ -84,6 +85,7 @@ class Pending:
     """What the bot asked this user for: the next text or button tap answers it."""
     kind: str                       # dispute_reason | defer_date | defer_reason | claim_reason
                                     # | check_value | check_reason | check_photo | check_confirm
+                                    # | issue_zone | issue_comment
     flag_id: Optional[int]
     site_id: Optional[str]
     data: dict
@@ -131,7 +133,7 @@ class BotLogic:
                  lead_ids: Optional[Sequence[int]] = None, today: Callable[[], datetime.date] = datetime.date.today,
                  claims: Optional[ClaimService] = None,
                  timeline: Callable[[str], Optional[set]] = timeline_dates,
-                 checks: Optional[SiteCheckService] = None):
+                 checks: Optional[SiteCheckService] = None, issues: Optional[IssueService] = None):
         self.store = store
         self.summaries = summaries
         self.lead_ids = list(lead_ids) if lead_ids is not None else lead_ids_from_env()
@@ -140,6 +142,7 @@ class BotLogic:
         self.claims = claims or ClaimService(store)
         self.timeline = timeline
         self.checks = checks or SiteCheckService(store)
+        self.issues = issues or IssueService(store)
         self.last_site: Dict[int, str] = {}   # user -> site last asked about (in memory; resets on restart)
         self.awaiting: Dict[int, Pending] = {}  # user -> what the bot asked them for
 
@@ -523,6 +526,11 @@ class BotLogic:
                 return self._check_ask(s, "check_photo", p.site_id, p.data, fmt.ask_check_photo())
             if p.kind == "check_photo":
                 raise BotError("Send a photo (not text) of what you see.")
+            if p.kind == "issue_comment":
+                if not text:
+                    raise BotError("Type a short comment.")
+                site, _ = self.resolve_site(s, u, [p.site_id])
+                return self._issue_save(s, u, site, p.data, text)
             raise BotError("Tap one of the buttons above first.")
         except BotError as exc:
             if not isinstance(exc, NotAuthorised):          # let them try again
@@ -531,21 +539,59 @@ class BotLogic:
             return Result(f"⚠️ {exc}")
 
     def take_photo(self, s: Sender, data: bytes = b"", caption: Optional[str] = None,
-                   file_id: Optional[str] = None, mime: str = "image/jpeg") -> Result:
-        """A photo is only used as the evidence of a site check dispute; otherwise nothing is stored."""
+                   file_id: Optional[str] = None, mime: str = "image/jpeg",
+                   sent_at: Optional[datetime.datetime] = None) -> Result:
+        """A photo is the evidence of a site check dispute when the bot asked for one; otherwise it raises an
+        issue from site: the bot asks which zone (and for a comment if there was no caption), then saves it."""
         try:
-            self._require(s)
+            u = self._require(s)
         except NotAuthorised as exc:
             return Result(str(exc))
         p = self.awaiting.get(s.user_id)
-        if p is None or p.deadline < time.time() or p.kind != "check_photo" or not data:
+        if not data:
             return Result(fmt.no_photos(), buttons=[[("🏠 Menu", "menu")]])
+        if p is None or p.deadline < time.time() or p.kind != "check_photo":
+            return self._issue_start(s, u, data, caption, file_id, mime, sent_at)
         site = self.store.get_site(p.site_id)
         data_ = {**p.data, "photo": bytes(data), "mime": mime}
         w = self.checks.latest(p.site_id)
         return self._check_ask(s, "check_confirm", p.site_id, data_,
                                fmt.check_confirm(metric_label(p.site_id), w, data_["value"], data_["reason"]),
                                rows=[[("✅ Submit", f"checksave {p.site_id}")]])
+
+    # ---- issues raised from site: photo + comment, for one zone and the week it was sent in ----
+
+    def _issue_start(self, s: Sender, u: dict, data: bytes, caption: Optional[str], file_id: Optional[str],
+                     mime: str, sent_at: Optional[datetime.datetime]) -> Result:
+        sent_at = sent_at or datetime.datetime.now(datetime.timezone.utc)
+        info = {"photo": bytes(data), "mime": mime, "comment": (caption or "").strip()[:1000],
+                "file_id": file_id, "sent_at": sent_at.isoformat()}
+        self.awaiting[s.user_id] = Pending("issue_zone", None, None, info, time.time() + AWAIT_SECONDS)
+        zones = sorted(self.summaries.sites(self.site_ids_for(u)), key=lambda x: x["name"])
+        return Result(fmt.ask_issue_zone(bool(info["comment"])),
+                      buttons=[[(f"🏗 {x['name']}", f"issuezone {x['id']}")] for x in zones] + [[("Cancel", "cancel")]])
+
+    def issue_zone(self, s: Sender, args: List[str]) -> Result:
+        u = self._require(s)
+        p = self.awaiting.get(s.user_id)
+        if p is None or p.kind != "issue_zone" or p.deadline < time.time():
+            raise BotError("That button has expired. Send the photo again.")
+        site, _ = self.resolve_site(s, u, args[:1])
+        if not p.data["comment"]:
+            self.awaiting[s.user_id] = Pending("issue_comment", None, site["id"], p.data, time.time() + AWAIT_SECONDS)
+            return Result(fmt.ask_issue_comment(site["name"]), site_id=site["id"], buttons=[[("Cancel", "cancel")]])
+        return self._issue_save(s, u, site, p.data, p.data["comment"])
+
+    def _issue_save(self, s: Sender, u: dict, site: dict, data: dict, comment: str) -> Result:
+        try:
+            row = self.issues.raise_issue(site["id"], comment, data["photo"], data["mime"], u.get("name") or s.name,
+                                          datetime.datetime.fromisoformat(data["sent_at"]), telegram_user_id=s.user_id,
+                                          telegram_file_id=data.get("file_id"))
+        except IssueError as exc:
+            raise BotError(str(exc))
+        self.awaiting.pop(s.user_id, None)
+        return Result(fmt.issue_saved(site["name"], row["week"], comment), site_id=site["id"],
+                      buttons=[[("🏠 Menu", "menu")]])
 
     # ---- site check: the Lead RTO checks this week's AI reading on site -------------------------
 
@@ -743,7 +789,7 @@ class BotLogic:
             "dispute": lambda: self.dispute(s, args),
             "check": lambda: self.check(s, args), "checkok": lambda: self.check_ok(s, args),
             "checkno": lambda: self.check_no(s, args), "checkval": lambda: self.check_value(s, args),
-            "checksave": lambda: self.check_save(s, args),
+            "checksave": lambda: self.check_save(s, args), "issuezone": lambda: self.issue_zone(s, args),
             "finance": lambda: self.finance(s, args), "claim": lambda: self.finance(s, args),
             "claimok": lambda: self.claim_recommend(s, args), "claimq": lambda: self.claim_question(s, args),
             "cancel": lambda: Result("OK, cancelled."),

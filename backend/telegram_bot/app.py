@@ -185,16 +185,17 @@ class BotRuntime:
         await self._deliver(update, result, command)
 
     async def on_photo(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
-        """A photo is only downloaded when the bot is waiting for a site-check photo; otherwise it is not
-        downloaded or stored and the reply explains the buttons."""
+        """A photo from a whitelisted Lead RTO: site-check evidence when the bot asked for it, otherwise an
+        issue raised from site. It is downloaded with the Bot API (getFile) and stored in our own bucket by
+        BotLogic; the Telegram file URL, which contains the bot token, is never stored or shown."""
         if update.effective_user is None:
             return
         msg, sender = update.effective_message, self._sender(update)
-        p = self.logic.awaiting.get(sender.user_id)
         data = b""
-        if p is not None and p.kind == "check_photo":
+        if await asyncio.to_thread(self.logic.user, sender) is not None:     # strangers' photos are not downloaded
             data = bytes(await (await msg.photo[-1].get_file()).download_as_bytearray())
-        result = await asyncio.to_thread(self.logic.take_photo, sender, data, msg.caption, msg.photo[-1].file_unique_id)
+        result = await asyncio.to_thread(self.logic.take_photo, sender, data, msg.caption,
+                                         msg.photo[-1].file_unique_id, "image/jpeg", msg.date)
         await self._deliver(update, result, "photo")
 
     async def on_text(self, update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
