@@ -62,7 +62,7 @@ def test_strangers_are_not_authorised_for_anything(env):
         r = bot.handle(dm(STRANGER), cmd, args)
         assert "Not authorised" in r.reply and str(STRANGER) in r.reply and not r.buttons and not r.notify
     assert store.get_lead_rto(STRANGER) is None
-    assert "/status" in bot.handle(dm(STRANGER), "help", []).reply
+    assert "How this bot works" in bot.handle(dm(STRANGER), "help", []).reply
 
 
 def test_inactive_lead_rto_loses_access(env):
@@ -122,8 +122,8 @@ def test_status_has_no_sub_zones(env):
     flat = [d for row in r.buttons for _, d in row]
     assert not any(d.startswith("zone") for d in flat) and "📍" not in str(r.buttons)
     assert flat == ["checkok demo", "checkno demo", "week demo 3", "compare demo 1 3", "menu"]   # site check first
-    assert "Site check · Week 3</b> (AI 50%): not checked on site yet" in r.reply
-    assert r.buttons[0] == [("✅ Week 3 matches site", "checkok demo"), ("❌ Dispute Week 3 📷", "checkno demo")]
+    assert "Site check · Week 3</b> (camera 50%): not checked on site yet" in r.reply
+    assert r.buttons[0] == [("✅ Week 3 is right", "checkok demo"), ("❌ Correct Week 3 📷", "checkno demo")]
     assert "Unknown command" in bot.handle(dm(RTO), "zone", ["2"]).reply
 
 
@@ -270,7 +270,8 @@ def test_menu_is_three_steps(env):
     bot, _, _ = env
     r = bot.handle(dm(LEAD), "menu", [])
     assert r.buttons == [[("📊 1. Site status", "status")], [("💰 2. Finance", "finance")], [("🚩 3. Flags", "flags")],
-                         [("📋 4. Site check", "check")], [("📝 5. Report a discrepancy", "report")]]
+                         [("📋 4. Site check", "check")], [("📝 5. Report a discrepancy", "report")],
+                         [("❓ How this bot works", "help")]]
     flags = bot.handle(dm(LEAD), "flags", [])
     assert "Flags</b> · which site?" in flags.reply and ("🏗 Demo Site (0)", "flags demo") in [b for row in flags.buttons for b in row]
     for screen in (bot.handle(dm(RTO), "status", []), bot.handle(dm(RTO), "finance", []), bot.handle(dm(RTO), "flags", []),
@@ -406,7 +407,7 @@ def test_start_shows_sites_with_buttons(env):
     bot, _, _ = env
     r = bot.handle(dm(RTO, "Rita"), "start", [])
     assert "Hi Rita" in r.reply and "What do you want to do?" in r.reply
-    assert [d for row in r.buttons for _, d in row] == ["status", "finance", "flags", "check", "report"]
+    assert [d for row in r.buttons for _, d in row] == ["status", "finance", "flags", "check", "report", "help"]
 
 
 def test_short_flag_lines():
@@ -429,9 +430,10 @@ def test_html_is_escaped():
 def test_site_check_shows_this_weeks_ai_reading(env):
     bot, _, _ = env
     r = bot.handle(dm(RTO), "check", [])
-    assert "Site check" in r.reply and "Week 3" in r.reply and "Progress 50%" in r.reply and "Last week (Week 2): 30%" in r.reply
+    assert "Site check" in r.reply and "Week 3" in r.reply and "camera reads <b>50%</b>" in r.reply and "last week 30%" in r.reply
+    assert "Is 50% right?" in r.reply and r.buttons[0] == [("✅ Yes, it matches", "checkok demo"), ("❌ No, correct it", "checkno demo")]
     assert "Not checked on site yet" in r.reply
-    assert r.buttons[0] == [("✅ Matches site", "checkok demo"), ("❌ Doesn't match", "checkno demo")]
+    assert r.buttons[0] == [("✅ Yes, it matches", "checkok demo"), ("❌ No, correct it", "checkno demo")]
 
 
 def test_site_check_verified_in_one_tap(env):
@@ -439,7 +441,7 @@ def test_site_check_verified_in_one_tap(env):
     r = bot.handle(dm(RTO, "Rita"), "checkok", ["demo"])
     [c] = store.site_checks
     assert (c["decision"], c["week"], c["week_date"], c["ai_value"], c["rto_value"]) == ("verified", 3, "2026-12-08", 50.0, None)
-    assert "Verified on site</b> by Lead RTO" in r.reply and [n.chat_id for n in r.notify] == [LEAD]
+    assert "Confirmed</b>" in r.reply and "50% matches the site" in r.reply and [n.chat_id for n in r.notify] == [LEAD]
 
 
 def test_site_check_dispute_needs_figure_reason_and_photo(env):
@@ -448,23 +450,24 @@ def test_site_check_dispute_needs_figure_reason_and_photo(env):
     assert ask.buttons[0] == [("49%", "checkval demo 49"), ("48%", "checkval demo 48"), ("44%", "checkval demo 44"),
                               ("30%", "checkval demo 30")]                       # AI 50%, last week 30%
     assert "between 0 and 100" in bot.take_text(dm(RTO), "about half").reply      # asks again
-    assert "Why is the AI reading wrong?" in bot.handle(dm(RTO), "checkval", ["demo", "45"]).reply
+    assert "What did you see?" in bot.handle(dm(RTO), "checkval", ["demo", "45"]).reply
     assert "Send one photo" in bot.take_text(dm(RTO), "east bay slab not poured").reply
     assert "Send a photo (not text)" in bot.take_text(dm(RTO), "no photo").reply
     confirm = bot.take_photo(dm(RTO), b"jpegbytes")
-    assert "AI 50% → site <b>45%</b>" in confirm.reply and confirm.buttons[0] == [("✅ Submit", "checksave demo")]
+    assert "camera 50% → your figure <b>45%</b>" in confirm.reply and confirm.buttons[0] == [("✅ Submit", "checksave demo")]
     assert not getattr(store, "site_checks", [])                                   # nothing saved before Submit
     r = bot.handle(dm(RTO, "Rita"), "checksave", ["demo"])
     [c] = store.site_checks
     assert (c["decision"], c["ai_value"], c["rto_value"], c["reason"]) == ("disputed", 50.0, 45.0, "east bay slab not poured")
     assert photos[c["photo_path"]] == b"jpegbytes" and c["photo_path"].startswith("demo/site-checks/")
-    assert "dashboard now uses your figure" in r.reply and "Disputed on site</b> by Lead RTO" in r.reply
-    assert "Site assessment <b>45%</b> (AI read 50%)" in r.reply and [n.chat_id for n in r.notify] == [LEAD]
+    assert "Correction saved" in r.reply and "camera <s>50%</s> → your figure <b>45%</b>" in r.reply
+    assert "The dashboard shows <b>45%</b> for Week 3" in r.reply and [n.chat_id for n in r.notify] == [LEAD]
+    assert "Check it again?" not in r.reply                                       # no second question after saving
     # The correction puts that month's claim up for questioning, with the figures as the reason
     [review] = store.list_claim_reviews("demo", "2026-12")
     assert review["decision"] == "questioned" and review["source"] == "telegram"
     assert review["reason"] == "Week 3 corrected on site: 45% (camera said 50%). east bay slab not poured"
-    assert "December 2026 claim marked <b>Questioned</b>" in r.reply
+    assert "December claim marked ❓ <b>Questioned</b>" in r.reply
 
 
 def test_site_check_below_last_week_is_warned(env):

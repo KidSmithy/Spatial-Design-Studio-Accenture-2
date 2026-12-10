@@ -169,7 +169,7 @@ def status(site: dict, flags: Sequence[dict]) -> str:
 # ---- the main menu and the site picker -------------------------------------------------------
 
 MENU = [("📊 1. Site status", "status"), ("💰 2. Finance", "finance"), ("🚩 3. Flags", "flags"),
-        ("📋 4. Site check", "check"), ("📝 5. Report a discrepancy", "report")]
+        ("📋 4. Site check", "check"), ("📝 5. Report a discrepancy", "report"), ("❓ How this bot works", "help")]
 
 MENU_TEXT = """<b>What do you want to do?</b>
 
@@ -190,15 +190,19 @@ PICK_TITLE = {"status": "📊 <b>Site status</b>", "finance": "💰 <b>Finance</
 
 # ---- site check: the Lead RTO checks this week's AI reading on site -----------------------------
 
-def _check_state(label: str, c: Optional[dict]) -> List[str]:
+def zone(site_name: str) -> str:
+    """'Zone 4 - Huntington Apartments Civil Substructure' -> 'Zone 4'."""
+    return site_name.split(" - ")[0].strip() or site_name
+
+
+def _check_state(c: Optional[dict]) -> List[str]:
     if c is None:
         return ["⏳ Not checked on site yet"]
     when = day(str(c["created_at"]))
     if c["decision"] == "verified":
-        return [f"✅ <b>Verified on site</b> by {ROLE}, {when}"]
-    return [f"❌ <b>Disputed on site</b> by {ROLE}, {when}",
-            f"     Site assessment <b>{num(float(c['rto_value']))}%</b> (AI read {num(float(c['ai_value']))}%)",
-            f"     <i>“{e(c.get('reason') or '')}”</i> 📷"]
+        return [f"✅ You confirmed it on site, {when}"]
+    return [f"❌ You corrected it to <b>{num(float(c['rto_value']))}%</b> on {when}",
+            f"<i>“{e(c.get('reason') or '')}”</i> 📷"]
 
 
 def check_line(w, c: Optional[dict]) -> str:
@@ -206,33 +210,33 @@ def check_line(w, c: Optional[dict]) -> str:
     if c is None:
         state = "not checked on site yet"
     elif c["decision"] == "verified":
-        state = f"✅ verified by {ROLE}, {day(str(c['created_at']))}"
+        state = f"✅ you confirmed it, {day(str(c['created_at']))}"
     else:
-        state = (f"❌ disputed by {ROLE}: site {num(float(c['rto_value']))}% (AI {num(float(c['ai_value']))}%), "
-                 f"{day(str(c['created_at']))}")
-    return f"\n\n📋 <b>Site check · Week {w.week}</b> (AI {num(w.ai_value)}%): {state}"
+        state = f"❌ you corrected it to {num(float(c['rto_value']))}%, {day(str(c['created_at']))}"
+    return f"\n\n📋 <b>Site check · Week {w.week}</b> (camera {num(w.ai_value)}%): {state}"
 
 
 def check_card(site_name: str, label: str, w, c: Optional[dict]) -> str:
     """w: site_check_service.LatestWeek; c: the latest check of that week, if any."""
-    prev = f"\nLast week (Week {w.prev_week}): {num(w.prev_value)}%" if w.prev_value is not None else ""
+    prev = f" (last week {num(w.prev_value)}%)" if w.prev_value is not None else ""
+    ask = f"<b>Is {num(w.ai_value)}% right?</b> 👇" if c is None else "Check it again? 👇"
     return "\n".join([
-        "📋 <b>Site check</b>", f"<b>{e(site_name)}</b> · Week {w.week} · {day(w.date)}", "",
-        f"AI reading this week: <b>{e(label)} {num(w.ai_value)}%</b>{prev}", "",
-        *_check_state(label, c), "",
-        "Does the AI reading match what you see on site? 👇",
+        f"📋 <b>Site check · {e(zone(site_name))} · Week {w.week}</b> ({day(w.date)})", "",
+        f"The camera reads <b>{num(w.ai_value)}%</b> {e(label.lower())} this week{prev}.", "",
+        *_check_state(c), "",
+        ask,
     ])
 
 
 def ask_check_value(label: str, w) -> str:
-    prev = f"   Last week: {num(w.prev_value)}%" if w.prev_value is not None else ""
-    return (f"❌ <b>{e(label)}</b> · Week {w.week}\nAI reading: {num(w.ai_value)}%{prev}\n\n"
-            "What do you assess on site? Tap, or type a number 👇\n"
+    prev = f" (last week {num(w.prev_value)}%)" if w.prev_value is not None else ""
+    return (f"❌ <b>Correct Week {w.week}</b>\nThe camera reads {num(w.ai_value)}%{prev}.\n\n"
+            f"What % of the {e(label.lower())} is done on site? Tap, or type a number 👇\n"
             "<i>Not sure of the %? Tap 📝 Report without a % to just note what you found.</i>")
 
 
 def ask_check_reason(label: str, value: float) -> str:
-    return f"Site assessment: <b>{e(label)} {num(value)}%</b>\n\nWhy is the AI reading wrong? Type a short reason 👇"
+    return f"Your figure: <b>{num(value)}%</b>\n\nWhat did you see? Type a short reason 👇"
 
 
 def ask_check_photo() -> str:
@@ -242,31 +246,45 @@ def ask_check_photo() -> str:
 def check_confirm(label: str, w, value: float, reason: str) -> str:
     below = (f"\n⚠️ That is below last week's {num(w.prev_value)}%. Progress normally does not go backwards; "
              "submit only if you are sure." if w.prev_value is not None and value < w.prev_value else "")
-    return (f"Submit this site check?\n\n<b>{e(label)}</b> · Week {w.week}\n"
-            f"AI {num(w.ai_value)}% → site <b>{num(value)}%</b>\n<i>“{e(reason)}”</i> 📷 1 photo{below}\n\n"
-            "<i>The dashboard and the monthly claim will use your figure for this week. The AI's reading is kept.</i>")
+    return (f"<b>Submit this correction?</b>\n\nWeek {w.week}: camera {num(w.ai_value)}% → your figure <b>{num(value)}%</b>\n"
+            f"<i>“{e(reason)}”</i> 📷 1 photo{below}\n\n"
+            "<i>The dashboard and this month's payment will use your figure, and the claim is questioned for the QS. "
+            "The camera's reading is kept on record.</i>")
 
 
-def check_saved(decision: str, claim_before: Optional[float], claim_after: Optional[float], month: Optional[str],
+def check_saved(site_name: str, label: str, c: dict, claim_before: Optional[float] = None,
+                claim_after: Optional[float] = None, month: Optional[str] = None,
                 questioned: Optional[str] = None) -> str:
-    if decision == "verified":
-        return "✔️ <i>Saved: shown as verified on site on the dashboard</i>\n\n"
-    claim = ""
+    """What the Lead RTO sees after submitting a site check: what was saved and what it changed."""
+    head = f"<b>{e(zone(site_name))} · Week {c['week']}</b> ({day(str(c['week_date']))})"
+    ai = num(float(c["ai_value"]))
+    if c["decision"] == "verified":
+        return (f"✅ <b>Confirmed</b> · {head}\n\nThe camera's {ai}% matches the site.\n"
+                f"The dashboard shows Week {c['week']} as checked on site.")
+    site = num(float(c["rto_value"]))
+    lines = [f"✅ <b>Correction saved</b> · {head}", "",
+             f"{e(label)}: camera <s>{ai}%</s> → your figure <b>{site}%</b>",
+             f"<i>“{e(c.get('reason') or '')}”</i> 📷", "", "<b>What changed</b>",
+             f"• The dashboard shows <b>{site}%</b> for Week {c['week']}"]
     if claim_before is not None and claim_after is not None and month and round(claim_before) != round(claim_after):
-        claim = f", {month_name(month)} claim {sgd(claim_before)} → <b>{sgd(claim_after)}</b>"
-    q = f"\n❓ <i>{month_name(questioned)} claim marked <b>Questioned</b> for the QS to check</i>" if questioned else ""
-    return f"✔️ <i>Saved: the dashboard now uses your figure{claim}</i>{q}\n\n"
+        diff = claim_after - claim_before
+        lines.append(f"• {month_name(month).split()[0]} payment: {sgd(claim_before)} → <b>{sgd(claim_after)}</b> "
+                     f"({'−' if diff < 0 else '+'}{sgd(abs(diff))})")
+    if questioned:
+        lines.append(f"• {month_name(questioned).split()[0]} claim marked ❓ <b>Questioned</b> for the QS to check")
+    lines += ["", f"<i>The camera's {ai}% is kept on record.</i>"]
+    return "\n".join(lines)
 
 
 def check_notice(site_name: str, label: str, c: dict) -> str:
     """Telegram message to the site's other Lead RTOs."""
-    head = "✅ <b>Verified on site</b>" if c["decision"] == "verified" else "❌ <b>Disputed on site</b>"
-    lines = [f"{head} by {ROLE}", f"<i>{e(site_name)} · Week {c['week']}</i>", ""]
+    head = "✅ <b>Confirmed on site</b>" if c["decision"] == "verified" else "❌ <b>Corrected on site</b>"
+    lines = [f"{head} by {ROLE}", f"<i>{e(zone(site_name))} · Week {c['week']}</i>", ""]
     if c["decision"] == "disputed":
-        lines += [f"{e(label)}: AI {num(float(c['ai_value']))}% → site <b>{num(float(c['rto_value']))}%</b>",
+        lines += [f"{e(label)}: camera {num(float(c['ai_value']))}% → site <b>{num(float(c['rto_value']))}%</b>",
                   f"<i>“{e(c.get('reason') or '')}”</i>"]
     else:
-        lines.append(f"{e(label)} {num(float(c['ai_value']))}% matches the site")
+        lines.append(f"The camera's {num(float(c['ai_value']))}% matches the site")
     return "\n".join(lines)
 
 
@@ -552,18 +570,30 @@ def answer(site_name: str, text: str) -> str:
     return f"{e(text)}\n\n<i>— {e(site_name)}, from measured data</i>"
 
 
-HELP = """<b>How to use this bot</b>
+HELP = """❓ <b>How this bot works</b>
 
-1️⃣ Pick from the menu (☰ next to the message box, or /start):
-📊 <b>/status</b> · site progress
-💰 <b>/finance</b> · monthly claim
-🚩 <b>/flags</b> · issues on site
+You are the Lead RTO. Cameras measure each zone's progress every week; this bot lets you check that on site and act on it. Everything you do here shows on the dashboard within seconds.
 
-2️⃣ Pick the site.
+📊 <b>1. Site status</b>
+How far each zone is this week, and how sure the AI is.
 
-3️⃣ Tap the buttons for more: weeks, months, or what to do with a flag or claim.
+💰 <b>2. Finance</b>
+This month's contractor payment, worked out from the camera progress. <b>Recommend</b> it for the QS, or <b>Question</b> it with a reason. A QS certifies; nothing here releases money.
 
-📷 Found a problem on site? Send a photo with a comment; the bot asks which zone and saves it to the dashboard.
+🚩 <b>3. Flags</b>
+Things the AI cameras spotted that need checking, e.g. a blocked view or a sudden jump in progress. After checking on site:
+• ✅ <b>Resolve</b> (optionally with a note)
+• ⏸ <b>Put off</b> to a date, with a reason
+• ❌ <b>Camera was wrong</b>, with a reason
 
-🏠 <b>Menu</b> on any screen takes you back to the start.
-You can also type a question, e.g. <i>how far is zone 4 this week?</i>"""
+📋 <b>4. Site check</b>
+Is this week's camera % right?
+• <b>Yes</b>: one tap.
+• <b>No</b>: give your %, a reason and a photo. The dashboard and the payment use your figure, and the month's claim is questioned for the QS.
+
+📝 <b>5. Report a discrepancy</b>
+Found something but not sure of the %? Pick the zone and week, write what you found, and add a photo if you have one. Kept as an audit record; no figures change.
+
+📷 <b>Quick report</b>: send any photo with a caption, then tap the zone.
+💬 <b>Ask</b>: type a question, e.g. <i>how far is Zone 4 this week?</i>
+🏠 /start shows the menu again at any time."""

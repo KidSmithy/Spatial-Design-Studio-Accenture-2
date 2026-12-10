@@ -353,8 +353,8 @@ class BotLogic:
         if date is not None and date != w.date:
             return "", []
         c = self.checks.current(site_id, w.week)
-        return fmt.check_line(w, c), [(f"✅ Week {w.week} matches site", f"checkok {site_id}"),
-                                      (f"❌ Dispute Week {w.week} 📷", f"checkno {site_id}")]
+        return fmt.check_line(w, c), [(f"✅ Week {w.week} is right", f"checkok {site_id}"),
+                                      (f"❌ Correct Week {w.week} 📷", f"checkno {site_id}")]
 
     def compare(self, s: Sender, args: List[str]) -> Result:
         u = self._require(s)
@@ -722,7 +722,7 @@ class BotLogic:
         site, _ = found
         sid, w = site["id"], self._latest(site["id"])
         current = self.checks.current(sid, w.week)
-        buttons = self._rows([("✅ Matches site", f"checkok {sid}"), ("❌ Doesn't match", f"checkno {sid}")],
+        buttons = self._rows([("✅ Yes, it matches", f"checkok {sid}"), ("❌ No, correct it", f"checkno {sid}")],
                              self._home_row(u, sid, overview=False))
         return Result(header + fmt.check_card(site["name"], metric_label(sid), w, current), site_id=sid, buttons=buttons)
 
@@ -741,7 +741,8 @@ class BotLogic:
         u = self._require(s)
         site = self._check_site(s, u, args)
         c = self.checks.verify(site["id"], u["name"] or s.name, telegram_user_id=s.user_id, created_at=demo_now())
-        r = self.check(s, [site["id"]], fmt.check_saved("verified", None, None, None))
+        r = Result(fmt.check_saved(site["name"], metric_label(site["id"]), c), site_id=site["id"],
+                   buttons=[[("📊 Site status", f"status {site['id']}"), ("🏠 Menu", "menu")]])
         r.notify = self._told(s, site, c)
         return r
 
@@ -793,8 +794,9 @@ class BotLogic:
         self.awaiting.pop(s.user_id, None)
         after = self._claim_total(sid)
         questioned = self._auto_question(s, u, site, c, w)
-        r = self.check(s, [sid], fmt.check_saved("disputed", before and before[1], after and after[1],
-                                                 after and after[0], questioned=questioned))
+        r = Result(fmt.check_saved(site["name"], metric_label(sid), c, before and before[1], after and after[1],
+                                   after and after[0], questioned=questioned), site_id=sid,
+                   buttons=[[("💰 See the claim", f"finance {sid}"), ("🏠 Menu", "menu")]])
         r.notify = self._told(s, site, c)
         return r
 
