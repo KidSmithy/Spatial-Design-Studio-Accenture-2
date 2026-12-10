@@ -451,6 +451,11 @@ def test_site_check_dispute_needs_figure_reason_and_photo(env):
     assert photos[c["photo_path"]] == b"jpegbytes" and c["photo_path"].startswith("demo/site-checks/")
     assert "dashboard now uses your figure" in r.reply and "Disputed on site</b> by Lead RTO" in r.reply
     assert "Site assessment <b>45%</b> (AI read 50%)" in r.reply and [n.chat_id for n in r.notify] == [LEAD]
+    # The correction puts that month's claim up for questioning, with the figures as the reason
+    [review] = store.list_claim_reviews("demo", "2026-12")
+    assert review["decision"] == "questioned" and review["source"] == "telegram"
+    assert review["reason"] == "Week 3 corrected on site: 45% (camera said 50%). east bay slab not poured"
+    assert "December 2026 claim marked <b>Questioned</b>" in r.reply
 
 
 def test_site_check_below_last_week_is_warned(env):

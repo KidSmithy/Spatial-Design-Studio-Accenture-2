@@ -684,10 +684,25 @@ class BotLogic:
             raise BotError(str(exc))
         self.awaiting.pop(s.user_id, None)
         after = self._claim_total(sid)
+        questioned = self._auto_question(s, u, site, c, w)
         r = self.check(s, [sid], fmt.check_saved("disputed", before and before[1], after and after[1],
-                                                 after and after[0]))
+                                                 after and after[0], questioned=questioned))
         r.notify = self._told(s, site, c)
         return r
+
+    def _auto_question(self, s: Sender, u: dict, site: dict, c: dict, w) -> Optional[str]:
+        """A correction puts that week's monthly claim up for questioning, with the figures as the reason, so the
+        QS checks it before certifying. Returns the month, or None if the review could not be recorded (the
+        correction itself is saved either way)."""
+        month = str(w.date)[:7]
+        reason = (f"Week {c['week']} corrected on site: {fmt.num(float(c['rto_value']))}% "
+                  f"(camera said {fmt.num(float(c['ai_value']))}%). {c.get('reason') or ''}").strip()
+        try:
+            self.claims.review(site["id"], month, "questioned", u["name"] or s.name, "telegram",
+                               reason=reason[:500], telegram_user_id=s.user_id)
+            return month
+        except Exception:
+            return None
 
     def _claim_total(self, site_id: str) -> Optional[Tuple[str, float]]:
         """(month, total) of the latest monthly claim, or None when there is none."""

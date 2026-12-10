@@ -244,13 +244,15 @@ def check_confirm(label: str, w, value: float, reason: str) -> str:
             "<i>The dashboard and the monthly claim will use your figure for this week. The AI's reading is kept.</i>")
 
 
-def check_saved(decision: str, claim_before: Optional[float], claim_after: Optional[float], month: Optional[str]) -> str:
+def check_saved(decision: str, claim_before: Optional[float], claim_after: Optional[float], month: Optional[str],
+                questioned: Optional[str] = None) -> str:
     if decision == "verified":
         return "✔️ <i>Saved: shown as verified on site on the dashboard</i>\n\n"
     claim = ""
     if claim_before is not None and claim_after is not None and month and round(claim_before) != round(claim_after):
         claim = f", {month_name(month)} claim {sgd(claim_before)} → <b>{sgd(claim_after)}</b>"
-    return f"✔️ <i>Saved: the dashboard now uses your figure{claim}</i>\n\n"
+    q = f"\n❓ <i>{month_name(questioned)} claim marked <b>Questioned</b> for the QS to check</i>" if questioned else ""
+    return f"✔️ <i>Saved: the dashboard now uses your figure{claim}</i>{q}\n\n"
 
 
 def check_notice(site_name: str, label: str, c: dict) -> str:
